@@ -2,44 +2,44 @@
 gsd_state_version: "1.0"
 milestone: v2.1
 milestone_name: Survey Expansion
-current_phase: 18
-current_phase_name: Immersive Survey Layout
-status: executing
-stopped_at: Completed 18-29-PLAN.md
-last_updated: "2026-11-26T19:20:31.622Z"
-last_activity: 2026-11-24
-last_activity_desc: Phase 18 execution started
-state_head: b6939ea8ecd2f095f82f703a893b80bd0150e4af
+current_phase: 19
+current_phase_name: Drone Loops
+status: planning
+stopped_at: Phase 18 complete, ready to plan Phase 19
+last_updated: "2026-11-26T21:16:22.794Z"
+last_activity: 2026-11-26
+last_activity_desc: Phase 18 complete, transitioned to Phase 19
+state_head: 1da891d5972841a8a0cf86c211c2faddbe78c680
 progress:
   total_phases: 7
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 109
   completed_plans: 109
-  percent: 71
+  percent: 86
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-24)
+See: .planning/PROJECT.md (updated 2026-11-26)
 
 **Core value:** A portfolio that is visually memorable and distinctive (not another generic Tailwind site) while being stable and well-maintained under the hood.
-**Current focus:** Phase 18 — Immersive Survey Layout
+**Current focus:** Phase 19 — Drone Loops
 
 ## Current Position
 
-Phase: 18 (Immersive Survey Layout) — EXECUTING
-Plan: 29 of 29
-Status: Ready to execute
-Last activity: 2026-11-24 — Phase 18 execution started
+Phase: 19 — Drone Loops
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-26 — Phase 18 complete, transitioned to Phase 19
 
-Progress: [███████░░░] 71%
+Progress: [█████████░] 86%
 
 ## Performance Metrics
 
 **Velocity (v2.1):**
-- Total plans completed: 80
+- Total plans completed: 109
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -52,6 +52,7 @@ Progress: [███████░░░] 71%
 | 15 | 16 | - | - |
 | 16 | 18 | - | - |
 | 17 | 16 | - | - |
+| 18 | 29 | - | - |
 
 *Updated after each plan completion. v2.0: 128 plans in 6 phases, about 70 hours of plan execution; the per-plan table is in `.planning/milestones/v2.0-STATE.md`.*
 **Per-Plan Metrics:**
@@ -458,6 +459,7 @@ Recent decisions affecting current work:
 - [Phase 18]: 18-29: og pin unchanged under option A (photo card file untouched since 90d8dad), no re-pin
 - [Phase 18]: 18-29: 14 IN-04 keeps the deferred enum and appends 'fixed in Phase 18: 18-25 d4a0837', matching its sibling rows (14-07 precedent)
 - [Phase 18]: 18-29: all ten Phase 18 requirement IDs marked complete at the phase close (CI 45879391203 green, HOME-08 holds in 45882211560)
+- [Phase 18]: 18-UAT (Tim 2026-11-26): 2/2 passed; Share checked on a phone on the 3ffd31c preview, review-fix CI 45890503806 green; links shared from a preview to region pages and the 7 branch-only photos 404 on www.tlui.de until the branch reaches main (canonical URL by design, T-18-39), not a gap
 
 ### Pending Todos
 
@@ -468,7 +470,6 @@ None carried from v2.0.
 - [Phase 13] Carried, not blocking: the relay's ~40-minute long-mirror wait has not been seen live (watch the first code-changing `[ci skip]` PR); Dependabot PR #140 should close on its next run; the `@firefox-43967` tags and `FIREFOX_INVERT` come out after the Playwright release with the fixing Firefox roll (owners in `13-repo-safety-test-debt/deferred-items.md`).
 - [Phase 13] The UAT, verification and transition commits after `98f2186` are local on `gsd/phase-13-repo-safety-test-debt`, whose remote branch was deleted by the #147 merge. They reach `main` only through a new PR, which needs Tim's ask.
 - [Phase 14] The phase branch `gsd/phase-14-ui-fixes-terminal-controls` has no upstream; its commits (plans, UAT, verification, transition) reach `main` only through `/gsd-ship 14`, which needs Tim's ask.
-- [Phase 14] Code-review finding IN-04 is handed to Phase 18 (15-16 write-back); IN-01/02/03/05/06 were fixed in 15-14. The Escape scroll jump is fixed (quick 261114-o8w, `d038117`).
 - [Phase 15] The phase branch `gsd/phase-15-region-plate-data-model` is local only and stacked on the Phase 14 tip; `ci/15-16` holds the plan tip `0b06608`. Its commits reach `main` only through `/gsd-ship 15` after Phase 14 ships, which needs Tim's ask.
 - [Phase 15] On this stacked branch, 13-VERIFICATION.md and 14-VERIFICATION.md read `stale` because Phase 15 edited files they cover (13: `package.json`, `check-ci-gate.mjs`, `selftest.mjs`; 14: `LightboxDialog.tsx`, `PhotoViewer.tsx`, `SiteNav.tsx`, two e2e specs and one more file). Both passed; this is expected here and does not apply on their own branches.
 - [Phase 16] The phase branch `gsd/phase-16-new-regions-alps-overview-data` is local only and stacked on the Phase 15 tip. `ci/16-18` holds `e96f266`, which was green with Visual Regression PASS. The six code-review fix commits after it (`b754d73`..`61451dd`) have passed the local gate but have not run in CI. The branch reaches `main` only through `/gsd-ship 16` after Phases 14 and 15 ship, which needs Tim's ask.
@@ -476,6 +477,7 @@ None carried from v2.0.
 - [Phase 16] The live-DOM step was not dispatched (`16-DOM-VERIFY.md`). Only one Chrome browser is connected now, so a pass is possible once a production build is served.
 - [Phase 17] The phase branch `gsd/phase-17-region-routes-seo-structured-data` is local only and stacked on the Phase 16 tip. `ci/17-15` holds `038a4cb` (green, Visual Regression PASS); `ci/17-review-fixes` holds `4d79f22` with the code-review fixes, and its CI run 45445770986 was still in progress at transition. The UAT, UI review and transition commits after it are local. The branch reaches `main` only through `/gsd-ship 17` after Phases 14 to 16 ship, which needs Tim's ask.
 - [Phase 17] Handed to Phase 18 from 17-UI-REVIEW: give the region page a visual anchor (D-11), check `text-ink-muted` small text at 4.5:1 in both themes, check 375 px source-link overflow, and confirm only one PhotoViewer back link is exposed per breakpoint. Claude's Chrome has no Vercel sign-in, so live-DOM checks on protected previews need Tim to sign in first.
+- [Phase 18] The phase branch `gsd/phase-18-immersive-survey-layout` has no upstream and is stacked on the Phase 17 tip. `ci/18-review-fixes` holds `3ffd31c` (CI 45890503806 green, Visual Regression PASS); the UAT, verification and transition commits after it are local. The branch reaches `main` only through `/gsd-ship 18` after Phases 14 to 17 ship, which needs Tim's ask. After the merge, recheck that a shared region link opens on `www.tlui.de` (18-UAT test 1 note).
 - [Phase 19] Needs a graded drone clip from Tim before any byte budget is fixed.
 
 ### Quick Tasks Completed
@@ -519,6 +521,6 @@ Acknowledging records the item; it doesn't fix it. Still open from this table: t
 
 ## Session Continuity
 
-Last session: 2026-11-26T19:20:30.537Z
-Stopped at: Completed 18-29-PLAN.md
+Last session: 2026-11-26T21:25:00Z
+Stopped at: Phase 18 complete, ready to plan Phase 19
 Resume file: None
