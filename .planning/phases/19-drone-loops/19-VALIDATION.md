@@ -3,10 +3,11 @@ phase: "19"
 slug: "drone-loops"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
-status: draft
-nyquist_compliant: false
+status: validated
+nyquist_compliant: true
 wave_0_complete: true
 created: "2026-12-19"
+validated: "2026-12-19"
 ---
 
 # Phase 19 — Validation Strategy
@@ -63,6 +64,8 @@ created: "2026-12-19"
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
+**Cross-check at validate-phase (2026-12-19).** Every row was matched to tests that exist at the tip. S0 to S6, P4 and P5 each have at least one named row in `DroneLoop.test.tsx`, and the gates, the failed film and the missing poster have browser rows in `e2e/photos-region.spec.ts`. All of them ran green: 2,911 Jest tests in 131 suites at `9345d59`, and CI run 50535772682 at `dd5e6eb` (E2E chromium 804, firefox 707, webkit 710, visual 140). Only docs commits separate the two. No test asserts playback (D-22), so how the loop looks while it plays is manual and listed below.
+
 ---
 
 ## Wave 0 Requirements
@@ -81,9 +84,12 @@ created: "2026-12-19"
 | Poster to first frame shows no step (A8); the loop runs past its loop point; Low Power Mode leaves poster plus Play; switching apps and back resumes | VIDEO-01 | No iPhone or real Safari here | 19-07-T3: Tim opens the preview's Saalfelden region page on an iPhone, normally and in Low Power Mode. If the push gave no usable preview, the same message tells him how to start a deployment of that commit from his Vercel dashboard |
 | No GPS, XMP, location or device tag in the committed MP4 | VIDEO-02 | ExifTool is a local tool, not a CI dependency | 19-03-T1: ExifTool 13.69 on the committed file, output in the SUMMARY |
 | Transfer projection | VIDEO-02 | The usage numbers are only in Tim's Vercel dashboard | 19-03-T2: Tim reads the last 30 days of Fast Data Transfer and of `/photos` views (D-13 as amended); 19-03-T3 checks the sum |
+| Client JS stays at or under the phase cap of 1,832,017 B (phase base 1,827,921 B + 4,096 B) | all (D-23, budget) | The cap belongs to this phase alone, so a fixed CI number would need resetting in each phase. Phase 18 had the same case and Tim chose "Mark manual-only (Recommended)" there (2026-11-26); that precedent is applied here, and Tim was not asked again. The part that keeps the registry and the manifest off the client graph is automated in `lib/__tests__/client-graph.test.ts` | `rm -rf .next/static && npm run build`, byte-sum `.next/static/chunks/**/*.js`, compare with the cap, then `git restore public/service-worker.js`. Measured at the tip: 1,832,008 B in 21 files, 9 B under |
 | Flight title, description, control names and failure line | VIDEO-03 | Word-for-word approval (D-17) | 19-03-T2: one checkpoint with the usage numbers; 19-04, 19-05 and 19-06 compare the code with his reply |
 
 A3, A5, A6, A7 and A10 were checked by Tim on the research encode on 2026-12-19 ("Looks good"). They need another look only if the shipped file's sha256 differs from the one in D-09.
+
+**Results:** the iPhone and desktop checks are in 19-07-SUMMARY (six `Loop check` lines, all passed, with Tim's replies word for word). ExifTool's output, the usage numbers and the reply about the texts are in 19-03-SUMMARY.
 
 ---
 
@@ -94,6 +100,16 @@ A3, A5, A6, A7 and A10 were checked by Tim on the research encode on 2026-12-19 
 - [x] Wave 0 covers all MISSING references
 - [x] No watch-mode flags
 - [x] Feedback latency < 60 s (22 s at the tip for the region, icon, registry, manifest and client-graph suites plus type-check)
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated 2026-12-19 by /gsd-validate-phase 19: 13 rows covered, 0 partial, 0 missing, 5 manual-only checks (the client-JS cap by Phase 18's precedent).
+
+## Validation Audit 2026-12-19
+
+| Metric | Count |
+|---|---|
+| Gaps found | 1 |
+| Resolved | 0 |
+| Escalated | 0 |
+| Manual-only (Phase 18 precedent) | 1 |
+| Covered | 13 |
