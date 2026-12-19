@@ -21,10 +21,10 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-26)
+See: .planning/PROJECT.md (updated 2026-12-19)
 
 **Core value:** A portfolio that is visually memorable and distinctive (not another generic Tailwind site) while being stable and well-maintained under the hood.
-**Current focus:** Phase 19 — Drone Loops
+**Current focus:** v2.1 milestone close (all 7 phases complete)
 
 ## Current Position
 
@@ -508,7 +508,11 @@ Recent decisions affecting current work:
 - [Phase 17] The phase branch `gsd/phase-17-region-routes-seo-structured-data` is local only and stacked on the Phase 16 tip. `ci/17-15` holds `038a4cb` (green, Visual Regression PASS); `ci/17-review-fixes` holds `4d79f22` with the code-review fixes, and its CI run 45445770986 was still in progress at transition. The UAT, UI review and transition commits after it are local. The branch reaches `main` only through `/gsd-ship 17` after Phases 14 to 16 ship, which needs Tim's ask.
 - [Phase 17] Handed to Phase 18 from 17-UI-REVIEW: give the region page a visual anchor (D-11), check `text-ink-muted` small text at 4.5:1 in both themes, check 375 px source-link overflow, and confirm only one PhotoViewer back link is exposed per breakpoint. Claude's Chrome has no Vercel sign-in, so live-DOM checks on protected previews need Tim to sign in first.
 - [Phase 18] The phase branch `gsd/phase-18-immersive-survey-layout` has no upstream and is stacked on the Phase 17 tip. `ci/18-review-fixes` holds `3ffd31c` (CI 45890503806 green, Visual Regression PASS); the UAT, verification and transition commits after it are local. The branch reaches `main` only through `/gsd-ship 18` after Phases 14 to 17 ship, which needs Tim's ask. After the merge, recheck that a shared region link opens on `www.tlui.de` (18-UAT test 1 note).
-- [Phase 19] Needs a graded drone clip from Tim before any byte budget is fixed.
+- [Phase 19] The phase branch `gsd/phase-19-drone-loops` is local only and stacked on the Phase 18 tip. `ci/19-08` holds `dd5e6eb` (CI 50535772682 and perf run 50537751831 green) and `ci/19-review-fixes` holds `5351b6e` (CI 50540790715 green, Visual Regression PASS); the verification and transition commits after it are local. It reaches `main` only through `/gsd-ship 19` after Phases 14 to 18 ship, which needs Tim's ask.
+- [Milestone] Phases 14 to 19 are not on `main`. On 2026-12-19 `main` (`47523f9`) had 20 commits this branch lacks, mostly Dependabot updates, and a trial merge conflicted in `package.json` and `package-lock.json`.
+- [Milestone] The VERIFICATION reports of Phases 13 to 18 read `stale`, because later phases changed files they cover (Phase 19 changed one file each for 13, 14, 17 and 18, three for 15 and none for 16). All six were recorded as `passed`, and Phase 19's regression gate ran all of their Jest files green. Expected on this stacked branch; `/gsd-audit-milestone` will show it.
+- [Phase 19] Client JS is 9 B under the phase cap (1,832,008 of 1,832,017 B), so the next phase needs a new base and cap.
+- [Phase 19] Redo the transfer projection once the region pages have been live for 30 days: it rests on 0 recorded `/photos` views, so only the figure of 14,925 plays to 50 GB is meaningful. Open with it: whether Vercel Analytics records `/photos` visits at all, and whether Firefox asks for the film again on each pass (19-TRANSFER.md).
 
 ### Quick Tasks Completed
 
@@ -551,6 +555,6 @@ Acknowledging records the item; it doesn't fix it. Still open from this table: t
 
 ## Session Continuity
 
-Last session: 2026-12-19T20:52:46.466Z
-Stopped at: Phase 19 complete — all phases complete
+Last session: 2026-12-19T21:41:03.786Z
+Stopped at: Phase 19 complete — all v2.1 phases complete, ready for the milestone audit
 Resume file: None
