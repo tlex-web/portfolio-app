@@ -4,8 +4,8 @@
  *
  * `@phosphor-icons/react/dist/ssr` icons carry all six weights' path data, so
  * every client chunk that imports one ships about 3 KB of paths it never draws.
- * The four icons the client ShareButton and EndCard use are inline copies of
- * the regular weight. This suite is their pixel-neutrality proof: each inline
+ * The icons the client ShareButton, EndCard and DroneLoop use are inline copies
+ * of the regular weight. This suite is their pixel-neutrality proof: each inline
  * icon must render the exact markup the Phosphor SSR icon renders for weight
  * "regular" with the same props, so the baselined region shots can't move.
  * Only this test imports the Phosphor originals.
@@ -18,9 +18,18 @@ import {
   CheckIcon as PhosphorCheck,
   LinkIcon as PhosphorLink,
   MapTrifoldIcon as PhosphorMapTrifold,
+  PauseIcon as PhosphorPause,
+  PlayIcon as PhosphorPlay,
   ShareNetworkIcon as PhosphorShareNetwork,
 } from '@phosphor-icons/react/dist/ssr';
-import { CheckIcon, LinkIcon, MapTrifoldIcon, ShareNetworkIcon } from '../inline-phosphor';
+import {
+  CheckIcon,
+  LinkIcon,
+  MapTrifoldIcon,
+  PauseIcon,
+  PlayIcon,
+  ShareNetworkIcon,
+} from '../inline-phosphor';
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number | string };
 type Icon = ComponentType<IconProps>;
@@ -30,11 +39,14 @@ const PAIRS: ReadonlyArray<[string, Icon, Icon]> = [
   ['CheckIcon', CheckIcon, PhosphorCheck as Icon],
   ['ShareNetworkIcon', ShareNetworkIcon, PhosphorShareNetwork as Icon],
   ['MapTrifoldIcon', MapTrifoldIcon, PhosphorMapTrifold as Icon],
+  ['PauseIcon', PauseIcon, PhosphorPause as Icon],
+  ['PlayIcon', PlayIcon, PhosphorPlay as Icon],
 ];
 
-/** The call sites' props first (size 20, aria-hidden), then the other shapes a caller may pass. */
+/** The call sites' props first (size 20 or 24, aria-hidden), then the other shapes a caller may pass. */
 const PROPS: ReadonlyArray<[string, IconProps]> = [
   ['call-site props (size 20, aria-hidden)', { size: 20, 'aria-hidden': 'true' }],
+  ['the drone loop button (size 24, aria-hidden)', { size: 24, 'aria-hidden': 'true' }],
   ['no props (size 1em)', {}],
   ['size 16 with a className', { size: 16, className: 'shrink-0', 'aria-hidden': 'true' }],
   ['a string size and an inline style', { size: '24px', style: { flexShrink: 0 } }],
@@ -65,7 +77,11 @@ describe('inline Phosphor icons', () => {
     // An import or require of the package, not a mention in a comment.
     const PHOSPHOR = /(?:from|import|require\()\s*['"]@phosphor-icons\//;
     expect(read('icons/inline-phosphor.tsx')).not.toMatch(PHOSPHOR);
-    for (const rel of ['photos/ShareButton.tsx', 'photos/EndCard.tsx']) {
+    for (const rel of [
+      'photos/ShareButton.tsx',
+      'photos/EndCard.tsx',
+      'photos/region/DroneLoop.tsx',
+    ]) {
       const src = read(rel);
       expect(src).not.toMatch(PHOSPHOR);
       expect(src).toMatch(/from '@\/components\/icons\/inline-phosphor'/);

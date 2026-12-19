@@ -99,6 +99,10 @@ import {
  * control that is not hidden. The poster's largest candidate is the film's
  * width, so it alone may be narrower than the box needs (a 2x desktop). These
  * rows assert nothing about playback, the video's src or the control's content.
+ * The loop's button (19-05; VIDEO-01, D-08) has its own rows: after hydration
+ * the control holds exactly one, 44 x 44 px and filling it; with play() stubbed
+ * to a promise that never settles it reads Pause over the poster, and a press
+ * reads Play. No row asserts that the film plays (D-22).
  * Without JavaScript, and in the raw server HTML, Saalfelden's poster, flight
  * title and description are there, the video is labelled and described by those
  * two elements and has no src, and the slot holds no button; at 320 and 375 px
@@ -886,6 +890,57 @@ test.describe('Region header slot (18-08, 19-04; D-05, UI E3)', () => {
         expect([size?.width, size?.height]).toEqual([44, 44]);
       });
     }
+  }
+
+  for (const { id } of regions.filter((r) => regionLoop(r.id))) {
+    // The button is found by its attribute: a role lookup by name crashes Firefox 159 (see below).
+    const LOOP_BUTTON = '[data-header-control] button';
+
+    test(`/photos/regions/${id}: after hydration the control holds exactly one 44 x 44 px button`, async ({
+      page,
+    }) => {
+      await page.goto(`/photos/regions/${id}`);
+      const button = page.locator(LOOP_BUTTON);
+      await expect(button).toHaveCount(1);
+      await expect(button).toHaveAttribute('aria-label', /^(Play|Pause) drone flight$/);
+      const box = await button.boundingBox();
+      expect([box?.width, box?.height]).toEqual([44, 44]);
+      // It fills its slot exactly, so it clears the picture and the title as drawn.
+      expect(await page.locator('[data-header-control]').boundingBox()).toEqual(box);
+    });
+
+    test(`/photos/regions/${id}: while play() is pending the button reads Pause over the poster; a press reads Play`, async ({
+      page,
+    }) => {
+      // The film never answers, so no engine presents a frame or reports an error.
+      await page.route('**/*.mp4', () => {});
+      await page.addInitScript(() => {
+        const w = window as unknown as { __playCalls: number };
+        w.__playCalls = 0;
+        HTMLMediaElement.prototype.play = () => {
+          w.__playCalls += 1;
+          return new Promise<void>(() => {});
+        };
+      });
+      await page.goto(`/photos/regions/${id}`, { waitUntil: 'domcontentloaded' });
+      const slot = page.locator('[data-region-header-slot]');
+      await slot.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as { __playCalls: number }).__playCalls))
+        .toBe(1);
+      await expect(page.locator(LOOP_BUTTON)).toHaveAttribute('aria-label', 'Pause drone flight');
+      await expect(slot.locator('video')).toHaveCSS('opacity', '0');
+      await expect
+        .poll(() =>
+          slot.locator('img').evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)
+        )
+        .toBe(true);
+
+      await page.locator(LOOP_BUTTON).click();
+
+      await expect(page.locator(LOOP_BUTTON)).toHaveAttribute('aria-label', 'Play drone flight');
+      await expect(slot.locator('video')).toHaveCSS('opacity', '0');
+    });
   }
 });
 
