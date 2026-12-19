@@ -1,6 +1,6 @@
 ---
 phase: 19-drone-loops
-fixed_at: 2026-12-19T21:25:00Z
+fixed_at: 2026-12-19T21:15:47Z
 review_path: .planning/phases/19-drone-loops/19-REVIEW.md
 iteration: 1
 findings_in_scope: 4
@@ -11,7 +11,7 @@ status: partial
 
 # Phase 19: Code Review Fix Report
 
-**Fixed at:** 2026-12-19T21:25:00Z
+**Fixed at:** 2026-12-19T21:15:47Z
 **Source review:** .planning/phases/19-drone-loops/19-REVIEW.md
 **Iteration:** 1
 **Scope:** Tim's answer, 2026-12-19: "Fix 1, 3, 4 (Recommended)". The option said that note 2 (IN-02) is accepted.
@@ -54,6 +54,6 @@ status: partial
 
 ---
 
-_Fixed: 2026-12-19T21:25:00Z_
+_Fixed: 2026-12-19T21:15:47Z_
 _Fixer: Claude (orchestrator, inline)_
 _Iteration: 1_
