@@ -53,7 +53,7 @@ Full details: [milestones/v2.0-ROADMAP.md](milestones/v2.0-ROADMAP.md)
 - [x] **Phase 16: New Regions & Alps Overview Data** - Coarse-location overrides, new Zermatt photos, Ortler and Saalfelden (BEV) with their plates, and a Copernicus GLO-90 overview map (completed 2026-11-23)
 - [x] **Phase 17: Region Routes, SEO & Structured Data** - Region pages on their own path, the photo URL contract held, region metadata, JSON-LD and the saved-pages catalog (completed 2026-11-24)
 - [x] **Phase 18: Immersive Survey Layout** - The Alps overview on `/photos`, immersive region pages with map collar and altimeter rail, a region-scoped lightbox, Share, LV95 and data credits (completed 2026-11-26)
-- [ ] **Phase 19: Drone Loops** - One silent, same-origin drone loop near a region page header, within a measured byte budget
+- [x] **Phase 19: Drone Loops** - One silent, same-origin drone loop near a region page header, within a measured byte budget (completed 2026-12-19)
 
 ## Phase Details
 
@@ -477,7 +477,7 @@ Plans:
   1. At least one region page shows one silent drone loop in a fixed slot near its header: the poster shows first, a visible pause control stops it, and it does not play under reduced motion or Save-Data.
   2. Each loop has a text alternative that describes what the flight shows.
   3. Loops are served same-origin through the clip pipeline with no location or telemetry metadata (the served-asset guard checks the shipped file), each within a per-clip byte budget fixed after encoding one real clip, and a written transfer projection shows the site stays well inside the Vercel Hobby limit.
-**Plans**: 8/8 plans executed
+**Plans**: 8/8 plans complete
 Plans:
 **Wave 1**
 - [x] 19-01-PLAN.md — Before the loop: Saalfelden's cover LCP in the container (perf dispatch on ci/19-01), the client-JS base, today's header markup pinned (VIDEO-01)
@@ -530,4 +530,4 @@ Plans:
 | 16. New Regions & Alps Overview Data | v2.1 | 18/18 | Complete    | 2026-11-23 |
 | 17. Region Routes, SEO & Structured Data | v2.1 | 16/16 | Complete    | 2026-11-24 |
 | 18. Immersive Survey Layout | v2.1 | 29/29 | Complete    | 2026-11-26 |
-| 19. Drone Loops | v2.1 | 8/8 | In Progress | - |
+| 19. Drone Loops | v2.1 | 8/8 | Complete    | 2026-12-19 |
