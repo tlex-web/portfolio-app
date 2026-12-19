@@ -60,9 +60,9 @@ Requirements for milestone v2.1 Survey Expansion. Each maps to exactly one roadm
 
 ### Drone Video
 
-- [ ] **VIDEO-01**: A region page can show one silent drone loop in a fixed slot near its header, poster first, with a visible pause control and no playback under reduced motion or Save-Data; at least one region ships with a loop
-- [ ] **VIDEO-02**: Drone loops are served same-origin through the clip pipeline with no location or telemetry metadata, within a per-clip byte budget fixed after encoding one real clip, and a written transfer projection that stays well inside the Vercel Hobby limit
-- [ ] **VIDEO-03**: Each drone loop has a text alternative describing what the flight shows
+- [x] **VIDEO-01**: A region page can show one silent drone loop in a fixed slot near its header, poster first, with a visible pause control and no playback under reduced motion or Save-Data; at least one region ships with a loop
+- [x] **VIDEO-02**: Drone loops are served same-origin through the clip pipeline with no location or telemetry metadata, within a per-clip byte budget fixed after encoding one real clip, and a written transfer projection that stays well inside the Vercel Hobby limit
+- [x] **VIDEO-03**: Each drone loop has a text alternative describing what the flight shows
 
 ### Engineering & Platform
 
@@ -151,9 +151,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PHOTO-07 | Phase 18 | Complete |
 | PHOTO-08 | Phase 18 | Complete |
 | LBOX-09 | Phase 18 | Complete |
-| VIDEO-01 | Phase 19 | Pending |
-| VIDEO-02 | Phase 19 | Pending |
-| VIDEO-03 | Phase 19 | Pending |
+| VIDEO-01 | Phase 19 | Complete |
+| VIDEO-02 | Phase 19 | Complete |
+| VIDEO-03 | Phase 19 | Complete |
 | ENG-06 | Phase 14 | Complete |
 | SEO-04 | Phase 17 | Complete |
 | EDGE-03 | Phase 17 | Complete |

@@ -4,17 +4,17 @@ milestone: v2.1
 milestone_name: Survey Expansion
 current_phase: 19
 current_phase_name: Drone Loops
-status: executing
-stopped_at: Completed 19-07-PLAN.md
-last_updated: "2026-12-19T20:15:11.450Z"
+status: verifying
+stopped_at: Completed 19-08-PLAN.md
+last_updated: "2026-12-19T20:52:50.350Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 19 execution started
-state_head: 52228fbd8c4484da311f14c9f7d690c5422115a3
+state_head: 317fe9f559dfb2b9e152184be37c6043da972a1f
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 117
-  completed_plans: 116
+  completed_plans: 117
   percent: 86
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-26)
 
 Phase: 19 (Drone Loops) — EXECUTING
 Plan: 8 of 8
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-19 — Phase 19 execution started
 
 Progress: [█████████░] 86%
@@ -175,6 +175,7 @@ Progress: [█████████░] 86%
 | Phase 19 P05 | 48min | 2 tasks | 6 files |
 | Phase 19 P06 | 19min | 2 tasks | 2 files |
 | Phase 19 P07 | 1h55m | 3 tasks | 7 files |
+| Phase 19 P08 | 37min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -486,6 +487,9 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-07: Tim passed the loop on their iPhone (A1 to A5) and on the desktop (B), on the preview of d9723fb; nothing is waived
 - [Phase 19]: 19-07: Saalfelden's header is re-baselined in Tim's commit db0804b, four PNGs; the other 66 are byte-identical to the dispatch artifact
 - [Phase 19]: 19-07: the served-images row accepts a hashed loop poster under /media/ and no other /media/ file
+- [Phase 19]: 19-08: Saalfelden's LCP is 2088 ms with the loop's poster and was 3860 ms with the cover (container, median of 5, runs 50537751831 and 50501247882); the LCP element is the 1088 px AVIF poster
+- [Phase 19]: 19-08: Zermatt reads 1280 ms against the 1300 ms limit; HOME-08 reads 437,947 B and 3,112 ms against 468,770 B and 4,692 ms
+- [Phase 19]: 19-08: client JS ends the phase at 1,832,008 B, 9 B under the cap of base + 4,096 B
 
 ### Pending Todos
 
@@ -547,6 +551,6 @@ Acknowledging records the item; it doesn't fix it. Still open from this table: t
 
 ## Session Continuity
 
-Last session: 2026-12-19T20:15:08.332Z
-Stopped at: Completed 19-07-PLAN.md
+Last session: 2026-12-19T20:52:46.466Z
+Stopped at: Completed 19-08-PLAN.md
 Resume file: None
