@@ -8,6 +8,15 @@
       "posterAt": 3.5,
       "crf": 26,
       "fps": 60
+    },
+    {
+      "id": "saalfelden-loop",
+      "sourceSha256": "5549f215f78d49fdc4f83a8f9d3f0befe529e1e09808a897f373fc880d459a52",
+      "start": 5.005,
+      "duration": 9.943,
+      "posterAt": 0,
+      "crf": 25,
+      "original": "saalfelden-loop-master"
     }
   ]
 }

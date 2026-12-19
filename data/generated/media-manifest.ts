@@ -30,5 +30,38 @@ export const mediaManifest: Partial<Record<'coin-flip-toss' | 'saalfelden-loop',
       "width": 512,
       "height": 1010
     }
+  },
+  "saalfelden-loop": {
+    "src": "/media/saalfelden-loop.e18517c7ed.mp4",
+    "type": "video/mp4",
+    "width": 1280,
+    "height": 720,
+    "durationS": 9.943,
+    "bytes": 3336485,
+    "poster": {
+      "src": "/media/saalfelden-loop-poster-1280.32bc23f257.webp",
+      "width": 1280,
+      "height": 720,
+      "variants": [
+        {
+          "width": 640,
+          "height": 360,
+          "avif": "/media/saalfelden-loop-poster-640.58d73d0a69.avif",
+          "webp": "/media/saalfelden-loop-poster-640.01c8a546e2.webp"
+        },
+        {
+          "width": 1088,
+          "height": 612,
+          "avif": "/media/saalfelden-loop-poster-1088.e9fbd0be34.avif",
+          "webp": "/media/saalfelden-loop-poster-1088.68eda08c78.webp"
+        },
+        {
+          "width": 1280,
+          "height": 720,
+          "avif": "/media/saalfelden-loop-poster-1280.e1c412c020.avif",
+          "webp": "/media/saalfelden-loop-poster-1280.32bc23f257.webp"
+        }
+      ]
+    }
   }
 };
