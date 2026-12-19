@@ -74,6 +74,12 @@ const goodMp4 = () => fs.readFileSync(path.join(si('good-mp4'), 'public', 'media
  * forget. The walker reads only the hdlr handler; the stsd entry (djmd, dbgi,
  * gpmd, tx3g) mirrors what a DJI or GoPro file holds. Stale stco offsets after
  * the splice do not matter to the walker.
+ *
+ * djiShapedMp4 (19 D-24) puts everything a whole drone recording carries into one
+ * clip: the telemetry, debug and timecode tracks, the preview image as a second
+ * video track, a position box and a trailing uuid box. It is synthetic too: built
+ * from the same committed clip on every run, every added payload zeros, written only
+ * into temp roots and never made from a real recording.
  */
 const box = (type, ...payload) => {
   const body = Buffer.concat(payload);
@@ -101,6 +107,25 @@ function withTrack(buf, t) {
   const at = first.offset + first.size;
   const out = Buffer.concat([buf.subarray(0, at), t, buf.subarray(at)]);
   out.writeUInt32BE(moov.size + t.length, moov.offset);
+  return out;
+}
+/** A synthetic clip shaped like a whole DJI recording; its tracks read vide, meta, meta, tmcd, vide. */
+function djiShapedMp4() {
+  // withTrack inserts right after the first track, so the tracks go in last to first.
+  const tracks = [trak('vide', 'jpeg'), trak('tmcd', 'tmcd'), trak('meta', 'dbgi'), trak('meta', 'djmd')];
+  const buf = tracks.reduce((clip, t) => withTrack(clip, t), goodMp4());
+  const moov = boxes(buf).find((b) => b.type === 'moov');
+  const end = moov.offset + moov.size;
+  const udta = box('udta', box('©xyz', zeros(24)));
+  const out = Buffer.concat([buf.subarray(0, end), udta, buf.subarray(end), box('uuid', zeros(32))]);
+  out.writeUInt32BE(moov.size + udta.length, moov.offset);
+  return out;
+}
+/** The clean fixture clip padded to exactly `size` bytes with a zero-filled free box. */
+function paddedMp4(size) {
+  const good = goodMp4();
+  const out = Buffer.concat([good, box('free', zeros(size - good.length - 8))]);
+  if (out.length !== size) throw new Error(`paddedMp4: ${out.length} B, expected ${size} B`);
   return out;
 }
 /** The five D-23 telemetry-track kinds: clip name, hdlr handler, stsd entry. */
@@ -1127,6 +1152,22 @@ function tempMp4TrackRoot(name, handler, entry) {
   const root = path.join(dir, 'root');
   fs.mkdirSync(path.join(root, 'clips'), { recursive: true });
   fs.writeFileSync(path.join(root, 'clips', name), withTrack(goodMp4(), trak(handler, entry)));
+  telemetryTempRoots.push(root);
+  return root;
+}
+/**
+ * A fresh temp root with `bytes` as the correctly hashed clip `id` in `dir`, and a
+ * media manifest that lists its URL, so only the rule under test fires. Nested one
+ * level down like tempTelemetryRoot.
+ */
+function tempMediaRoot(id, bytes, dir = 'public/media') {
+  const root = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-selftest-')), 'root');
+  const name = `${id}.${crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 10)}.mp4`;
+  fs.mkdirSync(path.join(root, dir), { recursive: true });
+  fs.writeFileSync(path.join(root, dir, name), bytes);
+  putFiles(root, {
+    'data/generated/media-manifest.ts': `export const mediaManifest = { src: '${dir.replace(/^public/, '')}/${name}' };\n`,
+  });
   telemetryTempRoots.push(root);
   return root;
 }
@@ -2982,6 +3023,34 @@ const cases = [
       }
       return null;
     },
+  },
+  // 19 D-12: the loop's own cap holds for its exact name directly in public/media/, and to the byte.
+  ...[
+    { title: 'saalfelden-loop passes at 2,000,000 B, above the general cap', size: 2_000_000 },
+    { title: "the same bytes as coin-flip-toss fail: saalfelden-loop's cap is its own", id: 'coin-flip-toss', size: 2_000_000, over: 1572864 },
+    { title: 'saalfelden-loop passes at exactly its cap, 3,735,552 B', size: 3_735_552 },
+    { title: 'saalfelden-loop fails one byte over its cap', size: 3_735_553, over: 3735552 },
+    { title: 'saalfelden-loop in public/clips/ gets the general cap', size: 2_000_000, dir: 'public/clips', over: 1572864 },
+    { title: 'saalfelden-loop-2 gets the general cap', id: 'saalfelden-loop-2', size: 2_000_000, over: 1572864 },
+  ].map(({ title, id = 'saalfelden-loop', size, dir, over }) => ({
+    name: `served-images: clip cap: ${title}`,
+    guard: SERVED,
+    args: [],
+    setup: () => ['--root', tempMediaRoot(id, paddedMp4(size), dir)],
+    expectExit: over ? 1 : 0,
+    expectOutput: over ? [`video: size ${size} B over ${over} B`, 'served-images: 1 violations'] : ['served-images: OK'],
+  })),
+  {
+    name: "served-images: a DJI-shaped recording under saalfelden-loop's name fails on its tracks, position box and uuid box",
+    guard: SERVED,
+    args: [],
+    setup: () => ['--root', tempMediaRoot('saalfelden-loop', djiShapedMp4())],
+    expectExit: 1,
+    expectOutput: ['video: forbidden box ©xyz', 'video: forbidden box uuid', 'video: tracks: vide,meta,meta,tmcd,vide', 'served-images: 3 violations'],
+  },
+  {
+    name: 'mp4-boxes: the DJI-shaped clip is deterministic',
+    fn: () => (Buffer.compare(djiShapedMp4(), djiShapedMp4()) === 0 ? null : 'two builds differ'),
   },
   {
     name: 'mp4-boxes: checkMp4 finds no violation in the clean fixture clip',
