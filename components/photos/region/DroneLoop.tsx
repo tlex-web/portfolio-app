@@ -212,8 +212,9 @@ export default function DroneLoop({
           aria-describedby="flight-description"
           onError={fail}
           onPause={({ currentTarget: film }) => {
-            // Ours come when the film should not run any more, or play() has overtaken them. With an
-            // error set it is Chromium stopping a film that failed: onError has that case.
+            // Ours come when the film should not run any more, or play() has overtaken them. So does
+            // Chromium's own pause in a hidden tab: `running` is false by then. With an error set it is
+            // Chromium stopping a film that failed: onError has that case.
             if (running && film.paused && !film.error) setChoice(false);
           }}
           // The fallback for a missing frame callback. At 0 no frame has played: a new src fires one too.

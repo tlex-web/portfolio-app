@@ -614,6 +614,24 @@ describe('DroneLoop: live settings, gates and the tab (P4, P5, S5)', () => {
     expect(name()).toBe(PLAY);
   });
 
+  it("a hidden tab: the browser's own pause is not the visitor's, so the film resumes on return", () => {
+    mount();
+    report(1);
+    presentFrame();
+    setHidden(true);
+    // Chromium also pauses a silent film of a hidden tab by itself.
+    act(() => {
+      paused = true;
+      video().dispatchEvent(new Event('pause'));
+    });
+    expect(name()).toBe(PAUSE);
+    setHidden(false);
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(paused).toBe(false);
+    expect(name()).toBe(PAUSE);
+    expect(sources).toEqual([SRC]);
+  });
+
   it('under a gate, a pressed loop that leaves view ends in Play and waits for another press', () => {
     reduced = true;
     mount();
