@@ -1,7 +1,7 @@
 # Phase 19: Drone Loops - Context
 
 **Gathered:** 2026-11-26
-**Status:** Waiting on Tim's graded master (D-03), then UI-SPEC addendum (D-20), then planning
+**Status:** Ready for planning: UI-SPEC addendum (D-20) approved 2026-12-19; the master is in place (D-03, D-11 amended 2026-12-19)
 **Branch:** `gsd/phase-19-drone-loops`, local, cut from the Phase 18 tip `e0baa31` (Tim: "New branch from Phase 18 tip (Recommended)"). Merge order: 14 → 15 → 16 → 17 → 18 → 19.
 
 <domain>
@@ -41,6 +41,13 @@ Requirements: VIDEO-01, VIDEO-02, VIDEO-03.
   - Research encodes it, records the bytes, and fixes the budget (D-12) and the transfer projection inputs (D-13) from the real file.
   - Planning waits for the file. The ROADMAP rule is "encode one of Tim's real clips and record its bytes before fixing any budget".
   - As of 2026-11-26 the folder holds only `coin-flip-toss.mp4`.
+  - **Amended 2026-12-19:** Tim copied in `compose_video_1797683421318.mp4` (3840×2160, 60 fps, SDR Rec.709, 33.1 s, with audio). It is an edited montage with a burned-in title, letterbox opening and transitions, and its longest clean shots are about 4.8 s and 4.4 s. After a 0.5 s crossfade (D-11) they loop at about 4.3 s and 3.9 s, against the 4 s minimum. **It is not the loop's master.**
+  - Tim chose "New single-shot export (Recommended)": one uncut flight of 6–12 s exported from the original, with no titles, transitions or bars, SDR Rec.709 (D-04).
+  - **The master is `assets/clips-original/saalfelden-loop-master.mp4`** (2026-12-19; gitignored; 3840×2160, HEVC 10-bit, SDR Rec.709, 29.97 fps, 12.01 s, 85,829,548 B, sha256 `5549f215f78d49fdc4f83a8f9d3f0befe529e1e09808a897f373fc880d459a52`).
+    - Tim's second file was the drone's original 111 s take. Claude cut 12 s out of it by stream copy (a decoded frame is bit-identical to the source): one video track, no telemetry track, no SEI data, no metadata tags, and the MP4 walker reports no problem.
+    - Tim picked the stretch "A: wide orbit, 22-30 s (Recommended)", which is 2.98–10.98 s in the master. The rest is handle.
+  - **Open, Tim's:** he chose "Clean cut, then you move it (Recommended)", so he moves the DJI original out of `assets/clips-original/` and D-04 stays as written. Claude neither moves nor deletes it. Check that it is gone before planning encodes anything.
+  - Asked whether the footage is inside the 12 km plate (D-02), Tim answered "Yes, inside the plate".
 - **D-04: The master is a graded SDR Rec.709 export** (ProRes or high-bitrate H.264, 1080p or 4K).
   - The pipeline encodes from it and never tone-maps.
   - The master is never committed.
@@ -49,7 +56,7 @@ Requirements: VIDEO-01, VIDEO-02, VIDEO-03.
 ### Poster and playback
 - **D-05: The poster is a frame from the encoded clip**, as `build-clip.mjs` already makes posters (`posterAt` in the encoded file, through sharp).
   - The picture doesn't jump when playback starts.
-  - The poster frame is taken outside the crossfade (D-11).
+  - The poster frame is frame 0, the loop's turning point (D-11 as amended).
   - On Saalfelden the poster replaces the cover photo in the header. The cover (`regions.json` `cover: dji-20260919-162232`) stays in the sequence and on the region OG card.
   - The poster becomes Saalfelden's LCP image. `<video poster>` has no `srcset`, so research decides between one poster file and a responsive `<picture>` under the video.
   - Either way, the region page LCP must not regress against 18-29's perf run (PHOTO-LCP region 1280 ms).
@@ -74,7 +81,14 @@ Requirements: VIDEO-01, VIDEO-02, VIDEO-03.
 - **D-10: H.264 only:** libx264 High, yuv420p, `+faststart`, metadata, chapters and SEI stripped, bitexact (the existing `build-clip.mjs` recipe).
   - No AV1 rendition in v2.1, because the installed ffmpeg 9.0.2 essentials build has no SVT-AV1.
   - The MP4 walker and guard stay single-codec.
-- **D-11: A baked crossfade hides the loop seam.**
+- **D-11 (amended 2026-12-19): The loop runs out and back, with an eased turn at each end. There is no crossfade.**
+  - Tim was given two test encodes to compare and chose "Out and back (Recommended)". With a 1 s crossfade on this orbit, the building and the mountains appeared twice for about 1 s in every 7.
+  - The footage plays forward, slows, reverses and slows again. Frame 0 is the turning point, so it is also the poster frame (D-05).
+  - Within 10 s, at no more than real flight speed, each leg holds about 3.2 s of footage. The preview Tim was given ran from about 24.0 to 27.2 s of the original (4.98–8.2 s in the master); research picks the final part inside his 22–30 s stretch.
+  - It is baked in the encode, so it needs no client JS, and the encoded loop stays within 4–10 s. The test encode came out at 10.01 s, so the real one needs a few frames fewer.
+  - Cost Tim was shown: about 4.3 MB at 1280 px (CRF 25, 10 s) against 2.7 MB for the 7 s crossfade, and clouds and trees run backwards half the time. D-12's budget is still fixed from the real encode.
+  - The original decision follows for the record; its crossfade no longer applies.
+- **D-11 as first written: A baked crossfade hides the loop seam.**
   - The encoder blends roughly the last 0.5–1 s into the opening frames, so each loop has no hard jump.
   - It is done in ffmpeg, so the seam needs no client JS.
   - The clip stays within the existing 4–10 s bounds (`MIN_CLIP_SECONDS` / `MAX_CLIP_SECONDS`).
@@ -242,11 +256,11 @@ Requirements: VIDEO-01, VIDEO-02, VIDEO-03.
 - The loop is atmosphere at the top of an ascent: the poster is a real frame of the flight, it moves only when the visitor's settings allow, and the control sits in the caption row like the rest of the sheet's furniture, never on the picture.
 
 **Tim-gated inputs, in order:**
-1. **The master:** the graded SDR Rec.709 master in `assets/clips-original/` before planning (D-03, D-04).
+1. **The master:** the graded SDR Rec.709 single-shot master (one uncut flight, 6–12 s, no titles, transitions or bars) in `assets/clips-original/` before planning (D-03 as amended, D-04). **Done 2026-12-19**, except that Tim still has to move the DJI original out of the folder.
 2. **The width:** his pick between the 1280 and 1920 encodes in research (D-09).
 3. **Vercel usage:** the dashboard's 30-day Fast Data Transfer and Saalfelden page views at the projection checkpoint (D-13).
 4. **Copy:** approval of the flight title, the description and the control names at the copy checkpoint (D-17).
-5. **UI-SPEC:** approval of the addendum (D-20).
+5. **UI-SPEC:** approval of the addendum (D-20). **Done 2026-12-19.**
 6. **PNGs:** the PNG commit for the Saalfelden set (D-21).
 
 **Context:** Phase 19 is v2.1's last phase. Phases 15–18 are local and unpushed, so production still lacks the region routes (18-UAT note); shipping is a separate step after this phase.
