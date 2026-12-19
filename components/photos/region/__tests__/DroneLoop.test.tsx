@@ -3,6 +3,8 @@
  * Contracts 1 and 2). The rows are the approved state table and transitions:
  * the slot starts in S0 (server), the loop plays once enough of it is in view,
  * a press stops it for the page view, and behind a gate it waits for a press.
+ * A refused play() gates the page view, a failure doesn't; both speak only after
+ * a press, and a result of an older command changes nothing.
  *
  * jsdom plays no media, so the element's play, pause, paused, src, currentTime
  * and requestVideoFrameCallback are replaced here for each test and restored
@@ -19,6 +21,7 @@ import DroneLoop, { type DroneLoopProps } from '../DroneLoop';
 /** Tim's approved strings (19-03-SUMMARY, "Approved copy (JSON)"). */
 const PLAY = 'Play drone flight';
 const PAUSE = 'Pause drone flight';
+const FAILED = "Couldn't play the drone flight. Press Play to try again.";
 
 const SRC = '/media/flight.0123456789.mp4';
 const PROPS: DroneLoopProps = {
@@ -154,6 +157,21 @@ function installMatchMedia() {
   });
 }
 
+/** The visitor switches the operating system's setting while the page is open. */
+function setReduced(on: boolean) {
+  act(() => {
+    reduced = on;
+    motionListeners.forEach((listener) => listener());
+  });
+}
+
+function setHidden(hidden: boolean) {
+  stub(document, 'hidden', { get: () => hidden });
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+}
+
 function setSaveData() {
   stub(navigator, 'connection', { value: { saveData: true } });
 }
@@ -167,6 +185,15 @@ const press = () => fireEvent.click(button());
 const opacity = () => [...video().classList].filter((c) => c.startsWith('opacity-')).join(' ');
 /** The browser presents the first frame of the newest play command. */
 const presentFrame = (callback = frames[frames.length - 1]) => act(() => callback?.());
+
+/** The browser rejects a play() promise, the newest one unless the row names an older one. */
+const rejectPlay = (reason: string, index = plays.length - 1) =>
+  act(async () => plays[index].reject(new DOMException('', reason)));
+const status = () => document.querySelector('[data-loop-status]');
+const leaveAndReturn = () => {
+  report(0);
+  report(1);
+};
 
 const mount = () => render(<DroneLoop {...PROPS} />);
 
@@ -315,5 +342,345 @@ describe('DroneLoop: the button and the view (S3, S4, S5)', () => {
     expect(before).not.toHaveAttribute('aria-pressed');
     expect(before).not.toHaveAttribute('title');
     expect(document.querySelectorAll('button')).toHaveLength(1);
+  });
+});
+
+describe('DroneLoop: a refused play() (S2 to S1)', () => {
+  it('NotAllowedError without a press: Play in silence, no retry, and the page view is gated', async () => {
+    mount();
+    report(1);
+    await rejectPlay('NotAllowedError');
+    expect(name()).toBe(PLAY);
+    expect(status()).toHaveTextContent(/^$/);
+    leaveAndReturn();
+    expect(play).toHaveBeenCalledTimes(1);
+    press();
+    expect(sources).toEqual([SRC, SRC]);
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(name()).toBe(PAUSE);
+    report(0);
+    expect(name()).toBe(PLAY);
+  });
+
+  it('NotAllowedError after a press: the line speaks, the next press empties it and loads afresh', async () => {
+    mount();
+    report(1);
+    press();
+    press();
+    await rejectPlay('NotAllowedError');
+    expect(name()).toBe(PLAY);
+    expect(status()?.textContent).toBe(FAILED);
+    press();
+    expect(status()?.textContent).toBe('');
+    expect(sources).toEqual([SRC, SRC]);
+    expect(play).toHaveBeenCalledTimes(3);
+    report(0);
+    expect(name()).toBe(PLAY);
+  });
+
+  it('a refusal after a frame was shown goes back to the poster, as any other gate', async () => {
+    mount();
+    report(1);
+    presentFrame();
+    press();
+    press();
+    await rejectPlay('NotAllowedError');
+    expect(name()).toBe(PLAY);
+    expect(opacity()).toBe('opacity-0');
+  });
+
+  it('AbortError is no refusal: the name stays and the next return plays', async () => {
+    mount();
+    report(1);
+    await rejectPlay('AbortError');
+    expect(name()).toBe(PAUSE);
+    report(0);
+    expect(name()).toBe(PAUSE);
+    report(1);
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(sources).toEqual([SRC]);
+  });
+});
+
+describe('DroneLoop: a failure (S6)', () => {
+  it('NotSupportedError without a press: Play over the poster in silence, no retry, nothing gated', async () => {
+    mount();
+    report(1);
+    await rejectPlay('NotSupportedError');
+    expect(name()).toBe(PLAY);
+    expect(opacity()).toBe('opacity-0');
+    expect(status()).toHaveTextContent(/^$/);
+    leaveAndReturn();
+    expect(play).toHaveBeenCalledTimes(1);
+    press();
+    expect(sources).toEqual([SRC, SRC]);
+    expect(play).toHaveBeenCalledTimes(2);
+    report(0);
+    expect(name()).toBe(PAUSE);
+    report(1);
+    expect(play).toHaveBeenCalledTimes(3);
+  });
+
+  it('NotSupportedError after a press: the line speaks, the next press loads afresh, nothing gated', async () => {
+    mount();
+    report(1);
+    press();
+    press();
+    await rejectPlay('NotSupportedError');
+    expect(name()).toBe(PLAY);
+    expect(status()?.textContent).toBe(FAILED);
+    press();
+    expect(status()?.textContent).toBe('');
+    expect(sources).toEqual([SRC, SRC]);
+    expect(play).toHaveBeenCalledTimes(3);
+    report(0);
+    expect(name()).toBe(PAUSE);
+  });
+
+  it.each([
+    ['the error event first', true],
+    ['the rejection first', false],
+  ])('the error event and the rejection of one play() are one failure: %s', async (_o, first) => {
+    mount();
+    report(1);
+    press();
+    press();
+    expect(status()).not.toBeNull();
+    const changes = new MutationObserver(() => {});
+    changes.observe(status()!, { childList: true, characterData: true, subtree: true });
+    if (first) fireEvent.error(video());
+    await rejectPlay('NotSupportedError');
+    if (!first) fireEvent.error(video());
+    expect(status()?.textContent).toBe(FAILED);
+    expect(changes.takeRecords()).toHaveLength(1);
+    expect(sources).toEqual([SRC]);
+    press();
+    expect(sources).toEqual([SRC, SRC]);
+    expect(play).toHaveBeenCalledTimes(3);
+    expect(status()?.textContent).toBe('');
+  });
+
+  it('a rejection or a first frame of an older command changes nothing after a newer press', async () => {
+    mount();
+    report(1);
+    press();
+    press();
+    await rejectPlay('NotAllowedError', 0);
+    presentFrame(frames[0]);
+    expect(name()).toBe(PAUSE);
+    expect(opacity()).toBe('opacity-0');
+    press();
+    press();
+    await rejectPlay('NotSupportedError', 1);
+    expect(name()).toBe(PAUSE);
+    expect(status()).toHaveTextContent(/^$/);
+    press();
+    presentFrame(frames[2]);
+    expect(name()).toBe(PLAY);
+    expect(opacity()).toBe('opacity-0');
+    expect(sources).toEqual([SRC]);
+  });
+
+  it('the error event without a press: Play in silence, no retry on scroll, a shown frame stays', () => {
+    mount();
+    report(1);
+    presentFrame();
+    fireEvent.error(video());
+    expect(name()).toBe(PLAY);
+    expect(status()).toHaveTextContent(/^$/);
+    expect(opacity()).toBe('opacity-100');
+    leaveAndReturn();
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failure after a press: the next press empties the line, hides the old frame and loads afresh', () => {
+    mount();
+    report(1);
+    presentFrame();
+    press();
+    press();
+    fireEvent.error(video());
+    expect(status()?.textContent).toBe(FAILED);
+    expect(opacity()).toBe('opacity-100');
+    press();
+    expect(status()?.textContent).toBe('');
+    expect(opacity()).toBe('opacity-0');
+    expect(sources).toEqual([SRC, SRC]);
+    expect(play).toHaveBeenCalledTimes(3);
+  });
+
+  it('the line is one polite, atomic, hidden status after the caption row, empty from the server on', () => {
+    const root = document.createElement('div');
+    root.innerHTML = renderToString(<DroneLoop {...PROPS} />);
+    const line = root.querySelector('[data-header-caption] + [data-loop-status]')!;
+    expect(line).toHaveAttribute('role', 'status');
+    expect(line).toHaveAttribute('aria-live', 'polite');
+    expect(line).toHaveAttribute('aria-atomic', 'true');
+    expect(line).toHaveClass('sr-only', { exact: true });
+    expect(line.textContent).toBe('');
+  });
+
+  it('the line keeps its words under a gate until the next press, whatever scrolls by', () => {
+    reduced = true;
+    mount();
+    report(1);
+    press();
+    fireEvent.error(video());
+    leaveAndReturn();
+    expect(name()).toBe(PLAY);
+    expect(status()?.textContent).toBe(FAILED);
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('DroneLoop: live settings, gates and the tab (P4, P5, S5)', () => {
+  it('reduced motion switched on while playing: the poster, time 0, Play, and the focus stays', () => {
+    mount();
+    report(1);
+    presentFrame();
+    button().focus();
+    time = 3;
+    pause.mockClear();
+    setReduced(true);
+    expect(pause).toHaveBeenCalled();
+    expect(time).toBe(0);
+    expect(opacity()).toBe('opacity-0');
+    expect(name()).toBe(PLAY);
+    expect(document.activeElement).toBe(button());
+  });
+
+  it.each([
+    ['on and off while playing', 1],
+    ['on and off before anything was in view', 0],
+  ])('reduced motion switched %s: Play, and nothing starts', (_case, ratio) => {
+    mount();
+    report(ratio);
+    play.mockClear();
+    setReduced(true);
+    setReduced(false);
+    expect(name()).toBe(PLAY);
+    leaveAndReturn();
+    expect(name()).toBe(PLAY);
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it('reduced motion on at mount and then switched off: Play, and nothing starts', () => {
+    reduced = true;
+    mount();
+    setReduced(false);
+    report(1);
+    expect(name()).toBe(PLAY);
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it('a hidden tab pauses and resumes without a gate; with one it ends in Play', () => {
+    const view = mount();
+    report(1);
+    setHidden(true);
+    expect(paused).toBe(true);
+    expect(name()).toBe(PAUSE);
+    setHidden(false);
+    expect(play).toHaveBeenCalledTimes(2);
+    view.unmount();
+
+    reduced = true;
+    mount();
+    report(1);
+    press();
+    expect(play).toHaveBeenCalledTimes(3);
+    setHidden(true);
+    expect(paused).toBe(true);
+    expect(name()).toBe(PLAY);
+    setHidden(false);
+    expect(play).toHaveBeenCalledTimes(3);
+    expect(name()).toBe(PLAY);
+  });
+
+  it('under a gate, a pressed loop that leaves view ends in Play and waits for another press', () => {
+    reduced = true;
+    mount();
+    report(1);
+    press();
+    presentFrame();
+    report(0);
+    expect(paused).toBe(true);
+    expect(name()).toBe(PLAY);
+    expect(opacity()).toBe('opacity-100');
+    report(1);
+    expect(play).toHaveBeenCalledTimes(1);
+    press();
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(sources).toEqual([SRC]);
+  });
+
+  it('under a gate, a press made out of view survives the sliver on the way back', () => {
+    reduced = true;
+    mount();
+    report(0);
+    press();
+    report(0.1);
+    expect(name()).toBe(PAUSE);
+    report(0.3);
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it('a pause nobody here asked for shows Play, in silence', () => {
+    mount();
+    report(1);
+    act(() => video().pause());
+    expect(name()).toBe(PLAY);
+    expect(status()).toHaveTextContent(/^$/);
+  });
+
+  it('five presses in a row end in the state of the fifth', () => {
+    const view = mount();
+    report(1);
+    const before = button();
+    for (let i = 0; i < 5; i += 1) press();
+    expect(name()).toBe(PLAY);
+    expect(paused).toBe(true);
+    expect(button()).toBe(before);
+    expect(sources).toEqual([SRC]);
+    view.unmount();
+
+    reduced = true;
+    mount();
+    report(1);
+    for (let i = 0; i < 5; i += 1) press();
+    expect(name()).toBe(PAUSE);
+    expect(paused).toBe(false);
+    expect(sources).toEqual([SRC, SRC]);
+  });
+
+  it('a press with a tenth of the box in view, after it was fully out, plays', () => {
+    mount();
+    report(0);
+    report(0.1);
+    press();
+    expect(play).not.toHaveBeenCalled();
+    press();
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it('unmount: observer, media query and tab listeners go, and a late rejection changes nothing', async () => {
+    const added = jest.spyOn(document, 'addEventListener');
+    const removed = jest.spyOn(document, 'removeEventListener');
+    const ofTab = (spy: jest.SpyInstance) =>
+      spy.mock.calls
+        .filter(([type]) => type === 'visibilitychange')
+        .map(([, listener]) => listener);
+    const view = mount();
+    report(1);
+    expect(motionListeners.size).toBe(1);
+    view.unmount();
+    expect(observers.map((o) => o.disconnected)).toEqual([true]);
+    expect(motionListeners.size).toBe(0);
+    expect(ofTab(added)).toHaveLength(1);
+    expect(ofTab(removed)).toEqual(ofTab(added));
+    added.mockRestore();
+    removed.mockRestore();
+    // afterEach asserts that nothing was logged.
+    await rejectPlay('NotAllowedError');
+    presentFrame();
   });
 });
