@@ -4,16 +4,16 @@ milestone: v2.1
 milestone_name: Survey Expansion
 current_phase: "19.1"
 current_phase_name: "Close gap: GUARD-08 — remove the skip relay"
-status: planning
-stopped_at: Phase 19.1 context gathered
-last_updated: "2026-12-19T22:39:01.815Z"
-last_activity: 2026-12-19
-last_activity_desc: Phase 19.1 inserted after Phase 19
-state_head: 88b346b8e197dd53d5401f631f5aa14633987bb7
+status: executing
+stopped_at: Phase 19.1 planned (2 plans)
+last_updated: "2026-12-19T23:46:42.503Z"
+last_activity: 2026-12-20
+last_activity_desc: Phase 19.1 planned, 2 plans in 2 waves
+state_head: aeb56ae048ebc324b85fe079a4c327a276413104
 progress:
   total_phases: 8
   completed_phases: 7
-  total_plans: 117
+  total_plans: 119
   completed_plans: 117
   percent: 88
 ---
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-19)
 
 ## Current Position
 
-Phase: 19.1 — Close gap: GUARD-08 — remove the skip relay
+Phase: 19.1 (Close gap: GUARD-08 — remove the skip relay) — READY TO EXECUTE
 Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-19 — Phase 19.1 inserted after Phase 19
+Status: Ready to execute
+Last activity: 2026-12-20 — Phase 19.1 planned, 2 plans in 2 waves
 
 Progress: [█████████░] 88%
 
@@ -562,5 +562,5 @@ Acknowledging records the item; it doesn't fix it. Still open from this table: t
 ## Session Continuity
 
 Last session: 2026-12-19T22:39:00.641Z
-Stopped at: Phase 19.1 context gathered
-Resume file: .planning/phases/19.1-close-gap-guard-08-remove-the-skip-relay/19.1-CONTEXT.md
+Stopped at: Phase 19.1 planned (2 plans)
+Resume file: .planning/phases/19.1-close-gap-guard-08-remove-the-skip-relay/19.1-01-PLAN.md
