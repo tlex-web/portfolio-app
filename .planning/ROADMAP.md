@@ -477,7 +477,7 @@ Plans:
   1. At least one region page shows one silent drone loop in a fixed slot near its header: the poster shows first, a visible pause control stops it, and it does not play under reduced motion or Save-Data.
   2. Each loop has a text alternative that describes what the flight shows.
   3. Loops are served same-origin through the clip pipeline with no location or telemetry metadata (the served-asset guard checks the shipped file), each within a per-clip byte budget fixed after encoding one real clip, and a written transfer projection shows the site stays well inside the Vercel Hobby limit.
-**Plans**: 5/8 plans executed
+**Plans**: 6/8 plans executed
 Plans:
 **Wave 1**
 - [x] 19-01-PLAN.md — Before the loop: Saalfelden's cover LCP in the container (perf dispatch on ci/19-01), the client-JS base, today's header markup pinned (VIDEO-01)
@@ -495,7 +495,7 @@ Plans:
 - [x] 19-05-PLAN.md — The client island: in-view playback, the 44 px toggle, the motion and data gates, the whole state table under unit test (VIDEO-01)
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 19-06-PLAN.md — The gates, the failure and a missing poster in real browsers; client JS within base + 4,096 B; the poster stays the LCP element (VIDEO-01)
+- [x] 19-06-PLAN.md — The gates, the failure and a missing poster in real browsers; client JS within base + 4,096 B; the poster stays the LCP element (VIDEO-01)
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 19-07-PLAN.md — Re-baseline Saalfelden's shots (visual dispatch on ci/19-07); Tim checks his iPhone and commits the PNGs (VIDEO-01)
@@ -530,4 +530,4 @@ Plans:
 | 16. New Regions & Alps Overview Data | v2.1 | 18/18 | Complete    | 2026-11-23 |
 | 17. Region Routes, SEO & Structured Data | v2.1 | 16/16 | Complete    | 2026-11-24 |
 | 18. Immersive Survey Layout | v2.1 | 29/29 | Complete    | 2026-11-26 |
-| 19. Drone Loops | v2.1 | 5/8 | In Progress | - |
+| 19. Drone Loops | v2.1 | 6/8 | In Progress | - |
