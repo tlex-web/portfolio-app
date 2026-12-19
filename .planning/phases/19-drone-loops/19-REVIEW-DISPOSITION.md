@@ -5,33 +5,33 @@ titles: json
 findings:
   - id: IN-01
     severity: info
-    disposition: open
+    disposition: fixed
     title: "Resuming after a hidden tab depends on an event order that no test covers"
   - id: IN-02
     severity: info
-    disposition: open
+    disposition: skipped
     title: "A film started outside the button plays under a \"Play\" button and ignores scrolling"
   - id: IN-03
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The sidecar accepts `fps` and a non-zero `posterAt` for the loop, which the recipe ignores or contradicts"
   - id: IN-04
     severity: info
-    disposition: open
+    disposition: fixed
     title: "A test comment names an option that does not exist"
-open: 4
+open: 0
 total: 4
-recorded: 2026-12-19T21:08:29.057Z
+recorded: 2026-12-19T21:16:14.849Z
 ---
 
 # Phase 19: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| IN-01 | info | open | - |
-| IN-02 | info | open | - |
-| IN-03 | info | open | - |
-| IN-04 | info | open | - |
+| IN-01 | info | fixed | 19-REVIEW-FIX.md |
+| IN-02 | info | skipped | 19-REVIEW-FIX.md |
+| IN-03 | info | fixed | 19-REVIEW-FIX.md |
+| IN-04 | info | fixed | 19-REVIEW-FIX.md |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
