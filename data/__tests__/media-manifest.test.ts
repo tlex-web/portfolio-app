@@ -1,12 +1,14 @@
 /**
- * D-27: contracts of the coin-flip clip pipeline (scripts/media/build-clip.mjs).
+ * D-27: contracts of the clip pipeline (scripts/media/build-clip.mjs).
  *
- * The clip and its poster are generated on Tim's machine with ffmpeg and
+ * The clips and their posters are generated on Tim's machine with ffmpeg and
  * committed; CI only runs `clip:derive -- --check`, which needs neither ffmpeg nor
  * the original. These tests pin the sidecar schema and the budget constants, the
- * shape of the generated module, and the --check behaviour, which runs in a child
- * process against the repo and against throwaway roots (`--root`). ffmpeg never
- * runs here: with no clips, neither mode calls it.
+ * shape of the generated module, the ffmpeg arguments of both recipes and the
+ * --check behaviour. The script parses process.argv at load, so it runs in a child
+ * process, against the repo and against throwaway roots (`--root`); its argument
+ * builders (scripts/media/lib/clip-args.mjs) are pure and imported directly. ffmpeg
+ * never runs here: with no clips, neither mode calls it.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -20,6 +22,7 @@ import {
   MAX_CLIP_SECONDS,
   MIN_CLIP_SECONDS,
 } from '@/data/schemas/media-manifest';
+import { cutArgs, LOOP_FPS, loopShape, outAndBackArgs } from '@/scripts/media/lib/clip-args.mjs';
 
 const ROOT = process.cwd();
 const SCRIPT = path.join(ROOT, 'scripts/media/build-clip.mjs');
@@ -157,5 +160,103 @@ describe('clip:derive --check', () => {
     const { status, out } = run(['--check', '--root', dir]);
     expect(out).toContain(`${MANIFEST_REL} is missing`);
     expect(status).toBe(1);
+  });
+});
+
+describe('ffmpeg arguments: the cut recipe (19 D-10)', () => {
+  // Typed from encodeArgs' output for the committed sidecar before the function moved (19-02).
+  const COIN_FLIP = [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-ss', '0', '-t', '4.421', '-i', 'in.mp4',
+    '-map', '0:v:0', '-an', '-sn', '-dn',
+    '-map_metadata', '-1', '-map_chapters', '-1',
+    '-vf', 'scale=512:-2:flags=lanczos,format=yuv420p,fps=60',
+    '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', '26',
+    '-bsf:v', 'filter_units=remove_types=6',
+    '-movflags', '+faststart', '-fflags', '+bitexact', '-flags:v', '+bitexact',
+    '-metadata:s:v:0', 'encoder=',
+    'out.mp4',
+  ];
+  const sidecar = ClipsSidecar.parse(JSON.parse(fs.readFileSync(path.join(ROOT, SIDECAR_REL), 'utf8')));
+  const coinFlip = sidecar.clips.find((c) => c.id === 'coin-flip-toss')!;
+
+  test('the committed coin-flip entry gives the same arguments as before, element for element', () => {
+    expect(cutArgs(coinFlip, { width: 512 }, 'in.mp4', 'out.mp4')).toEqual(COIN_FLIP);
+  });
+
+  test('without fps there is no fps filter', () => {
+    const args = cutArgs({ ...coinFlip, fps: undefined }, { width: 512 }, 'in.mp4', 'out.mp4');
+    expect(args).toEqual(
+      COIN_FLIP.map((a) => (a.startsWith('scale=') ? 'scale=512:-2:flags=lanczos,format=yuv420p' : a))
+    );
+  });
+});
+
+describe('ffmpeg arguments: the out-and-back recipe (19 D-11)', () => {
+  const LOOP = { start: 5.005, duration: 9.943, crf: 25 };
+
+  test('the approved loop is 298 frames at 30000/1001 fps, with 94 source frames per leg', () => {
+    expect(LOOP_FPS).toEqual({ num: 30000, den: 1001 });
+    expect(loopShape({ start: 5.005, duration: 9.943 })).toEqual({
+      firstFrame: 150,
+      frames: 298,
+      half: 149,
+      legFrames: 94,
+      zone: [286, 297],
+    });
+  });
+
+  test('its arguments are the command of the encode Tim picked, in order (19-RESEARCH "The command")', () => {
+    expect(outAndBackArgs(LOOP, { width: 1280 }, 'in.mp4', 'out.mp4')).toEqual([
+      '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
+      '-i', 'in.mp4',
+      '-an', '-sn', '-dn',
+      '-map_metadata', '-1', '-map_chapters', '-1',
+      '-filter_complex',
+      "[0:v:0]trim=start_frame=148:end_frame=248,settb=1001/30000000,setpts='if(lt(N,2),N*2000,if(gt(N,96),153000+(N-96)*2000,4000.5+298*1000/(2*PI)*acos(1-2*(N-2)/94)))',format=yuv420p,minterpolate=fps=30000/1001:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1:scd=none,trim=start_pts=4:end_pts=154,setpts=PTS-STARTPTS,scale=1280:-2:flags=lanczos,split[out][back];[back]trim=start_frame=1:end_frame=149,reverse,setpts=PTS-STARTPTS[rev];[out][rev]concat=n=2:v=1,settb=1001/30000,setpts=N[v]",
+      '-map', '[v]',
+      '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', '25',
+      '-x264-params', 'keyint=600:scenecut=0:zones=286,297,q=20',
+      '-bsf:v', 'filter_units=remove_types=6',
+      '-movflags', '+faststart', '-fflags', '+bitexact', '-flags:v', '+bitexact',
+      '-metadata:s:v:0', 'encoder=',
+      'out.mp4',
+    ]);
+  });
+
+  test('a second shape moves every number in the graph', () => {
+    const short = { start: 5.005, duration: 6.006, crf: 30 };
+    expect(loopShape(short)).toEqual({ firstFrame: 150, frames: 180, half: 90, legFrames: 57, zone: [168, 179] });
+    const args = outAndBackArgs(short, { width: 640 }, 'in.mp4', 'out.mp4');
+    expect(args[args.indexOf('-filter_complex') + 1]).toBe(
+      "[0:v:0]trim=start_frame=148:end_frame=211,settb=1001/30000000,setpts='if(lt(N,2),N*2000,if(gt(N,59),94000+(N-59)*2000,4000.5+180*1000/(2*PI)*acos(1-2*(N-2)/57)))',format=yuv420p,minterpolate=fps=30000/1001:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1:scd=none,trim=start_pts=4:end_pts=95,setpts=PTS-STARTPTS,scale=640:-2:flags=lanczos,split[out][back];[back]trim=start_frame=1:end_frame=90,reverse,setpts=PTS-STARTPTS[rev];[out][rev]concat=n=2:v=1,settb=1001/30000,setpts=N[v]"
+    );
+    expect(args[args.indexOf('-x264-params') + 1]).toBe('keyint=600:scenecut=0:zones=168,179,q=20');
+    expect(args[args.indexOf('-crf') + 1]).toBe('30');
+  });
+
+  test('refuses a length over 10 s instead of rounding it down', () => {
+    // 10 s is 299.7 frames; the nearest pair is 300, which runs 10.01 s.
+    expect(() => loopShape({ start: 5.005, duration: 10.01 })).toThrow(RangeError);
+    expect(() => loopShape({ start: 5.005, duration: 10 })).toThrow(RangeError);
+  });
+
+  test('refuses a start without two source frames of handle before it', () => {
+    expect(() => loopShape({ start: 0, duration: 9.943 })).toThrow(RangeError);
+    expect(() => loopShape({ start: 1001 / 30000, duration: 9.943 })).toThrow(RangeError);
+    expect(loopShape({ start: 2002 / 30000, duration: 9.943 }).firstFrame).toBe(2);
+  });
+
+  test.each([NaN, Infinity, -Infinity, '5.005' as unknown as number, undefined as unknown as number])(
+    'refuses %p as start or duration',
+    (bad) => {
+      expect(() => loopShape({ start: bad, duration: 9.943 })).toThrow(RangeError);
+      expect(() => loopShape({ start: 5.005, duration: bad })).toThrow(RangeError);
+    }
+  );
+
+  test('refuses a loop shorter than its quality zone', () => {
+    expect(() => loopShape({ start: 5.005, duration: 0 })).toThrow(RangeError);
+    expect(() => loopShape({ start: 5.005, duration: -6 })).toThrow(RangeError);
   });
 });

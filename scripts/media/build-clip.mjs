@@ -61,6 +61,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { checkMp4, mp4Info } from '../guards/lib/mp4-boxes.mjs';
+import { cutArgs } from './lib/clip-args.mjs';
 import {
   CLIP_IDS,
   ClipsSidecar,
@@ -233,24 +234,6 @@ async function assembleManifest(sidecar, lookup, problems) {
   return { value: manifest, text: render(manifest) };
 }
 
-/** ffmpeg arguments for one clip (RESEARCH "Encode and poster"; flags verified on ffmpeg 9.0.1). */
-function encodeArgs(clip, original, out) {
-  const vf = [`scale=${WIDTH}:-2:flags=lanczos`, 'format=yuv420p'];
-  if (clip.fps) vf.push(`fps=${clip.fps}`);
-  return [
-    '-hide_banner', '-loglevel', 'error', '-y',
-    '-ss', String(clip.start), '-t', String(clip.duration), '-i', original,
-    '-map', '0:v:0', '-an', '-sn', '-dn',
-    '-map_metadata', '-1', '-map_chapters', '-1',
-    '-vf', vf.join(','),
-    '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', String(clip.crf),
-    '-bsf:v', 'filter_units=remove_types=6',
-    '-movflags', '+faststart', '-fflags', '+bitexact', '-flags:v', '+bitexact',
-    '-metadata:s:v:0', 'encoder=',
-    out,
-  ];
-}
-
 /** The one original for a clip: assets/clips-original/<id>.<ext>. */
 function findOriginal(clip) {
   const dir = path.join(ROOT, ORIGINALS_REL);
@@ -282,7 +265,7 @@ async function write() {
             `${path.relative(ROOT, original).split(path.sep).join('/')} does not match the sidecar sourceSha256; update ${SIDECAR_REL} first`
           );
         const tmpMp4 = path.join(tmp, `${clip.id}.mp4`);
-        execFileSync('ffmpeg', encodeArgs(clip, original, tmpMp4), { stdio: ['ignore', 'ignore', 'inherit'] });
+        execFileSync('ffmpeg', cutArgs(clip, { width: WIDTH }, original, tmpMp4), { stdio: ['ignore', 'ignore', 'inherit'] });
         const mp4 = fs.readFileSync(tmpMp4);
         const png = execFileSync(
           'ffmpeg',
