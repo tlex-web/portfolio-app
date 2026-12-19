@@ -5,16 +5,16 @@ milestone_name: Survey Expansion
 current_phase: 19
 current_phase_name: Drone Loops
 status: executing
-stopped_at: Completed 19-02-PLAN.md
-last_updated: "2026-12-19T15:53:26.887Z"
+stopped_at: Completed 19-03-PLAN.md
+last_updated: "2026-12-19T16:32:48.934Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 19 execution started
-state_head: 2ba99ed783aebe934c3ab677664bc0152c6150c8
+state_head: 6390dd6837d7d8b87465fa63ae051c789802068c
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 117
-  completed_plans: 111
+  completed_plans: 112
   percent: 86
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-26)
 ## Current Position
 
 Phase: 19 (Drone Loops) — EXECUTING
-Plan: 3 of 8
+Plan: 4 of 8
 Status: Ready to execute
 Last activity: 2026-12-19 — Phase 19 execution started
 
@@ -170,6 +170,7 @@ Progress: [█████████░] 86%
 | Phase 18 P29 | 36min | 3 tasks | 3 files |
 | Phase 19 P01 | 27min | 2 tasks | 2 files |
 | Phase 19 P02 | 37min | 3 tasks | 8 files |
+| Phase 19 P03 | 34min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -468,6 +469,9 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-02: the pipeline's out-and-back encode equals D-09 byte for byte (3,336,485 B, sha256 e18517c7...), so 19-03 can commit it without a fresh look
 - [Phase 19]: 19-02: clip limits are per id (CLIP_LIMITS); MAX_CLIP_BYTES stays 1,572,864 and the loop's 3,735,552 B cap holds only for its exact hashed name directly in public/media/ (D-12)
 - [Phase 19]: 19-02: the loop's poster.src is the 1280 px WebP and poster.variants holds one URL per string; 19-04 joins the srcset in server code (D-05)
+- [Phase 19]: 19-03: Tim approved the five loop strings; 19-04 and 19-05 take them from the Approved copy (JSON) line in 19-03-SUMMARY, whose description differs from the plan's draft (D-17)
+- [Phase 19]: 19-03: Zermatt's LCP limit for 19-08 is 1300 ms (Tim, 2026-12-19); it replaces 1280 ms (D-05)
+- [Phase 19]: 19-03: about 14,925 loop plays in 30 days reach 50 GB; /photos views read 0, so the projection is redone once the region pages have been live for 30 days (D-13)
 
 ### Pending Todos
 
@@ -529,6 +533,6 @@ Acknowledging records the item; it doesn't fix it. Still open from this table: t
 
 ## Session Continuity
 
-Last session: 2026-12-19T15:53:24.501Z
-Stopped at: Completed 19-02-PLAN.md
+Last session: 2026-12-19T16:32:46.347Z
+Stopped at: Completed 19-03-PLAN.md
 Resume file: None

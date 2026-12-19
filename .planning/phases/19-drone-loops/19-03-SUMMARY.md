@@ -95,7 +95,7 @@ coverage:
         status: pass
     human_judgment: false
 
-duration: 36min
+duration: 34min
 completed: 2026-12-19
 ---
 
@@ -105,7 +105,7 @@ completed: 2026-12-19
 
 ## Performance
 
-- **Duration:** 36 min (2026-12-19T15:58Z to 16:34Z), with the wait for Tim's reply included
+- **Duration:** 34 min (2026-12-19T15:58Z to 16:32Z), with the wait for Tim's reply included
 - **Tasks:** 3 of 3
 - **Files:** 8 created, 5 modified, plus this SUMMARY
 
