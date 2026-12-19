@@ -5,16 +5,16 @@ milestone_name: Survey Expansion
 current_phase: 19
 current_phase_name: Drone Loops
 status: executing
-stopped_at: Completed 19-03-PLAN.md
-last_updated: "2026-12-19T16:32:48.934Z"
+stopped_at: Completed 19-04-PLAN.md
+last_updated: "2026-12-19T17:05:06.594Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 19 execution started
-state_head: 6390dd6837d7d8b87465fa63ae051c789802068c
+state_head: ffb662fa07042fd3ca0cd639ce2417c97f45aaae
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 117
-  completed_plans: 112
+  completed_plans: 113
   percent: 86
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-26)
 ## Current Position
 
 Phase: 19 (Drone Loops) — EXECUTING
-Plan: 4 of 8
+Plan: 5 of 8
 Status: Ready to execute
 Last activity: 2026-12-19 — Phase 19 execution started
 
@@ -171,6 +171,7 @@ Progress: [█████████░] 86%
 | Phase 19 P01 | 27min | 2 tasks | 2 files |
 | Phase 19 P02 | 37min | 3 tasks | 8 files |
 | Phase 19 P03 | 34min | 3 tasks | 13 files |
+| Phase 19 P04 | 28 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -472,6 +473,8 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-03: Tim approved the five loop strings; 19-04 and 19-05 take them from the Approved copy (JSON) line in 19-03-SUMMARY, whose description differs from the plan's draft (D-17)
 - [Phase 19]: 19-03: Zermatt's LCP limit for 19-08 is 1300 ms (Tim, 2026-12-19); it replaces 1280 ms (D-05)
 - [Phase 19]: 19-03: about 14,925 loop plays in 30 days reach 50 GB; /photos views read 0, so the projection is redone once the region pages have been live for 30 days (D-13)
+- [Phase 19]: 19-04: the loop copy's limits (40, 15, 220) count UTF-16 units through refines, because zod 4.6.7's .max() counts Unicode code points
+- [Phase 19]: 19-04: HeaderSlot branches on regionLoop(id), so a loop for another region is a data change; DroneLoop has no 'use client' until 19-05 adds the behaviour
 
 ### Pending Todos
 
@@ -533,6 +536,6 @@ Acknowledging records the item; it doesn't fix it. Still open from this table: t
 
 ## Session Continuity
 
-Last session: 2026-12-19T16:32:46.347Z
-Stopped at: Completed 19-03-PLAN.md
+Last session: 2026-12-19T17:05:02.493Z
+Stopped at: Completed 19-04-PLAN.md
 Resume file: None
