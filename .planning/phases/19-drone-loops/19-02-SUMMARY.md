@@ -105,7 +105,7 @@ coverage:
         status: pass
     human_judgment: false
 
-duration: 39min
+duration: 37min
 completed: 2026-12-19
 ---
 
@@ -122,7 +122,7 @@ Proof encode: 3336485 B, sha256 e18517c7edb9df8d9bc35194354414341f90a8d9d2882148
 
 ## Performance
 
-- **Duration:** 39 min (2026-12-19T15:16Z to 15:55Z)
+- **Duration:** 37 min (2026-12-19T15:16Z to 15:53Z)
 - **Tasks:** 3 of 3
 - **Files:** 1 created, 7 modified
 

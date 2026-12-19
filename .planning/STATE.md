@@ -5,16 +5,16 @@ milestone_name: Survey Expansion
 current_phase: 19
 current_phase_name: Drone Loops
 status: executing
-stopped_at: Completed 19-01-PLAN.md
-last_updated: "2026-12-19T15:14:26.599Z"
+stopped_at: Completed 19-02-PLAN.md
+last_updated: "2026-12-19T15:53:26.887Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 19 execution started
-state_head: 2b2a14f7ba5fd24affe703e289344b556b351e61
+state_head: 2ba99ed783aebe934c3ab677664bc0152c6150c8
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 117
-  completed_plans: 110
+  completed_plans: 111
   percent: 86
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-26)
 ## Current Position
 
 Phase: 19 (Drone Loops) — EXECUTING
-Plan: 2 of 8
+Plan: 3 of 8
 Status: Ready to execute
 Last activity: 2026-12-19 — Phase 19 execution started
 
@@ -169,6 +169,7 @@ Progress: [█████████░] 86%
 | Phase 18 P28 | 40min | 3 tasks | 11 files |
 | Phase 18 P29 | 36min | 3 tasks | 3 files |
 | Phase 19 P01 | 27min | 2 tasks | 2 files |
+| Phase 19 P02 | 37min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -464,6 +465,9 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-01: Saalfelden's cover LCP is 3860 ms in the container (median of 5, run 50501247882, LCP file dji-20260919-162232-1600); 19-08's poster must be no slower in the same spec
 - [Phase 19]: 19-01: Zermatt reads 1284 ms against 1280 ms with no Phase 19 source change; 19-03's checkpoint puts it to Tim with the copy
 - [Phase 19]: 19-01: phase client-JS base 1,827,921 B in 21 files, cap 1,832,017 B (D-23)
+- [Phase 19]: 19-02: the pipeline's out-and-back encode equals D-09 byte for byte (3,336,485 B, sha256 e18517c7...), so 19-03 can commit it without a fresh look
+- [Phase 19]: 19-02: clip limits are per id (CLIP_LIMITS); MAX_CLIP_BYTES stays 1,572,864 and the loop's 3,735,552 B cap holds only for its exact hashed name directly in public/media/ (D-12)
+- [Phase 19]: 19-02: the loop's poster.src is the 1280 px WebP and poster.variants holds one URL per string; 19-04 joins the srcset in server code (D-05)
 
 ### Pending Todos
 
@@ -525,6 +529,6 @@ Acknowledging records the item; it doesn't fix it. Still open from this table: t
 
 ## Session Continuity
 
-Last session: 2026-12-19T15:14:24.716Z
-Stopped at: Completed 19-01-PLAN.md
+Last session: 2026-12-19T15:53:24.501Z
+Stopped at: Completed 19-02-PLAN.md
 Resume file: None
