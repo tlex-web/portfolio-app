@@ -2,19 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v2.1
 milestone_name: Survey Expansion
-current_phase: 19
-status: completed
-stopped_at: Phase 19 complete — all phases complete
-last_updated: "2026-12-19T21:40:03.034Z"
+current_phase: "19.1"
+current_phase_name: "Close gap: GUARD-08 — remove the skip relay"
+status: planning
+stopped_at: Phase 19.1 context gathered
+last_updated: "2026-12-19T22:39:01.815Z"
 last_activity: 2026-12-19
-last_activity_desc: Phase 19 complete
-state_head: 56b06b7c2e862f8207f95a9992f834486a7fc238
+last_activity_desc: Phase 19.1 inserted after Phase 19
+state_head: 88b346b8e197dd53d5401f631f5aa14633987bb7
 progress:
-  total_phases: 7
+  total_phases: 8
   completed_phases: 7
   total_plans: 117
   completed_plans: 117
-  percent: 100
+  percent: 88
 ---
 
 # Project State
@@ -24,16 +25,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-19)
 
 **Core value:** A portfolio that is visually memorable and distinctive (not another generic Tailwind site) while being stable and well-maintained under the hood.
-**Current focus:** v2.1 milestone close (all 7 phases complete)
+**Current focus:** Phase 19.1 — Close gap: GUARD-08 — remove the skip relay
 
 ## Current Position
 
-Phase: 19
+Phase: 19.1 — Close gap: GUARD-08 — remove the skip relay
 Plan: Not started
-Status: All phases complete
-Last activity: 2026-12-19 — Phase 19 complete
+Status: Ready to plan
+Last activity: 2026-12-19 — Phase 19.1 inserted after Phase 19
 
-Progress: [██████████] 100%
+Progress: [█████████░] 88%
 
 ## Performance Metrics
 
@@ -526,6 +527,11 @@ Recent decisions affecting current work:
 | 261106-www | Drop the unused Google Analytics env placeholder and correct the codebase docs that name it | 2026-11-06 | 35ff92b | [261106-www-drop-the-unused-google-analytics-env-pla](./quick/261106-www-drop-the-unused-google-analytics-env-pla/) |
 | 261114-o8w | Fix the Escape scroll jump in the mobile menu: Escape focuses Menu with preventScroll, and the shell e2e row asserts the scroll is kept | 2026-11-14 | d038117 | [261114-o8w-fix-the-escape-scroll-jump-in-the-mobile](./quick/261114-o8w-fix-the-escape-scroll-jump-in-the-mobile/) |
 
+### Roadmap Evolution
+
+- Phase 19.1 inserted after Phase 19: Close gap: GUARD-08 — remove the skip relay (URGENT)
+- Phase 19.1 edited: edited fields: goal, requirements, success_criteria
+
 ## Deferred Items
 
 Items acknowledged and deferred at milestone close, most recent first:
@@ -555,6 +561,6 @@ Acknowledging records the item; it doesn't fix it. Still open from this table: t
 
 ## Session Continuity
 
-Last session: 2026-12-19T21:41:03.786Z
-Stopped at: Phase 19 complete — all v2.1 phases complete, ready for the milestone audit
-Resume file: None
+Last session: 2026-12-19T22:39:00.641Z
+Stopped at: Phase 19.1 context gathered
+Resume file: .planning/phases/19.1-close-gap-guard-08-remove-the-skip-relay/19.1-CONTEXT.md
