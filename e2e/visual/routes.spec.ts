@@ -1,7 +1,7 @@
 import path from 'path';
 import { test, expect, type Page } from '@playwright/test';
 import { buildWaypoints } from '@/lib/ascent/waypoints';
-import { regionPhotoViews } from '@/lib/regions';
+import { regionLoop, regionPhotoViews } from '@/lib/regions';
 import { regionHref } from '@/lib/photos/routes';
 import { disableWebGL, nextFrames } from '../helpers/webgl';
 import { scrollBlockToCentre } from '../helpers/ascent';
@@ -103,6 +103,11 @@ const ASCENT_SHOTS = [
  * altimeter rail's positive settle signal, `data-rail-current` (18-12): 1 at
  * the top and the plate, index + 1 mid sequence, N at the end (every figure is
  * above the centre line there). Below 768 px the rail is hidden.
+ *
+ * A region with a drone loop (regionLoop, 19-07) shows the loop's poster, the
+ * flight title and the Play button in its header, because these shots run under
+ * reduced motion. The button appears only after hydration, so every shot of
+ * such a region waits for it at every width.
  */
 type RegionShot = {
   id: string;
@@ -356,6 +361,11 @@ for (const { id, pos, selector, railCurrent } of REGION_SHOTS) {
           'data-rail-current',
           String(railCurrent)
         );
+      }
+      if (regionLoop(id)) {
+        // The control slot is empty until hydration: without this wait a shot
+        // could hold the moment before the button.
+        await expect(page.locator('[data-header-control] button')).toBeVisible();
       }
       await nextFrames(page);
       await expect(page).toHaveScreenshot(['region', `${id}-${pos}-${w}.png`], { stylePath });

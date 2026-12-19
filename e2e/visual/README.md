@@ -21,7 +21,10 @@ sheet and its margin: from 1024 px the whole facts and plate block is in
 frame, below 1024 px the sheet, its pins and the margin; it waits for the lazy
 relief to load and decode. From 768 px each region shot waits for the altimeter
 rail's `data-rail-current` (1 at the top and the plate, index + 1 mid, N at
-the end). Every test
+the end). On a region with a drone loop (today Saalfelden) the `top` shots show
+the loop's poster, the flight title and the Play button, because the visual runs
+use reduced motion, and each shot waits for that button, which appears only
+after hydration. Every test
 deletes `navigator.share` and `navigator.canShare` first, so the Share button
 is always in copy mode. The region shots are the rewrite of the retired
 `photos-grid` and `photos-carousel` entries (18 D-22): their pages now redirect
