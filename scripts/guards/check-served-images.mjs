@@ -43,8 +43,10 @@
  *                    ©xyz or loci box, a box outside the whitelist, metadata
  *                    items in ilst, non-zero mvhd/tkhd/mdhd times, anything but
  *                    exactly one video track; under public/ also a size above
- *                    1,572,864 bytes (MAX_CLIP_BYTES, 1.5 MiB). An MP4 holding
- *                    the XMP byte markers fails the metadata rule
+ *                    1,572,864 bytes (1.5 MiB), or above the clip's own cap for
+ *                    a name in OWN_CAP_BYTES directly in public/media/ (the
+ *                    drone loop: 3,735,552 bytes, 19 D-12). An MP4 holding the
+ *                    XMP byte markers fails the metadata rule
  *   - hash-name:     a file in public/terrain/, public/images/photos/ or
  *                    public/media/ is not named
  *                    <name>.<10 hex>.<png|svg|avif|webp|jpg|mp4>, or the hex is
@@ -88,8 +90,13 @@ const IMAGE_EXT = new Set(['.jpg', '.jpeg', '.jfif', '.png', '.webp', '.avif', '
 // Video (D-27): only MP4 is served; every other container fails wherever it is tracked.
 const VIDEO_EXT = new Set(['.mp4', '.m4v', '.mov', '.webm', '.mkv', '.3gp']);
 const SERVED_VIDEO_EXT = '.mp4';
-// Equal to MAX_CLIP_BYTES in data/schemas/media-manifest.ts (1.5 MiB, 11-RESEARCH Q4).
+// Byte caps (11-RESEARCH Q4, 19 D-12): 1.5 MiB for an MP4 under public/, and an own
+// cap for a clip named here. These are the guard's own literals, never imported from
+// data/schemas/media-manifest.ts, so raising a cap there alone fails. A row in
+// data/__tests__/media-manifest.test.ts pins both files to the same numbers.
 const MAX_CLIP_BYTES = 1_572_864;
+const OWN_CAP_BYTES = new Map([['saalfelden-loop', 3_735_552]]);
+const MEDIA_CLIP = /^public\/media\/([a-z0-9-]+)\.[0-9a-f]{10}\.mp4$/;
 const PATHSPECS = [...IMAGE_EXT, ...VIDEO_EXT].map((ext) => `:(icase)*${ext}`);
 // Telemetry (DATA-15, D-20): DJI sidecars and flight logs (.srt .lrf .dat), GoPro
 // previews and thumbnails (.lrv .thm), standalone XMP sidecars (Lightroom writes
@@ -216,6 +223,9 @@ const isSvg = (rel) => path.extname(rel).toLowerCase() === '.svg';
 const underPublic = (rel) => rel.startsWith('public/');
 const hashedDir = (rel) => HASHED_DIRS.find((d) => rel.startsWith(d) && !rel.slice(d.length).includes('/'));
 
+/** The byte cap of one MP4 under public/: its own only for that exact hashed name directly in public/media/. */
+const clipCap = (rel) => OWN_CAP_BYTES.get(MEDIA_CLIP.exec(rel)?.[1]) ?? MAX_CLIP_BYTES;
+
 /** Metadata, size and orientation rules for one raster file. */
 async function checkRaster(rel, bytes, violations) {
   let md;
@@ -255,7 +265,7 @@ function checkVideo(rel, bytes, violations) {
     violations.push(`${rel} video-format: only MP4 is served (${path.extname(rel)})`);
     return;
   }
-  const opts = underPublic(rel) ? { maxBytes: MAX_CLIP_BYTES } : {};
+  const opts = underPublic(rel) ? { maxBytes: clipCap(rel) } : {};
   for (const problem of checkMp4(bytes, opts)) violations.push(`${rel} video: ${problem}`);
   const found = VIDEO_MARKERS.filter(({ bytes: marker }) => bytes.includes(marker)).map(({ label }) => `${label} marker in bytes`);
   if (found.length) violations.push(`${rel} metadata: ${found.join(', ')}`);
