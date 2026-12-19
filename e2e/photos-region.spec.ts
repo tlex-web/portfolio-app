@@ -17,6 +17,7 @@ import {
 import { publishedViews } from '@/lib/photos/view-model';
 import { railTicks } from '@/lib/photos/region-rail';
 import { SLUGS } from './helpers/photo-fixtures';
+import { nextFrames, spoofSaveData } from './helpers/webgl';
 import {
   readViewTransitions,
   recordViewTransitions,
@@ -107,6 +108,14 @@ import {
  * title and description are there, the video is labelled and described by those
  * two elements and has no src, and the slot holds no button; at 320 and 375 px
  * the title takes at most two lines (UI E3 backstop).
+ * The loop's gates and failures (19-06; VIDEO-01, D-07, UI E1/error, E2/error):
+ * under reduced motion or Save-Data the poster and Play stand, the video has no
+ * src and no MP4 is requested; a refused play() is silent and scrolling does not
+ * repeat it, while a refused press fills the status line; the visitor's pause
+ * outlasts scrolling; reduced motion switched on returns to the poster with the
+ * focus kept, and off starts nothing; a failed film speaks only after a press
+ * and the next press asks for it afresh; without the poster the box keeps its
+ * size; Enter and Space switch the button.
  * The nav stays at the top after a long scroll (D-06). Opening a figure morphs
  * it into the lightbox (Chromium), and under reduced motion no view-transition
  * pseudo-element runs.
@@ -1012,6 +1021,314 @@ test.describe('Region header slot without JavaScript (19-04; VIDEO-03, UI S0)', 
     expect(text('flight-title')).toBe(loop.title);
     expect(text('flight-description')).toBe(loop.description);
   });
+});
+
+/** What stubPlay counts and, with `show`, pretends: the loop asked to play this often. */
+type StubWindow = { __playCalls: number };
+
+/**
+ * Replaces play() on every page load with a stub that counts its calls and
+ * either never answers or refuses as a browser does without a press. The MP4
+ * is held back too, so no engine presents a frame or reports an error by
+ * itself. `firstFrame` answers the frame callback, so the loop believes a frame
+ * was shown: the video layer turns opaque without any playback.
+ */
+async function stubPlay(
+  page: Page,
+  answer: 'pending' | 'NotAllowedError',
+  { firstFrame = false } = {}
+) {
+  await page.route('**/*.mp4', () => {});
+  await page.addInitScript(
+    ([name, frame]) => {
+      const w = window as unknown as StubWindow;
+      w.__playCalls = 0;
+      HTMLMediaElement.prototype.play = () => {
+        w.__playCalls += 1;
+        return name === 'pending'
+          ? new Promise<void>(() => {})
+          : Promise.reject(new DOMException('play() refused by the test', name));
+      };
+      if (!frame) return;
+      HTMLVideoElement.prototype.requestVideoFrameCallback = (callback) => {
+        queueMicrotask(() => callback(0, {} as VideoFrameCallbackMetadata));
+        return 1;
+      };
+    },
+    [answer, firstFrame] as const
+  );
+}
+
+const playCalls = (page: Page) =>
+  page.evaluate(() => (window as unknown as StubWindow).__playCalls);
+
+/**
+ * The loop's elements. The button is found by its aria-label attribute and the
+ * status line by its data attribute: a role lookup by name crashes Firefox 159
+ * (see the no-JavaScript describe).
+ */
+function loopOf(page: Page) {
+  const slot = page.locator('[data-region-header-slot]');
+  const button = page.locator('[data-header-control] button');
+  return {
+    slot,
+    button,
+    video: slot.locator('video'),
+    img: slot.locator('img'),
+    status: page.locator('[data-loop-status]'),
+    expectPlay: () => expect(button).toHaveAttribute('aria-label', 'Play drone flight'),
+    expectPause: () => expect(button).toHaveAttribute('aria-label', 'Pause drone flight'),
+  };
+}
+
+/** The poster's file has arrived and decoded. */
+async function expectPosterLoaded(img: Locator) {
+  await expect
+    .poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0))
+    .toBe(true);
+}
+
+/** Scrolls the slot right out of view and back to where it was, and lets the island hear of both. */
+async function scrollAwayAndBack(page: Page, slot: Locator) {
+  const from = await page.evaluate(() => window.scrollY);
+  const to = (top: number) =>
+    page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), top);
+  await to(await page.evaluate(() => document.documentElement.scrollHeight));
+  await expect(slot).not.toBeInViewport();
+  await nextFrames(page, 4);
+  await to(from);
+  await expect(slot).toBeInViewport({ ratio: 0.3 });
+  await nextFrames(page, 4);
+}
+
+/**
+ * The approved state table's still states in real browsers (19-06; VIDEO-01,
+ * D-07, D-22; 19-UI-SPEC "State table", "Failure"). No row waits for the film to
+ * play and none expects a missing codec: each stubs play(), aborts a file or
+ * uses a gate, and reads back that its stub or its abort was really used.
+ */
+test.describe('Drone loop gates and failure (VIDEO-01)', () => {
+  const FAILED = "Couldn't play the drone flight. Press Play to try again.";
+
+  for (const { id } of regions.filter((r) => regionLoop(r.id))) {
+    const PATH = `/photos/regions/${id}`;
+
+    for (const gate of ['reduced motion', 'Save-Data'] as const) {
+      test(`${PATH}: under ${gate} the poster and Play stand, and no MP4 is requested`, async ({
+        page,
+      }) => {
+        if (gate === 'Save-Data') await spoofSaveData(page);
+        else await page.emulateMedia({ reducedMotion: 'reduce' });
+        const requested: string[] = [];
+        page.on('request', (request) => requested.push(request.url()));
+        await page.goto(PATH, { waitUntil: 'load' });
+        const { slot, video, img, status, expectPlay } = loopOf(page);
+        // In view, where the loop would start by itself if it were not gated.
+        await expect(slot).toBeInViewport({ ratio: 0.5 });
+        await expectPlay();
+        // Two seconds of idle after load: an autoplay or a preload would show up here.
+        await page.waitForTimeout(2000);
+
+        expect(requested.filter((url) => new URL(url).pathname.endsWith('.mp4'))).toEqual([]);
+        expect(
+          requested.some((url) => url.includes(`/media/${id}-loop-poster-`)),
+          'the request log sees the media folder'
+        ).toBe(true);
+        // The second proof: WebKit can load media outside the request log.
+        await expect(video).not.toHaveAttribute('src');
+        await expect(video).toHaveCSS('opacity', '0');
+        await expectPosterLoaded(img);
+        await expectPlay();
+        await expect(status).toHaveText('');
+      });
+    }
+
+    test(`${PATH}: a refused play() is silent and not repeated by scrolling; a refused press says so`, async ({
+      page,
+    }) => {
+      await stubPlay(page, 'NotAllowedError');
+      await page.goto(PATH, { waitUntil: 'domcontentloaded' });
+      const { slot, button, video, status, expectPlay } = loopOf(page);
+      await expect.poll(() => playCalls(page)).toBe(1);
+      await expectPlay();
+      await expect(status).toHaveText('');
+
+      await scrollAwayAndBack(page, slot);
+      expect(await playCalls(page), 'scrolling back asks for nothing').toBe(1);
+      await expectPlay();
+      await expect(status).toHaveText('');
+
+      await button.click();
+      await expect(status).toHaveText(FAILED);
+      expect(await playCalls(page), 'the press asked once').toBe(2);
+      await expectPlay();
+      await expect(video).toHaveCSS('opacity', '0');
+    });
+
+    test(`${PATH}: the visitor's pause outlasts scrolling away and back; Play asks again`, async ({
+      page,
+    }) => {
+      await stubPlay(page, 'pending');
+      await page.goto(PATH, { waitUntil: 'domcontentloaded' });
+      const { slot, button, expectPlay, expectPause } = loopOf(page);
+      await expect.poll(() => playCalls(page)).toBe(1);
+      await expectPause();
+      // Without a press the loop resumes on return, so the trip below does reach the island.
+      await scrollAwayAndBack(page, slot);
+      await expect.poll(() => playCalls(page)).toBe(2);
+      await expectPause();
+
+      await button.click();
+      await expectPlay();
+      await scrollAwayAndBack(page, slot);
+      expect(await playCalls(page), 'a paused loop stays paused').toBe(2);
+      await expectPlay();
+
+      await button.click();
+      await expectPause();
+      await expect.poll(() => playCalls(page)).toBe(3);
+    });
+
+    test(`${PATH}: reduced motion switched on returns to the poster with the focus kept; off starts nothing`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await stubPlay(page, 'pending', { firstFrame: true });
+      await page.goto(PATH, { waitUntil: 'domcontentloaded' });
+      const { slot, button, video, img, expectPlay, expectPause } = loopOf(page);
+      await expect.poll(() => playCalls(page)).toBe(1);
+      await expectPause();
+      await expect(video).toHaveCSS('opacity', '1');
+      await button.focus();
+      await expect(button).toBeFocused();
+
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await expectPlay();
+      await expect(video).toHaveCSS('opacity', '0');
+      await expectPosterLoaded(img);
+      await expect(button).toBeFocused();
+
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await nextFrames(page, 4);
+      await scrollAwayAndBack(page, slot);
+      await expectPlay();
+      await expect(video).toHaveCSS('opacity', '0');
+      await expect(button).toBeFocused();
+      expect(await playCalls(page), 'neither switch asked for the film').toBe(1);
+    });
+
+    // @no-win-webkit: Playwright's Windows WebKit loads media outside page.route, so nothing is
+    // aborted and no error fires (demo-clip.spec.ts); Linux WebKit, which CI runs, keeps the row.
+    test(`${PATH}: a film that fails is silent until a press, and the next press asks for it afresh @no-win-webkit`, async ({
+      page,
+    }) => {
+      const aborted: string[] = [];
+      await page.route('**/*.mp4', (route) => {
+        aborted.push(route.request().url());
+        return route.abort();
+      });
+      await page.goto(PATH, { waitUntil: 'domcontentloaded' });
+      const { button, video, img, status, expectPlay } = loopOf(page);
+      await expect.poll(() => aborted.length).toBeGreaterThan(0);
+      await expectPlay();
+      await expect(status).toHaveText('');
+      const unasked = aborted.length;
+
+      await button.click();
+      await expect(status).toHaveText(FAILED);
+      await expectPlay();
+      expect(aborted.length, 'the press asked for the file').toBeGreaterThan(unasked);
+      await expect(video).toHaveCSS('opacity', '0');
+      await expectPosterLoaded(img);
+
+      // The route restored. Whether this browser can decode the film is open (D-22), so the line's
+      // texts are recorded: the first one after the press is the empty one, whatever follows.
+      await page.unroute('**/*.mp4');
+      const afresh: string[] = [];
+      page.on('request', (request) => {
+        if (request.url().endsWith('.mp4')) afresh.push(request.url());
+      });
+      await status.evaluate((el) => {
+        const w = window as unknown as { __lines: (string | null)[] };
+        w.__lines = [];
+        new MutationObserver(() => w.__lines.push(el.textContent)).observe(el, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        });
+      });
+      await button.click();
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as { __lines: string[] }).__lines[0]))
+        .toBe('');
+      await expect.poll(() => afresh.length).toBeGreaterThan(0);
+    });
+
+    test(`${PATH}: without its poster the box keeps its size and stays silent, and the button works`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await stubPlay(page, 'pending');
+      const aborted: string[] = [];
+      await page.route(`**/media/${id}-loop-poster-*`, (route) => {
+        aborted.push(route.request().url());
+        return route.abort();
+      });
+      await page.goto(PATH, { waitUntil: 'load' });
+      const { slot, button, img, expectPlay, expectPause } = loopOf(page);
+      await expect.poll(() => aborted.length).toBeGreaterThan(0);
+      await expect
+        .poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth === 0))
+        .toBe(true);
+      await expect(img).toHaveAttribute('alt', '');
+
+      const box = await slot.evaluate((el) => {
+        const { width, height } = el.getBoundingClientRect();
+        const probe = document.createElement('div');
+        probe.style.backgroundColor = 'var(--gallery-black)';
+        document.body.append(probe);
+        const gallery = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        const background = getComputedStyle(el).backgroundColor;
+        return { width, ratio: width / height, gallery, background, text: el.textContent?.trim() };
+      });
+      expect(box.width).toBeGreaterThan(300);
+      expect(Math.abs(box.ratio / (16 / 9) - 1), '16:9 box').toBeLessThan(0.01);
+      expect(box.gallery, 'the token resolves').not.toBe('rgba(0, 0, 0, 0)');
+      expect(box.background).toBe(box.gallery);
+      expect(box.text, 'no text in the box').toBe('');
+
+      await expectPlay();
+      expect(await playCalls(page)).toBe(0);
+      await button.click();
+      await expectPause();
+      await expect.poll(() => playCalls(page)).toBe(1);
+    });
+
+    test(`${PATH}: Tab reaches the button, and Enter and Space switch it`, async ({ page }) => {
+      await stubPlay(page, 'pending');
+      await page.goto(PATH, { waitUntil: 'domcontentloaded' });
+      const { button, expectPlay, expectPause } = loopOf(page);
+      await expect.poll(() => playCalls(page)).toBe(1);
+      await expectPause();
+
+      const focused = () => button.evaluate((el) => el === document.activeElement);
+      for (let i = 0; i < 40 && !(await focused()); i++) await page.keyboard.press('Tab');
+      await expect(button).toBeFocused();
+
+      await page.keyboard.press('Enter');
+      await expectPlay();
+      await page.keyboard.press('Space');
+      await expectPause();
+      await expect.poll(() => playCalls(page)).toBe(2);
+      await page.keyboard.press('Space');
+      await expectPlay();
+      await page.keyboard.press('Enter');
+      await expectPause();
+      await expect.poll(() => playCalls(page)).toBe(3);
+      await expect(button).toBeFocused();
+    });
+  }
 });
 
 /** The region's photos that have a position, in sequence order: one plate pin each. */
