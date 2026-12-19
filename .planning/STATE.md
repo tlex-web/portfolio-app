@@ -5,16 +5,16 @@ milestone_name: Survey Expansion
 current_phase: 19
 current_phase_name: Drone Loops
 status: executing
-stopped_at: Completed 19-06-PLAN.md
-last_updated: "2026-12-19T18:17:24.537Z"
+stopped_at: Completed 19-07-PLAN.md
+last_updated: "2026-12-19T20:15:11.450Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 19 execution started
-state_head: 87793126378eae8d818c4bb362645cf7cbb6ec5d
+state_head: 52228fbd8c4484da311f14c9f7d690c5422115a3
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 117
-  completed_plans: 115
+  completed_plans: 116
   percent: 86
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-26)
 ## Current Position
 
 Phase: 19 (Drone Loops) — EXECUTING
-Plan: 7 of 8
+Plan: 8 of 8
 Status: Ready to execute
 Last activity: 2026-12-19 — Phase 19 execution started
 
@@ -174,6 +174,7 @@ Progress: [█████████░] 86%
 | Phase 19 P04 | 28 min | 2 tasks | 9 files |
 | Phase 19 P05 | 48min | 2 tasks | 6 files |
 | Phase 19 P06 | 19min | 2 tasks | 2 files |
+| Phase 19 P07 | 1h55m | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -482,6 +483,9 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-05: Chromium and Edge pause a film that fails, so the island ignores a pause event while the element has an error set
 - [Phase 19]: 19-06: the browsers showed no defect in the island, so DroneLoop.tsx is unchanged and client JS stays at 1,832,008 B, 9 B under the cap
 - [Phase 19]: 19-06: with the film playing in the perf profile, the LCP element on Saalfelden is still the poster (local, one sample); 19-08 measures the time in the container
+- [Phase 19]: 19-07: Tim passed the loop on their iPhone (A1 to A5) and on the desktop (B), on the preview of d9723fb; nothing is waived
+- [Phase 19]: 19-07: Saalfelden's header is re-baselined in Tim's commit db0804b, four PNGs; the other 66 are byte-identical to the dispatch artifact
+- [Phase 19]: 19-07: the served-images row accepts a hashed loop poster under /media/ and no other /media/ file
 
 ### Pending Todos
 
@@ -543,6 +547,6 @@ Acknowledging records the item; it doesn't fix it. Still open from this table: t
 
 ## Session Continuity
 
-Last session: 2026-12-19T18:17:22.986Z
-Stopped at: Completed 19-06-PLAN.md
+Last session: 2026-12-19T20:15:08.332Z
+Stopped at: Completed 19-07-PLAN.md
 Resume file: None
