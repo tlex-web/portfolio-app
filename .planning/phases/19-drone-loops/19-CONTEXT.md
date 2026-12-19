@@ -61,6 +61,7 @@ Requirements: VIDEO-01, VIDEO-02, VIDEO-03.
   - The poster becomes Saalfelden's LCP image. `<video poster>` has no `srcset`, so research decides between one poster file and a responsive `<picture>` under the video.
   - Either way, the region page LCP must not regress against 18-29's perf run (PHOTO-LCP region 1280 ms).
   - **Amended 2026-12-19:** the 1280 ms was measured on Zermatt (`e2e/perf/photo-baseline.spec.ts` `REGION_PATH`). Tim chose "No slower than its cover (Recommended)": Saalfelden's cover and its poster are measured in the same test setup, and the poster's LCP must be no slower than the cover's. Zermatt keeps its own 1280 ms check.
+  - **Amended 2026-12-19 (19-03 checkpoint): Zermatt's limit is 1300 ms.** 19-01 measured 1284 ms before any Phase 19 app change, 4 ms over the old limit. Asked which limit 19-08 should use, Tim answered "1300ms", the recommended value, which leaves room for run-to-run variation. 19-08 enforces it. The rule for Saalfelden's poster against its cover doesn't change.
 - **D-06: The loop autoplays muted while the slot is in view.**
   - It pauses when the slot scrolls out of view and resumes on return, unless the visitor paused it. The visitor's pause wins.
   - No video bytes are fetched until it is about to play, so nothing loads while it is off-screen or gated.
