@@ -54,6 +54,7 @@ Full details: [milestones/v2.0-ROADMAP.md](milestones/v2.0-ROADMAP.md)
 - [x] **Phase 17: Region Routes, SEO & Structured Data** - Region pages on their own path, the photo URL contract held, region metadata, JSON-LD and the saved-pages catalog (completed 2026-11-24)
 - [x] **Phase 18: Immersive Survey Layout** - The Alps overview on `/photos`, immersive region pages with map collar and altimeter rail, a region-scoped lightbox, Share, LV95 and data credits (completed 2026-11-26)
 - [x] **Phase 19: Drone Loops** - One silent, same-origin drone loop near a region page header, within a measured byte budget (completed 2026-12-19)
+- [ ] **Phase 19.1: Close gap: GUARD-08 — remove the skip relay**
 
 ## Phase Details
 
@@ -508,6 +509,21 @@ Plans:
 **Baselines**: The region page with its loop poster as one declared PNG set.
 **Inputs from Tim**: A graded SDR Rec.709 master of the clip, the region it belongs to, and approval of the text alternative.
 
+### Phase 19.1: Close gap: GUARD-08 — remove the skip relay (INSERTED)
+
+**Goal:** The repository no longer carries a workflow that GitHub refuses to start. GitHub has blocked `pull_request_target` on public repositories by default since 2026-12-02, so the `[ci skip]` relay and its guard rules go, and GUARD-08 says what the gate really does: a pull request whose head carries a skip marker stays blocked until a commit without it is pushed.
+**Requirements**: GUARD-08
+**Depends on:** Phase 19
+**Success Criteria** (what must be TRUE):
+  1. GUARD-08 in REQUIREMENTS.md matches the real behaviour: a docs-only or path-filtered PR still gets a final `CI OK`, a PR head with a skip marker cannot merge until a commit without it is pushed, and nothing unchecked reaches production. The pending check on a marked head is recorded as an accepted risk with its reason.
+  2. `ci-skip-relay.yml` is gone, together with its rules in `check-ci-gate.mjs`, its selftest cases and fixtures, and its rows in `scripts/README.md`. No comment in `ci.yml` or the guards still describes the relay as live.
+  3. `npm run guard:ci` protects `CI OK` at least as strictly as before: any job outside `ci.yml` that could report `CI OK` fails with no exception, and the remaining rules and the guard selftest pass.
+  4. Once the removal is on `main`, a new PR shows no `CI skip relay` run, and a proof PR whose head says `[ci skip]` gets no `CI OK` and is blocked from merging. The proof PR is closed unmerged.
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 19.1 to break down)
+
 ## Progress
 
 | Phase | Milestone | Plans Complete | Status | Completed |
@@ -531,3 +547,4 @@ Plans:
 | 17. Region Routes, SEO & Structured Data | v2.1 | 16/16 | Complete    | 2026-11-24 |
 | 18. Immersive Survey Layout | v2.1 | 29/29 | Complete    | 2026-11-26 |
 | 19. Drone Loops | v2.1 | 8/8 | Complete    | 2026-12-19 |
+| 19.1. Close gap: GUARD-08 — remove the skip relay | v2.1 | 0/0 | Not started | - |
