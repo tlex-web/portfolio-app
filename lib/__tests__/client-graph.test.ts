@@ -59,11 +59,16 @@ export const FORBIDDEN_IN_CLIENT_GRAPH = [
  * - data/sources.ts: the /sources entries with the verbatim credits (18 D-20,
  *   T-18-04). The footer and the map margins link to /sources through
  *   data/source-credits.ts, which holds only ids and short credits.
+ * - data/generated/media-manifest.ts: every clip's hashed files and sizes (19 D-23,
+ *   T-19-16). lib/regions.ts reads it on the server, and the drone loop's island
+ *   takes plain strings and numbers as props, so a new clip never grows the client
+ *   JS. A type import is fine; the walk skips it.
  */
 export const SERVER_ONLY_MODULES = [
   'data/generated/overview.ts',
   'data/regions/regions.json',
   'data/sources.ts',
+  'data/generated/media-manifest.ts',
 ] as const;
 
 const ROOT = process.cwd();
