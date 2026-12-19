@@ -5,16 +5,16 @@ milestone_name: Survey Expansion
 current_phase: 19
 current_phase_name: Drone Loops
 status: executing
-stopped_at: Completed 19-04-PLAN.md
-last_updated: "2026-12-19T17:05:06.594Z"
+stopped_at: Completed 19-05-PLAN.md
+last_updated: "2026-12-19T17:55:04.308Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 19 execution started
-state_head: ffb662fa07042fd3ca0cd639ce2417c97f45aaae
+state_head: d1459f56523055819b0225d86d71c7d789a6b886
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 117
-  completed_plans: 113
+  completed_plans: 114
   percent: 86
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-26)
 ## Current Position
 
 Phase: 19 (Drone Loops) — EXECUTING
-Plan: 5 of 8
+Plan: 6 of 8
 Status: Ready to execute
 Last activity: 2026-12-19 — Phase 19 execution started
 
@@ -172,6 +172,7 @@ Progress: [█████████░] 86%
 | Phase 19 P02 | 37min | 3 tasks | 8 files |
 | Phase 19 P03 | 34min | 3 tasks | 13 files |
 | Phase 19 P04 | 28 min | 2 tasks | 9 files |
+| Phase 19 P05 | 48min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -475,6 +476,9 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-03: about 14,925 loop plays in 30 days reach 50 GB; /photos views read 0, so the projection is redone once the region pages have been live for 30 days (D-13)
 - [Phase 19]: 19-04: the loop copy's limits (40, 15, 220) count UTF-16 units through refines, because zod 4.6.7's .max() counts Unicode code points
 - [Phase 19]: 19-04: HeaderSlot branches on regionLoop(id), so a loop for another region is a data change; DroneLoop has no 'use client' until 19-05 adds the behaviour
+- [Phase 19]: 19-05: client JS is 1,832,008 B in 21 files, 9 B under D-23's cap of 1,832,017 B; any addition to a client chunk before 19-06 measures would break the cap
+- [Phase 19]: 19-05: a refused play() goes back to the poster even if a frame was shown (UI-SPEC S1); a failure keeps the shown frame (S6)
+- [Phase 19]: 19-05: Chromium and Edge pause a film that fails, so the island ignores a pause event while the element has an error set
 
 ### Pending Todos
 
@@ -536,6 +540,6 @@ Acknowledging records the item; it doesn't fix it. Still open from this table: t
 
 ## Session Continuity
 
-Last session: 2026-12-19T17:05:02.493Z
-Stopped at: Completed 19-04-PLAN.md
+Last session: 2026-12-19T17:55:02.675Z
+Stopped at: Completed 19-05-PLAN.md
 Resume file: None
