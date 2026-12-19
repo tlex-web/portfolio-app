@@ -493,7 +493,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-None carried from v2.0.
+- [2026-12-19] [ui] Keep the drone loop's Pause button on the first screen on low windows — [todo file](.planning/todos/pending/2026-12-19-keep-the-drone-loop-s-pause-button-on-the-first-screen-on-lo.md)
 
 ### Blockers/Concerns
 
