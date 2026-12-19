@@ -138,7 +138,7 @@ function report(ratio: number) {
 }
 
 let reduced: boolean;
-let motionListeners: Set<() => void>;
+let motionListeners: Set<(event: { matches: boolean }) => void>;
 
 function installMatchMedia() {
   reduced = false;
@@ -161,7 +161,7 @@ function installMatchMedia() {
 function setReduced(on: boolean) {
   act(() => {
     reduced = on;
-    motionListeners.forEach((listener) => listener());
+    motionListeners.forEach((listener) => listener({ matches: on }));
   });
 }
 
@@ -197,6 +197,8 @@ const leaveAndReturn = () => {
 
 const mount = () => render(<DroneLoop {...PROPS} />);
 
+let consoleError: jest.Spied<typeof console.error>;
+
 beforeEach(() => {
   restore = [];
   observers = [];
@@ -208,19 +210,15 @@ beforeEach(() => {
   restore.push(() => {
     window.IntersectionObserver = OriginalIO;
   });
-  const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
-  restore.push(() => {
-    const calls = consoleError.mock.calls;
-    consoleError.mockRestore();
-    expect(calls).toEqual([]);
-  });
+  consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
 });
 
 afterEach(() => {
-  // The last one asserts, so every restore runs first.
-  const [last, ...others] = restore.reverse();
-  others.forEach((undo) => undo());
-  last();
+  // Newest first, so a property stubbed twice ends as it began.
+  restore.reverse().forEach((undo) => undo());
+  const { calls } = consoleError.mock;
+  consoleError.mockRestore();
+  expect(calls).toEqual([]);
 });
 
 describe('DroneLoop: server state and first request (S0, S2)', () => {
@@ -446,18 +444,38 @@ describe('DroneLoop: a failure (S6)', () => {
     press();
     press();
     expect(status()).not.toBeNull();
-    const changes = new MutationObserver(() => {});
-    changes.observe(status()!, { childList: true, characterData: true, subtree: true });
+    const changes: MutationRecord[] = [];
+    const watcher = new MutationObserver((records) => changes.push(...records));
+    watcher.observe(status()!, { childList: true, characterData: true, subtree: true });
     if (first) fireEvent.error(video());
     await rejectPlay('NotSupportedError');
     if (!first) fireEvent.error(video());
     expect(status()?.textContent).toBe(FAILED);
-    expect(changes.takeRecords()).toHaveLength(1);
+    changes.push(...watcher.takeRecords());
+    watcher.disconnect();
+    expect(changes).toHaveLength(1);
     expect(sources).toEqual([SRC]);
     press();
     expect(sources).toEqual([SRC, SRC]);
     expect(play).toHaveBeenCalledTimes(3);
     expect(status()?.textContent).toBe('');
+  });
+
+  it("Chromium's own pause inside a failure does not silence the line", async () => {
+    mount();
+    report(1);
+    press();
+    press();
+    stub(HTMLMediaElement.prototype, 'error', { get: () => ({ code: 4 }) });
+    // As logged there: error, rejection and pause come together, before React renders.
+    await act(async () => {
+      video().dispatchEvent(new Event('error'));
+      plays[1].reject(new DOMException('', 'NotSupportedError'));
+      paused = true;
+      video().dispatchEvent(new Event('pause'));
+    });
+    expect(name()).toBe(PLAY);
+    expect(status()?.textContent).toBe(FAILED);
   });
 
   it('a rejection or a first frame of an older command changes nothing after a newer press', async () => {
@@ -665,7 +683,7 @@ describe('DroneLoop: live settings, gates and the tab (P4, P5, S5)', () => {
   it('unmount: observer, media query and tab listeners go, and a late rejection changes nothing', async () => {
     const added = jest.spyOn(document, 'addEventListener');
     const removed = jest.spyOn(document, 'removeEventListener');
-    const ofTab = (spy: jest.SpyInstance) =>
+    const ofTab = (spy: { mock: { calls: unknown[][] } }) =>
       spy.mock.calls
         .filter(([type]) => type === 'visibilitychange')
         .map(([, listener]) => listener);
