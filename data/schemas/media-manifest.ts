@@ -83,14 +83,19 @@ export const ClipSource = z
     start: z.number().min(0),
     /** Clip length in seconds. */
     duration: z.number().min(MIN_CLIP_SECONDS).max(MAX_CLIP_SECONDS),
-    /** Seconds into the encoded clip for the poster frame. */
+    /** Seconds into the encoded clip for the poster frame; 0 for an out-and-back loop, which starts from its poster (19 D-05). */
     posterAt: z.number().min(0),
     /** libx264 constant rate factor (RESEARCH starts at 26). */
     crf: z.number().int().min(0).max(51),
-    /** Output frame rate; the source rate is kept when absent. */
+    /** Output frame rate; the source rate is kept when absent. The out-and-back recipe sets its own. */
     fps: z.number().int().min(1).max(60).optional(),
   })
-  .refine((c) => c.posterAt < c.duration, 'posterAt must fall inside the clip');
+  .refine((c) => c.posterAt < c.duration, 'posterAt must fall inside the clip')
+  .refine(
+    (c) =>
+      CLIP_LIMITS[c.id].recipe !== 'out-and-back' || (c.posterAt === 0 && c.fps === undefined),
+    'an out-and-back loop has its poster at 0 and no fps of its own'
+  );
 export type ClipSource = z.infer<typeof ClipSource>;
 
 /** data/media/clips.json: every clip at most once. */

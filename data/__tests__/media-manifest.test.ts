@@ -116,6 +116,15 @@ describe('clip sidecar schema and budget (D-27)', () => {
     expect(ClipsSidecar.safeParse({ clips: [{ ...loopClip, original: undefined }] }).success).toBe(true);
   });
 
+  test.each([
+    ['a poster that is not its first frame', { posterAt: 3 }],
+    ['a frame rate, which its recipe would ignore', { fps: 60 }],
+  ])('rejects the loop with %s; the coin-flip clip may have one', (_what, over) => {
+    expect(ClipsSidecar.safeParse({ clips: [loopClip] }).success).toBe(true);
+    expect(ClipsSidecar.safeParse({ clips: [{ ...loopClip, ...over }] }).success).toBe(false);
+    expect(ClipsSidecar.safeParse({ clips: [{ ...validClip, ...over }] }).success).toBe(true);
+  });
+
   test.each(['../secret', 'a/b', 'a\\b', 'master.mp4', '..', 'Saalfelden', 'a b', ''])(
     'rejects %p as the stem of an original: it can only name a file in the folder',
     (original) => {
