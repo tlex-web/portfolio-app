@@ -8,6 +8,7 @@ import {
   regionCardFacts,
   regionCover,
   regionHeading,
+  regionLoop,
   regionOfPhoto,
   regionPhotoViews,
   regions,
@@ -89,11 +90,18 @@ import {
  * ticks intersects the image and all stay on the page; the caption's 'n / N'
  * shows below 768 only; every image's chosen srcset candidate covers its
  * rendered width times the device pixel ratio, the next smaller one would not,
- * and the decoded file is that wide too. The header slot holds the cover
+ * and the decoded file is that wide too. The header slot holds one image,
  * eager, fetchpriority high, alt '' and unnamed for view transitions, and its
- * caption row fits two lines at 375. The nav stays at the top after a long
- * scroll (D-06). Opening a figure morphs it into the lightbox (Chromium), and
- * under reduced motion no view-transition pseudo-element runs.
+ * caption row fits two lines at 375. On a region without a drone loop that is
+ * the cover with its title and altitude, over an empty aria-hidden control; on
+ * a region with one (regionLoop, 19-04; VIDEO-01, VIDEO-03, D-05, D-15) it is
+ * the loop's poster under exactly one video, the flight title alone, and a
+ * control that is not hidden. The poster's largest candidate is the film's
+ * width, so it alone may be narrower than the box needs (a 2x desktop). These
+ * rows assert nothing about playback, the video's src or the control's content.
+ * The nav stays at the top after a long scroll (D-06). Opening a figure morphs
+ * it into the lightbox (Chromium), and under reduced motion no view-transition
+ * pseudo-element runs.
  *
  * Grid view rewritten (18-21; PHOTO-06): photos.spec's Grid view rows live on as
  * Zermatt sequence rows. The list 'Zermatt photographs, lowest first' holds the
@@ -580,8 +588,8 @@ const WIDTHS = [
 
 /**
  * An image's srcset check (13 #34): the chosen candidate's width descriptor and
- * the next smaller one in the same set, the rendered CSS width, the device
- * pixel ratio, and the decoded file's own pixel width.
+ * the next smaller and the largest one in the same set, the rendered CSS
+ * width, the device pixel ratio, and the decoded file's own pixel width.
  */
 async function srcsetFit(img: Locator) {
   return img.evaluate(async (el: HTMLImageElement) => {
@@ -609,6 +617,7 @@ async function srcsetFit(img: Locator) {
       current,
       descriptor: chosen?.w ?? 0,
       nextSmaller: smaller.length > 0 ? Math.max(...smaller) : 0,
+      largest: Math.max(0, ...set.map((c) => c.w)),
       rendered: contained(el),
       dpr: window.devicePixelRatio,
       filePx: probe.naturalWidth,
@@ -616,15 +625,50 @@ async function srcsetFit(img: Locator) {
   });
 }
 
-/** The srcset assertions for one image: descriptor, next smaller candidate, decoded width. */
-function expectFit(fit: Awaited<ReturnType<typeof srcsetFit>>, what: string) {
+/**
+ * The srcset assertions for one image: descriptor, next smaller candidate,
+ * decoded width. `largestMayFallShort` is for the loop poster only: it is a
+ * frame of the film, so no candidate is wider than the film, and where the box
+ * needs more (WebKit's 2x at 1440 px needs 2,176 px) the largest one is right.
+ */
+function expectFit(
+  fit: Awaited<ReturnType<typeof srcsetFit>>,
+  what: string,
+  { largestMayFallShort = false } = {}
+) {
   const need = fit.rendered * fit.dpr;
   expect(fit.descriptor, `${what}: ${fit.current} is a srcset candidate`).toBeGreaterThan(0);
+  if (largestMayFallShort && need > fit.largest) {
+    expect(fit.descriptor, `${what}: the largest candidate, for ${need} px`).toBe(fit.largest);
+    expect(fit.filePx, `${what}: the file is as wide as its descriptor`).toBe(fit.largest);
+    return;
+  }
   expect(fit.descriptor, `${what}: the descriptor covers ${need} px`).toBeGreaterThanOrEqual(need);
   expect(fit.nextSmaller, `${what}: the next smaller candidate would not`).toBeLessThan(need);
   expect(fit.filePx, `${what}: the file is at least ${need} px wide`).toBeGreaterThanOrEqual(
     Math.floor(need)
   );
+}
+
+/** The header slot's caption row: its height, its overflow and the title's line count. */
+async function captionFit(row: Locator) {
+  return row.evaluate((el) => {
+    const p = el.querySelector('p')!;
+    const lineHeight = parseFloat(getComputedStyle(p).lineHeight);
+    return {
+      height: el.getBoundingClientRect().height,
+      scroll: el.scrollHeight,
+      client: el.clientHeight,
+      lines: Math.round(p.getBoundingClientRect().height / lineHeight),
+    };
+  });
+}
+
+/** The caption row's assertions: 44 px high, no overflow, at most two lines. */
+function expectCaptionFits(fit: Awaited<ReturnType<typeof captionFit>>) {
+  expect(fit.height).toBe(44);
+  expect(fit.scroll, 'the caption row does not overflow').toBeLessThanOrEqual(fit.client);
+  expect(fit.lines, 'the caption row holds at most two lines').toBeLessThanOrEqual(2);
 }
 
 test.describe('Region sequence at 375, 768 and 1440 (18-08; REGION-03, REGION-04, D-07, 13 #34)', () => {
@@ -767,15 +811,21 @@ test.describe('Grid view rewritten: the Zermatt sequence (PHOTO-06)', () => {
   });
 });
 
-test.describe('Region header slot (18-08; D-05, UI E3)', () => {
+test.describe('Region header slot (18-08, 19-04; D-05, UI E3)', () => {
+  test('a region with a drone loop and one without exist, so neither kind of row is vacuous', () => {
+    expect(regions.some((r) => regionLoop(r.id))).toBe(true);
+    expect(regions.some((r) => !regionLoop(r.id))).toBe(true);
+  });
+
   for (const r of regions) {
     for (const [width, height] of WIDTHS) {
-      test(`/photos/regions/${r.id} at ${width}: the cover, eager and uncropped, over a fixed caption row`, async ({
+      test(`/photos/regions/${r.id} at ${width}: one image, eager and uncropped, over a fixed caption row`, async ({
         page,
       }) => {
         await page.setViewportSize({ width, height });
         await page.goto(`/photos/regions/${r.id}`);
         const cover = regionCover(r.id);
+        const loop = regionLoop(r.id);
         const slot = page.locator('[data-region-header-slot]');
         await expect(slot).toHaveCount(1);
         const img = slot.locator('img');
@@ -805,32 +855,29 @@ test.describe('Region header slot (18-08; D-05, UI E3)', () => {
         });
         expect(Math.abs(box.ratio / (16 / 9) - 1), '16:9 box').toBeLessThan(0.01);
         expect(box.fit).toBe('contain');
-        expect(box.names, 'the cover never carries a view-transition name').toEqual(['none']);
+        expect(box.names, 'nothing in the slot carries a view-transition name').toEqual(['none']);
         if (width < 640) {
           expect(Math.abs(box.left), 'full-bleed on phones').toBeLessThan(1);
           expect(Math.abs(box.width - box.client), 'full-bleed on phones').toBeLessThan(1);
         }
-        expectFit(await srcsetFit(img), `${r.id} cover at ${width}`);
+        const fit = await srcsetFit(img);
+        expectFit(fit, `${r.id} header image at ${width}`, { largestMayFallShort: !!loop });
 
-        // The caption row: '{cover title} · {altitude}', h-11, at most two lines, an empty 44 px slot.
+        // The caption row: h-11, at most two lines, a 44 px control slot at its right.
         const row = page.locator('[data-header-caption]');
-        await expect(row.locator('p')).toHaveText(`${cover.title} · ${cover.altitudeLabel}`);
-        const fit = await row.evaluate((el) => {
-          const p = el.querySelector('p')!;
-          const lineHeight = parseFloat(getComputedStyle(p).lineHeight);
-          return {
-            height: el.getBoundingClientRect().height,
-            scroll: el.scrollHeight,
-            client: el.clientHeight,
-            lines: Math.round(p.getBoundingClientRect().height / lineHeight),
-          };
-        });
-        expect(fit.height).toBe(44);
-        expect(fit.scroll, 'the caption row does not overflow').toBeLessThanOrEqual(fit.client);
-        expect(fit.lines, 'the caption row holds at most two lines').toBeLessThanOrEqual(2);
         const control = row.locator('[data-header-control]');
-        await expect(control).toHaveAttribute('aria-hidden', 'true');
-        expect(await control.evaluate((el) => el.childElementCount)).toBe(0);
+        if (loop) {
+          expect(new URL(fit.current).pathname, "the loop's poster").toMatch(/^\/media\//);
+          await expect(slot.locator('video')).toHaveCount(1);
+          await expect(row.locator('p')).toHaveText(loop.title);
+          await expect(control).not.toHaveAttribute('aria-hidden');
+        } else {
+          await expect(slot.locator('video')).toHaveCount(0);
+          await expect(row.locator('p')).toHaveText(`${cover.title} · ${cover.altitudeLabel}`);
+          await expect(control).toHaveAttribute('aria-hidden', 'true');
+          expect(await control.evaluate((el) => el.childElementCount)).toBe(0);
+        }
+        expectCaptionFits(await captionFit(row));
         const size = await control.boundingBox();
         expect([size?.width, size?.height]).toEqual([44, 44]);
       });

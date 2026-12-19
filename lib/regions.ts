@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { mediaManifest, type MediaClipEntry } from '@/data/generated/media-manifest';
 import { overview } from '@/data/generated/overview';
 import { photos } from '@/data/generated/photos';
 import { plates } from '@/data/generated/plates';
@@ -31,9 +32,9 @@ export type { EndCardProps };
  * with buildPhotoViews(seriesInput(id)): a registry region with no photo throws
  * seriesInput's RangeError at load, and the order is buildWaypoints' (DEM
  * height ascending, ties broken by id); nothing here re-sorts. Each region's
- * cover (D-13) must be one of those views, checked at load (regionCover), and
- * its plate must have a generated hero contour, checked at load too
- * (regionContourSrc).
+ * cover (D-13) must be one of those views, checked at load (regionCover), its
+ * plate must have a generated hero contour, checked at load too
+ * (regionContourSrc), and so is the clip of a region's drone loop (regionLoop).
  *
  * Server-only: this module holds the registry's names and sourced facts, so no
  * 'use client' file may import it, directly or through another module (the
@@ -241,6 +242,82 @@ export function regionCover(id: string): PhotoView {
   const cover = COVERS.get(id);
   if (!cover) throw new RangeError(`regionCover: ${id} is not a registry region`);
   return cover;
+}
+
+/**
+ * A region's drone loop as plain strings and numbers (19 D-01): what the header
+ * slot renders, so the manifest and the registry stay on the server.
+ */
+export type RegionLoopView = {
+  /** The MP4's content-hashed path, and the encoded film's pixel size. */
+  src: string;
+  width: number;
+  height: number;
+  /** Tim's approved flight title and description (D-15, D-14). */
+  title: string;
+  description: string;
+  /** Frame 0 of the film: the largest WebP, and one srcset per format. */
+  poster: { src: string; width: number; height: number; srcSetAvif: string; srcSetWebp: string };
+};
+
+/** The generated clips, read by clip id (the registry names clips as zod strings). */
+const CLIPS: Readonly<Record<string, MediaClipEntry | undefined>> = mediaManifest;
+
+/**
+ * The drone loop of each region that has one, resolved once at module load like
+ * COVERS. The schema checks only the clip id's shape; a clip missing from the
+ * media manifest, or one without poster variants, throws here, naming the
+ * region and both files, so a bad entry fails the build instead of shipping a
+ * header with no picture (T-19-12). The srcset strings are joined here because
+ * the manifest holds one URL per string (check-served-images reads each quoted
+ * string as one path).
+ */
+const LOOPS: ReadonlyMap<string, RegionLoopView> = new Map(
+  regions.flatMap((r): [string, RegionLoopView][] => {
+    if (!r.loop) return [];
+    const { clip: clipId, title, description } = r.loop;
+    const clip = CLIPS[clipId];
+    const variants = clip?.poster.variants ?? [];
+    if (!clip || variants.length === 0) {
+      throw new Error(
+        `lib/regions: region ${r.id} names loop clip ${clipId} in data/regions/regions.json, ` +
+          `which ${clip ? 'has no poster variants' : 'is not'} in ` +
+          'data/generated/media-manifest.ts (npm run clip:derive)'
+      );
+    }
+    return [
+      [
+        r.id,
+        {
+          src: clip.src,
+          width: clip.width,
+          height: clip.height,
+          title,
+          description,
+          poster: {
+            src: clip.poster.src,
+            width: clip.poster.width,
+            height: clip.poster.height,
+            srcSetAvif: variants.map((v) => `${v.avif} ${v.width}w`).join(', '),
+            srcSetWebp: variants.map((v) => `${v.webp} ${v.width}w`).join(', '),
+          },
+        },
+      ],
+    ];
+  })
+);
+
+/**
+ * The region's drone loop, or undefined for a known region without one (it
+ * keeps its cover photo in the header slot). A loop for another region is a
+ * data change: an entry in data/media/clips.json and a loop in
+ * data/regions/regions.json (19 D-01).
+ *
+ * @throws RangeError for an id that is not in the registry (exact, case-sensitive).
+ */
+export function regionLoop(id: string): RegionLoopView | undefined {
+  if (!regionById(id)) throw new RangeError(`regionLoop: ${id} is not a registry region`);
+  return LOOPS.get(id);
 }
 
 /** A plate's hillshade derivatives: content-hashed AVIF and WebP at 640 and 1100 px. */

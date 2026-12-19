@@ -1,34 +1,75 @@
+import DroneLoop from './DroneLoop';
 import { headerSlotSizes } from '@/lib/photos/image-sizes';
-import { regionCover } from '@/lib/regions';
+import { regionCover, regionLoop } from '@/lib/regions';
 
 /**
- * The region page's header slot, Phase 19's reserve (D-05; 18-UI-SPEC
- * Contract 2 "Header slot (Phase 19 reserve)"; P3 default). A Server
- * Component.
+ * The region page's header slot (18 D-05, 19 D-01, D-05; 18-UI-SPEC Contract 2
+ * "Header slot", 19-UI-SPEC Contracts 2 and 3). A Server Component.
  *
- * The box is 16:9 on gallery-black: the drone-loop poster ratio Phase 19
- * ships, so Phase 19 swaps the media inside the same box with no layout shift.
- * It is full-bleed below 640 px (negative margins over the container's 16 px
- * gutters; a block box with auto width takes them) and the container's width
- * above. Phase 18 shows the region's cover (regionCover, so the slot is never
+ * The box is 16:9 on gallery-black, full-bleed below 640 px (negative margins
+ * over the container's 16 px gutters; a block box with auto width takes them)
+ * and the container's width above, with a fixed h-11 caption row under it. Both
+ * kinds of header have the same two boxes, so the media never moves the page.
+ *
+ * A region with a drone loop (regionLoop, read from the registry, never an id
+ * tested here) shows the flight: the loop's poster, its title and its
+ * description, rendered by DroneLoop. The poster is frame 0 of the film, so
+ * playback starts from the same picture; it is a picture of its own because a
+ * video's poster attribute takes no srcset. The cover stays in the sequence and
+ * on the Open Graph card.
+ *
+ * A region without one shows its cover (regionCover, so the slot is never
  * empty) as the stage derivatives, object-contain: never cropped, a 3:2 cover
  * pillarboxes slightly, a portrait one pillarboxes on gallery-black, a 16:9 one
- * fills. The image is the region page's LCP: eager, fetchpriority high, and
- * `sizes` from headerSlotSizes (the box times the contain factor). Its alt is
- * empty: the same photo appears in the sequence with its full alt and caption,
- * so a screen reader is not told twice, and a failed load shows no
- * broken-image text. It carries no view-transition name: only the sequence
- * figure morphs into the lightbox (two mounted photo-{slug} names would abort
- * the transition).
+ * fills. Its caption row prints '{cover title} · {altitude label}' (the title
+ * wraps at word boundaries, the altitude is one nowrap unit) and keeps an empty
+ * 44 px slot at its right (data-header-control). Nothing is drawn over the
+ * photo.
  *
- * Under the box, the fixed h-11 caption row prints '{cover title} · {altitude
- * label}' (the title wraps at word boundaries, the altitude is one nowrap
- * unit) and keeps an empty 44 px slot at its right (data-header-control), where
- * Phase 19 puts the pause control. Nothing is drawn over the photo.
+ * Either image is the region page's LCP: eager, fetchpriority high, and
+ * `sizes` from headerSlotSizes (the box times the contain factor). Its alt is
+ * empty: the cover appears in the sequence with its full alt and caption, and
+ * the flight has its description, so a screen reader is not told twice, and a
+ * failed load shows no broken-image text. It carries no view-transition name:
+ * only the sequence figure morphs into the lightbox (two mounted photo-{slug}
+ * names would abort the transition).
  *
  * @throws RangeError for an id that is not a registry region.
  */
 export default function HeaderSlot({ id }: { id: string }) {
+  const loop = regionLoop(id);
+  if (loop) {
+    const { poster } = loop;
+    const sizes = headerSlotSizes(loop.width / loop.height);
+    return (
+      <div className="mt-6">
+        <DroneLoop
+          width={loop.width}
+          height={loop.height}
+          title={loop.title}
+          description={loop.description}
+        >
+          <picture className="absolute inset-0 block">
+            <source type="image/avif" srcSet={poster.srcSetAvif} sizes={sizes} />
+            <source type="image/webp" srcSet={poster.srcSetWebp} sizes={sizes} />
+            {/* A raw img inside picture, as for the cover below: content-hashed manifest derivative. */}
+            <img
+              src={poster.src}
+              width={poster.width}
+              height={poster.height}
+              alt=""
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
+              sizes={sizes}
+              className="block h-full w-full object-contain"
+            />
+          </picture>
+        </DroneLoop>
+      </div>
+    );
+  }
+
   const cover = regionCover(id);
   const { stage, aspect, title, altitudeLabel } = cover;
   const ar = aspect.w / aspect.h;

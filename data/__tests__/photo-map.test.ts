@@ -96,6 +96,13 @@ describe('photo map and region registry: committed data', () => {
       country: 'AT',
       plate: 'saalfelden',
       cover: 'dji-20260919-162232',
+      // Tim's approved copy, typed literally (19-03-SUMMARY, "Approved copy (JSON)").
+      loop: {
+        clip: 'saalfelden-loop',
+        title: 'Castle below pale peaks, slow orbit',
+        description:
+          'A white castle with a square tower stands on a forested hillside below pale, rocky peaks. The camera drifts slowly sideways and back, and the peaks shift sideways above the castle.',
+      },
       facts: [
         {
           text: 'Saalfelden am Steinernen Meer is a town in the Zell am See district of the Austrian state of Salzburg, in the historic Pinzgau region.',
@@ -142,9 +149,7 @@ describe('photo map and region registry: committed data', () => {
    * lib/regions.ts. Returns the ids of the regions whose cover is not theirs.
    */
   const coverMismatches = (registry: { regions: readonly { id: string; cover: string }[] }) =>
-    registry.regions
-      .filter((r) => photoMap.photos[r.cover]?.region !== r.id)
-      .map((r) => r.id);
+    registry.regions.filter((r) => photoMap.photos[r.cover]?.region !== r.id).map((r) => r.id);
 
   test("17 D-13: every region's cover is a photo-map id whose record's region is that region", () => {
     for (const r of regions.regions) expect(record(r.cover).region).toBe(r.id);
