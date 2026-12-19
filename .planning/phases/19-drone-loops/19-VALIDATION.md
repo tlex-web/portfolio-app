@@ -56,7 +56,7 @@ created: "2026-12-19"
 | TBD | TBD | TBD | VIDEO-03 | — | `<video>` is named by the title and described by the description, both present without JS | e2e | `PW_PROD=1 npx playwright test e2e/photos-region.spec.ts --project=chromium --project=firefox; s=$?; git restore public/service-worker.js; exit $s` | ✅ extend | ⬜ pending |
 | TBD | TBD | TBD | VIDEO-01 (D-21) | — | Only the Saalfelden region shots change | visual | the declared `ci/19-*` visual dispatch; `node scripts/ci/check-snapshot-commit.mjs --allow <slug>` on Tim's PNG commit | ✅ | ⬜ pending |
 | TBD | TBD | TBD | VIDEO-01 (D-05) | — | Saalfelden's poster LCP is no slower than its cover's in the same test setup; Zermatt keeps its 1280 ms check | perf | the declared perf dispatch (`e2e/perf/photo-baseline.spec.ts`) | ✅ extend | ⬜ pending |
-| TBD | TBD | TBD | all (D-23) | — | Client JS at most phase base + 4,096 B; HOME-08 holds; the registry stays off the client graph | build, perf, unit | `npm run build`, then sum `.next/static/**/*.js`; the perf dispatch; `npx jest lib/__tests__/client-graph.test.ts` | ✅ | ⬜ pending |
+| TBD | TBD | TBD | all (D-23) | — | Client JS at most phase base + 4,096 B; HOME-08 holds; the registry stays off the client graph | build, perf, unit | `npm run build`, then sum `.next/static/chunks/**/*.js`; the perf dispatch; `npx jest lib/__tests__/client-graph.test.ts` | ✅ | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
