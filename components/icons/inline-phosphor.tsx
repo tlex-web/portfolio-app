@@ -1,13 +1,13 @@
 import type { SVGProps } from 'react';
 
 /**
- * Single-weight copies of four Phosphor icons for client components (18-18
+ * Single-weight copies of six Phosphor icons for client components (18-18
  * post-plan fix, Tim-approved 2026-11-25; 18-UI-SPEC icon-library row).
  *
  * `@phosphor-icons/react/dist/ssr` icons hold all six weights' path data, and a
- * client component ships all of it. ShareButton (region and photo chunks) and
- * EndCard (the viewer chunk) draw these four only at weight regular, so they
- * import these copies instead. Each renders the markup Phosphor's SSRBase
+ * client component ships all of it. ShareButton (region and photo chunks),
+ * EndCard (the viewer chunk) and DroneLoop (the region header, 19-05: Pause and
+ * Play) draw these only at weight regular, so they import these copies instead. Each renders the markup Phosphor's SSRBase
  * renders for weight "regular": the same attributes in the same order, the
  * caller's props after viewBox, and the regular `d` copied verbatim from
  * `@phosphor-icons/react` 2.1.10 (`dist/defs/*.es.js`).
@@ -55,4 +55,12 @@ export const ShareNetworkIcon = icon(
 
 export const MapTrifoldIcon = icon(
   'M228.92,49.69a8,8,0,0,0-6.86-1.45L160.93,63.52,99.58,32.84a8,8,0,0,0-5.52-.6l-64,16A8,8,0,0,0,24,56V200a8,8,0,0,0,9.94,7.76l61.13-15.28,61.35,30.68A8.15,8.15,0,0,0,160,224a8,8,0,0,0,1.94-.24l64-16A8,8,0,0,0,232,200V56A8,8,0,0,0,228.92,49.69ZM104,52.94l48,24V203.06l-48-24ZM40,62.25l48-12v127.5l-48,12Zm176,131.5-48,12V78.25l48-12Z'
+);
+
+export const PauseIcon = icon(
+  'M200,32H160a16,16,0,0,0-16,16V208a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V48A16,16,0,0,0,200,32Zm0,176H160V48h40ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Zm0,176H56V48H96Z'
+);
+
+export const PlayIcon = icon(
+  'M232.4,114.49,88.32,26.35a16,16,0,0,0-16.2-.3A15.86,15.86,0,0,0,64,39.87V216.13A15.94,15.94,0,0,0,80,232a16.07,16.07,0,0,0,8.36-2.35L232.4,141.51a15.81,15.81,0,0,0,0-27ZM80,215.94V40l143.83,88Z'
 );

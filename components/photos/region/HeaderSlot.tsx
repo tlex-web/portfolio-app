@@ -13,7 +13,8 @@ import { regionCover, regionLoop } from '@/lib/regions';
  *
  * A region with a drone loop (regionLoop, read from the registry, never an id
  * tested here) shows the flight: the loop's poster, its title and its
- * description, rendered by DroneLoop. The poster is frame 0 of the film, so
+ * description, rendered by DroneLoop, a client island that gets plain strings
+ * and numbers and the poster as children. The poster is frame 0 of the film, so
  * playback starts from the same picture; it is a picture of its own because a
  * video's poster attribute takes no srcset. The cover stays in the sequence and
  * on the Open Graph card.
@@ -44,6 +45,7 @@ export default function HeaderSlot({ id }: { id: string }) {
     return (
       <div className="mt-6">
         <DroneLoop
+          src={loop.src}
           width={loop.width}
           height={loop.height}
           title={loop.title}
