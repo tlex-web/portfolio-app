@@ -99,6 +99,10 @@ import {
  * control that is not hidden. The poster's largest candidate is the film's
  * width, so it alone may be narrower than the box needs (a 2x desktop). These
  * rows assert nothing about playback, the video's src or the control's content.
+ * Without JavaScript, and in the raw server HTML, Saalfelden's poster, flight
+ * title and description are there, the video is labelled and described by those
+ * two elements and has no src, and the slot holds no button; at 320 and 375 px
+ * the title takes at most two lines (UI E3 backstop).
  * The nav stays at the top after a long scroll (D-06). Opening a figure morphs
  * it into the lightbox (Chromium), and under reduced motion no view-transition
  * pseudo-element runs.
@@ -883,6 +887,76 @@ test.describe('Region header slot (18-08, 19-04; D-05, UI E3)', () => {
       });
     }
   }
+});
+
+test.describe('Region header slot on small screens (19-04; UI E3 backstop)', () => {
+  for (const width of [320, 375]) {
+    test(`Saalfelden at ${width} x 800: the flight title fits the 44 px caption row in two lines`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/photos/regions/saalfelden');
+      const title = page.locator('[data-header-caption] > #flight-title');
+      await expect(title).toHaveCount(1);
+      await expect(title).toHaveText(regionLoop('saalfelden')!.title);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      expectCaptionFits(await captionFit(page.locator('[data-header-caption]')));
+    });
+  }
+});
+
+test.describe('Region header slot without JavaScript (19-04; VIDEO-03, UI S0)', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('Saalfelden shows the still, the title and the description, and no dead button', async ({
+    page,
+  }) => {
+    await page.goto('/photos/regions/saalfelden');
+    const slot = page.locator('[data-region-header-slot]');
+    // CSS locators only: a role lookup by name before an aria-labelledby read crashes Firefox 159.
+    const video = slot.locator('video');
+    await expect(video).toHaveCount(1);
+    await expect(video).toHaveAttribute('aria-labelledby', 'flight-title');
+    await expect(video).toHaveAttribute('aria-describedby', 'flight-description');
+    await expect(video).not.toHaveAttribute('src');
+    await expect(video.locator('source')).toHaveCount(0);
+
+    const loop = regionLoop('saalfelden')!;
+    await expect(page.locator('#flight-title')).toBeVisible();
+    await expect(page.locator('#flight-title')).toHaveText(loop.title);
+    const description = page.locator('#flight-description');
+    await expect(description).toHaveCount(1);
+    await expect(description).toHaveText(loop.description);
+    await expect(description).not.toHaveAttribute('hidden');
+    await expect(description).not.toHaveAttribute('aria-hidden');
+    await expect
+      .poll(() =>
+        slot.locator('img').evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)
+      )
+      .toBe(true);
+    await expect(slot.locator('button')).toHaveCount(0);
+    await expect(page.locator('[data-header-caption] button')).toHaveCount(0);
+  });
+
+  test('the raw server HTML holds the title, the description and a video with no src', async ({
+    page,
+  }) => {
+    const html = await (await page.request.get('/photos/regions/saalfelden')).text();
+    // Only the tag and the slot are read: the flight data below them may name the MP4.
+    const slot =
+      /<div data-region-header-slot=""[\s\S]*?<span data-header-control=""[^>]*><\/span>/.exec(
+        html
+      )?.[0] ?? '';
+    const tags = slot.match(/<video[^>]*>/g) ?? [];
+    expect(tags, 'one video in the slot').toHaveLength(1);
+    expect(tags[0]).not.toMatch(/\s(src|poster|autoplay|controls)\b/i);
+    expect(slot).not.toContain('<source type="video');
+    expect(slot).not.toContain('<button');
+    const loop = regionLoop('saalfelden')!;
+    const text = (id: string) => new RegExp(`<p id="${id}"[^>]*>([^<]*)</p>`).exec(slot)?.[1];
+    expect(text('flight-title')).toBe(loop.title);
+    expect(text('flight-description')).toBe(loop.description);
+  });
 });
 
 /** The region's photos that have a position, in sequence order: one plate pin each. */

@@ -77,6 +77,13 @@ const LoopClipId = z
   .max(40, CLIP_ID_RULE)
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, CLIP_ID_RULE);
 
+/**
+ * Whether a string's JavaScript length (UTF-16 code units) is at most `limit`.
+ * Not zod's .max(): zod 4.6.7 counts Unicode code points there, so a character
+ * outside the BMP would count once there and twice in the word rule below.
+ */
+const isAtMost = (limit: number) => (s: string) => s.length <= limit;
+
 /** Whether a string has no whitespace at either end (so a blank one fails too). */
 const hasNoEdgeWhitespace = (s: string) => s === s.trim();
 
@@ -96,16 +103,16 @@ export const RegionLoop = z
     title: z
       .string()
       .min(1, 'a loop needs a title')
-      .max(40, 'a loop title holds at most 40 characters')
+      .refine(isAtMost(40), 'a loop title holds at most 40 characters')
       .refine(hasNoEdgeWhitespace, 'a loop title neither starts nor ends with whitespace')
       .refine(
-        (title) => title.split(/\s+/).every((word) => word.length <= 15),
+        (title) => title.split(/\s+/).every(isAtMost(15)),
         'a loop title holds no word over 15 characters'
       ),
     description: z
       .string()
       .min(1, 'a loop needs a description')
-      .max(220, 'a loop description holds at most 220 characters')
+      .refine(isAtMost(220), 'a loop description holds at most 220 characters')
       .refine(hasNoEdgeWhitespace, 'a loop description neither starts nor ends with whitespace'),
   })
   .refine((loop) => loop.title !== loop.description, {

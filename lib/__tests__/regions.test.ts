@@ -34,12 +34,16 @@
  * - REGION-01 (18-23, UI E1/partial): the overview sheet's input
  *   (overviewSheetInput) has every region west to east with a four-corner
  *   outline and its number; a region missing either fails here and the build.
+ * - VIDEO-01, VIDEO-03 (19-04, D-01): a region's drone loop (regionLoop) is the
+ *   registry's clip resolved in the media manifest; a region without one has
+ *   none, and a clip that is unknown or has no poster variants fails at load.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { NEUTRAL_SLUG } from '../../proxy';
 import { plates } from '@/data/generated/plates';
 import { editorial } from '@/data/photos/editorial';
+import { mediaManifest } from '@/data/generated/media-manifest';
 import { overview } from '@/data/generated/overview';
 import { formatYearRange } from '@/lib/home-format';
 import { photoBySlug, publishedViews, seriesInput } from '@/lib/photos/view-model';
@@ -50,6 +54,7 @@ import {
   regionCover,
   regionDescription,
   regionIds,
+  regionLoop,
   regionMetadata,
   regionOfPhoto,
   regionOgAlt,
@@ -242,6 +247,90 @@ describe("each region's cover (D-13)", () => {
     await jest.isolateModulesAsync(async () => {
       const mod: RegionsModule = await import('@/lib/regions');
       expect(mod.regionCover('zermatt').slug).toBe(TIM_COVERS.zermatt);
+    });
+  });
+});
+
+describe("each region's drone loop (19-04; VIDEO-01, VIDEO-03, D-01)", () => {
+  it("saalfelden: the manifest's clip and poster, with the registry's two strings", () => {
+    const clip = mediaManifest['saalfelden-loop'];
+    expect(clip).toBeDefined();
+    const loop = regionLoop('saalfelden');
+    expect(loop).toMatchObject({
+      src: clip?.src,
+      width: 1280,
+      height: 720,
+      title: regionById('saalfelden')?.loop?.title,
+      description: regionById('saalfelden')?.loop?.description,
+      poster: { src: clip?.poster.src, width: 1280, height: 720 },
+    });
+    for (const [set, type] of [
+      [loop?.poster.srcSetAvif, 'avif'],
+      [loop?.poster.srcSetWebp, 'webp'],
+    ] as const) {
+      expect(set).toMatch(
+        new RegExp(
+          [640, 1088, 1280]
+            .map((w) => `/media/saalfelden-loop-poster-${w}\\.[0-9a-f]{10}\\.${type} ${w}w`)
+            .join(', ')
+            .replace(/^/, '^')
+            .replace(/$/, '$')
+        )
+      );
+    }
+  });
+
+  it.each(['ortler', 'zermatt'])('%s: a known region without a loop has none', (id) => {
+    expect(regionLoop(id)).toBeUndefined();
+  });
+
+  it('throws RangeError for an id that is not in the registry', () => {
+    expect(() => regionLoop('nowhere')).toThrow(RangeError);
+    expect(() => regionLoop('Saalfelden')).toThrow(/Saalfelden/);
+  });
+
+  it.each([
+    ['no-such-clip', 'is not in the manifest'],
+    ['coin-flip-toss', 'has no poster variants'],
+  ])(
+    'throws at module load, naming the region, the clip and both files, for %s, which %s',
+    async (clip) => {
+      await jest.isolateModulesAsync(async () => {
+        jest.doMock('@/data/regions/regions.json', () => {
+          const actual = jest.requireActual<{ schemaVersion: 1; regions: { id: string }[] }>(
+            '@/data/regions/regions.json'
+          );
+          return {
+            ...actual,
+            regions: actual.regions.map((r) =>
+              r.id === 'zermatt'
+                ? { ...r, loop: { clip, title: 'A title', description: 'A description.' } }
+                : r
+            ),
+          };
+        });
+        let error: unknown;
+        try {
+          await import('@/lib/regions');
+        } catch (e) {
+          error = e;
+        } finally {
+          // doMock outlives isolateModulesAsync; the next row loads the committed registry.
+          jest.dontMock('@/data/regions/regions.json');
+        }
+        expect(error).toBeInstanceOf(Error);
+        const { message } = error as Error;
+        expect(message).toContain(`region zermatt names loop clip ${clip}`);
+        expect(message).toContain('data/regions/regions.json');
+        expect(message).toContain('data/generated/media-manifest.ts');
+      });
+    }
+  );
+
+  it('loads cleanly with the committed registry (the throws above are the mock, not the data)', async () => {
+    await jest.isolateModulesAsync(async () => {
+      const mod: RegionsModule = await import('@/lib/regions');
+      expect(mod.regionLoop('saalfelden')?.src).toBe(mediaManifest['saalfelden-loop']?.src);
     });
   });
 });

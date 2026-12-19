@@ -367,6 +367,102 @@ describe('photo map and region registry: schema boundaries', () => {
     expect(Regions.safeParse(one({ ...rest, cover: 'a'.repeat(41) })).success).toBe(false);
   });
 
+  describe("a region's drone loop (19-04; VIDEO-03, T-19-11)", () => {
+    const LOOP = {
+      clip: 'some-loop',
+      title: 'A hut by a lake, slow orbit',
+      description: 'A hut stands by a lake. The camera drifts sideways and back.',
+    };
+    const parse = (loop: unknown) =>
+      Regions.safeParse({ schemaVersion: 1, regions: [{ ...region('zermatt'), loop }] });
+    /** The issues of a loop the schema must refuse, as 'path: message'. */
+    const refused = (loop: unknown): string[] => {
+      const result = parse(loop);
+      expect(result.success).toBe(false);
+      return (result.error?.issues ?? []).map((i) => `${i.path.join('.')}: ${i.message}`);
+    };
+    const at = (key: string, message: string) => `regions.0.loop.${key}: ${message}`;
+
+    test('accepts a loop of a clip, a title and a description, and a region without one', () => {
+      expect(parse(LOOP).error).toBeUndefined();
+      expect(parse(undefined).error).toBeUndefined();
+    });
+
+    test('a title holds at most 40 characters and no word over 15', () => {
+      const title40 = `${'a'.repeat(15)} ${'b'.repeat(15)} ${'c'.repeat(8)}`;
+      expect(title40).toHaveLength(40);
+      expect(parse({ ...LOOP, title: title40 }).error).toBeUndefined();
+      expect(refused({ ...LOOP, title: `${title40}c` })).toEqual([
+        at('title', 'a loop title holds at most 40 characters'),
+      ]);
+      expect(refused({ ...LOOP, title: `A ${'b'.repeat(16)}` })).toEqual([
+        at('title', 'a loop title holds no word over 15 characters'),
+      ]);
+    });
+
+    test('a description holds at most 220 characters', () => {
+      expect(parse({ ...LOOP, description: 'd'.repeat(220) }).error).toBeUndefined();
+      expect(refused({ ...LOOP, description: 'd'.repeat(221) })).toEqual([
+        at('description', 'a loop description holds at most 220 characters'),
+      ]);
+    });
+
+    test('the limits count UTF-16 code units, as string length does', () => {
+      const mountain = String.fromCodePoint(0x1f3d4);
+      expect(mountain).toHaveLength(2);
+      expect(parse({ ...LOOP, title: mountain.repeat(7) }).error).toBeUndefined();
+      expect(refused({ ...LOOP, title: mountain.repeat(8) })).toEqual([
+        at('title', 'a loop title holds no word over 15 characters'),
+      ]);
+      expect(parse({ ...LOOP, description: mountain.repeat(110) }).error).toBeUndefined();
+      expect(refused({ ...LOOP, description: mountain.repeat(111) })).toEqual([
+        at('description', 'a loop description holds at most 220 characters'),
+      ]);
+    });
+
+    test.each(['title', 'description'] as const)(
+      'a loop needs a %s: not missing, empty, blank or padded with whitespace',
+      (key) => {
+        const { [key]: value, ...rest } = LOOP;
+        expect(refused(rest)).toEqual([expect.stringContaining(`regions.0.loop.${key}: `)]);
+        expect(refused({ ...LOOP, [key]: '' })).toEqual([at(key, `a loop needs a ${key}`)]);
+        const edges = at(key, `a loop ${key} neither starts nor ends with whitespace`);
+        for (const padded of ['   ', ` ${value}`, `${value} `, `${value}\n`]) {
+          expect(refused({ ...LOOP, [key]: padded })).toEqual([edges]);
+        }
+      }
+    );
+
+    test('the title and the description differ, so no text is read out twice', () => {
+      expect(refused({ ...LOOP, description: LOOP.title })).toEqual([
+        at('description', "a loop's title and description must differ"),
+      ]);
+    });
+
+    test('a clip is a lowercase slug of at most 40 characters', () => {
+      expect(parse({ ...LOOP, clip: 'a'.repeat(40) }).error).toBeUndefined();
+      for (const clip of ['', 'Some_Loop', '../some-loop', 'a'.repeat(41)]) {
+        expect(refused({ ...LOOP, clip })).toContain(
+          at(
+            'clip',
+            'loop clip: lowercase letters and digits joined by single hyphens, at most 40 characters'
+          )
+        );
+      }
+    });
+
+    test('D-15, D-24: the record has no room for a height, a position or any other key', () => {
+      const result = parse({ ...LOOP, altitudeM: 1 });
+      expect(result.error?.issues).toEqual([
+        expect.objectContaining({
+          code: 'unrecognized_keys',
+          keys: ['altitudeM'],
+          path: ['regions', 0, 'loop'],
+        }),
+      ]);
+    });
+  });
+
   test('17-REVIEW IN-09: Regions rejects a region whose fact texts repeat (the page keys rows by text)', () => {
     const base = region('zermatt');
     const one = (entry: unknown) => ({ schemaVersion: 1, regions: [entry] });
