@@ -5,16 +5,16 @@ milestone_name: Survey Expansion
 current_phase: 19
 current_phase_name: Drone Loops
 status: executing
-stopped_at: Phase 19 planned (8 plans)
-last_updated: "2026-12-19T14:43:56.144Z"
+stopped_at: Completed 19-01-PLAN.md
+last_updated: "2026-12-19T15:14:26.599Z"
 last_activity: 2026-12-19
-last_activity_desc: Phase 19 planned, 8 plans in 8 waves
-state_head: dbad2d371b98aa98ce98f2065525a64ea3c65184
+last_activity_desc: Phase 19 execution started
+state_head: 2b2a14f7ba5fd24affe703e289344b556b351e61
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 117
-  completed_plans: 109
+  completed_plans: 110
   percent: 86
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-11-26)
 
 ## Current Position
 
-Phase: 19 (Drone Loops) — READY TO EXECUTE
-Plan: Not started
+Phase: 19 (Drone Loops) — EXECUTING
+Plan: 2 of 8
 Status: Ready to execute
-Last activity: 2026-12-19 — Phase 19 planned, 8 plans in 8 waves
+Last activity: 2026-12-19 — Phase 19 execution started
 
 Progress: [█████████░] 86%
 
@@ -168,6 +168,7 @@ Progress: [█████████░] 86%
 | Phase 18 P27 | 21min | 2 tasks | 11 files |
 | Phase 18 P28 | 40min | 3 tasks | 11 files |
 | Phase 18 P29 | 36min | 3 tasks | 3 files |
+| Phase 19 P01 | 27min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -460,6 +461,9 @@ Recent decisions affecting current work:
 - [Phase 18]: 18-29: 14 IN-04 keeps the deferred enum and appends 'fixed in Phase 18: 18-25 d4a0837', matching its sibling rows (14-07 precedent)
 - [Phase 18]: 18-29: all ten Phase 18 requirement IDs marked complete at the phase close (CI 45879391203 green, HOME-08 holds in 45882211560)
 - [Phase 18]: 18-UAT (Tim 2026-11-26): 2/2 passed; Share checked on a phone on the 3ffd31c preview, review-fix CI 45890503806 green; links shared from a preview to region pages and the 7 branch-only photos 404 on www.tlui.de until the branch reaches main (canonical URL by design, T-18-39), not a gap
+- [Phase 19]: 19-01: Saalfelden's cover LCP is 3860 ms in the container (median of 5, run 50501247882, LCP file dji-20260919-162232-1600); 19-08's poster must be no slower in the same spec
+- [Phase 19]: 19-01: Zermatt reads 1284 ms against 1280 ms with no Phase 19 source change; 19-03's checkpoint puts it to Tim with the copy
+- [Phase 19]: 19-01: phase client-JS base 1,827,921 B in 21 files, cap 1,832,017 B (D-23)
 
 ### Pending Todos
 
@@ -521,6 +525,6 @@ Acknowledging records the item; it doesn't fix it. Still open from this table: t
 
 ## Session Continuity
 
-Last session: 2026-12-19T12:52:25.158Z
-Stopped at: Phase 19 UI-SPEC approved
-Resume file: .planning/phases/19-drone-loops/19-UI-SPEC.md
+Last session: 2026-12-19T15:14:24.716Z
+Stopped at: Completed 19-01-PLAN.md
+Resume file: None
