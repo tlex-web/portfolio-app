@@ -1023,7 +1023,7 @@ test.describe('Region header slot without JavaScript (19-04; VIDEO-03, UI S0)', 
   });
 });
 
-/** What stubPlay counts and, with `show`, pretends: the loop asked to play this often. */
+/** How often the loop asked to play, counted by stubPlay. */
 type StubWindow = { __playCalls: number };
 
 /**
