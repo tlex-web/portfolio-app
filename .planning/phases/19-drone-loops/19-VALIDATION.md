@@ -5,7 +5,7 @@ slug: "drone-loops"
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
 status: draft
 nyquist_compliant: false
-wave_0_complete: false
+wave_0_complete: true
 created: "2026-12-19"
 ---
 
@@ -47,19 +47,19 @@ created: "2026-12-19"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 19-05-T1, 19-05-T2 | 19-05 | 5 | VIDEO-01 | T-19-15 | Glyph and name come from one value; press, refusal, abort, failure (the error event and a `NotSupportedError` rejection), live reduced motion, P4 and P5 follow the UI-SPEC state table; a stale promise or frame callback changes nothing | unit | `npx jest components/photos/region/__tests__/DroneLoop.test.tsx` | ❌ W0 (created in 19-05-T1) | ⬜ pending |
-| 19-01-T2, 19-04-T1 | 19-01, 19-04 | 1, 4 | VIDEO-01 | — | A region without a loop renders exactly today's `HeaderSlot` markup | unit | `npx jest components/photos/region/__tests__/HeaderSlot.test.tsx` | ❌ W0 (created in 19-01-T2) | ⬜ pending |
-| 19-04-T1, 19-04-T2, 19-05-T1, 19-06-T1 | 19-04, 19-05, 19-06 | 4, 5, 6 | VIDEO-01 | T-19-14, T-19-23 | Reduced motion and Save-Data: Play, no `src`, no MP4 request; S2 under a stubbed `play()`; S6 under an aborted route; a missing poster leaves the box without broken-image text; caption row 44 px with at most 2 lines at 320 and 375 px | e2e | `PW_PROD=1 npx playwright test e2e/photos-region.spec.ts --project=chromium --project=firefox; s=$?; git restore public/service-worker.js; exit $s` | ✅ extend | ⬜ pending |
-| 19-05-T1 | 19-05 | 5 | VIDEO-01 | — | `PauseIcon` and `PlayIcon` equal Phosphor's markup | unit | `npx jest components/icons/__tests__/inline-phosphor.test.tsx` | ✅ extend | ⬜ pending |
-| 19-02-T1, 19-02-T2 | 19-02 | 2 | VIDEO-02 | T-19-04, T-19-05 | Per-id caps at their exact boundaries; schema and guard agree; `MAX_CLIP_BYTES` unchanged; `cut` arguments unchanged; loop graph derived from start and duration | unit | `npx jest data/__tests__/media-manifest.test.ts` | ✅ extend | ⬜ pending |
-| 19-02-T3 | 19-02 | 2 | VIDEO-02 | T-19-03 | A DJI-shaped clip and over-cap clips fail the guard | selftest | `npm run guard:selftest` | ✅ extend | ⬜ pending |
-| 19-03-T1 | 19-03 | 3 | VIDEO-02 | T-19-06, T-19-07 | The committed files pass the pipeline check and the served-asset guard; the MP4 is the approved encode, committed once; the coin-flip files are unchanged | guard | `npm run clip:derive -- --check && npm run guard:images` | ✅ | ⬜ pending |
-| 19-03-T3 | 19-03 | 3 | VIDEO-02 | T-19-08 | The projection recomputes from its own inputs, uses the manifest's bytes and stays at or under 50 GB a month | script | the `Inputs (JSON)` check in 19-03-PLAN Task 3 | ❌ created in 19-03-T3 | ⬜ pending |
-| 19-04-T1, 19-04-T2 | 19-04 | 4 | VIDEO-03 | T-19-11, T-19-12 | Title at most 40 characters with no word over 15; description required, at most 220; the loop's clip exists in the manifest; the strings are Tim's, character for character | unit | `npx jest lib/__tests__/regions.test.ts data/__tests__/photo-map.test.ts` | ✅ extend | ⬜ pending |
-| 19-04-T1, 19-04-T2 | 19-04 | 4 | VIDEO-03 | — | `<video>` is named by the title and described by the description, both present without JS | e2e | `PW_PROD=1 npx playwright test e2e/photos-region.spec.ts --project=chromium --project=firefox; s=$?; git restore public/service-worker.js; exit $s` | ✅ extend | ⬜ pending |
-| 19-07-T1, 19-07-T2, 19-07-T3, 19-08-T1 | 19-07, 19-08 | 7, 8 | VIDEO-01 (D-21) | T-19-17 | Only the Saalfelden region shots change | visual | the declared `ci/19-07` visual dispatch and the file-name check in 19-07-PLAN Task 2; `node scripts/ci/check-snapshot-commit.mjs --sha <tim sha> --some --allow region` on Tim's PNG commit | ✅ | ⬜ pending |
-| 19-01-T1, 19-06-T2, 19-08-T1, 19-08-T2 | 19-01, 19-06, 19-08 | 1, 6, 8 | VIDEO-01 (D-05) | T-19-02, T-19-21 | Saalfelden's poster LCP is no slower than its cover's in the same test setup, and the poster stays the LCP element with the loop playing; Zermatt is at most 1300 ms (Tim, 2026-12-19, in 19-03; 1280 ms before) | perf | the one-sample local run in 19-06-PLAN Task 2 and 19-08-PLAN Task 1 (LCP element only); the declared perf dispatches on `ci/19-01` (cover) and `ci/19-08` (poster), compared by the last check in 19-08-PLAN Task 2 | ✅ extend | ⬜ pending |
-| 19-01-T1, 19-06-T2, 19-08-T1, 19-08-T2 | 19-01, 19-06, 19-08 | 1, 6, 8 | all (D-23) | T-19-16 | Client JS at most phase base + 4,096 B; HOME-08 holds; the registry and the manifest stay off the client graph | build, perf, unit | `npm run build`, then sum `.next/static/chunks/**/*.js`; the perf dispatch; `npx jest lib/__tests__/client-graph.test.ts` | ✅ | ⬜ pending |
+| 19-05-T1, 19-05-T2 | 19-05 | 5 | VIDEO-01 | T-19-15 | Glyph and name come from one value; press, refusal, abort, failure (the error event and a `NotSupportedError` rejection), live reduced motion, P4 and P5 follow the UI-SPEC state table; a stale promise or frame callback changes nothing | unit | `npx jest components/photos/region/__tests__/DroneLoop.test.tsx` | ✅ (created in 19-05-T1) | ✅ green |
+| 19-01-T2, 19-04-T1 | 19-01, 19-04 | 1, 4 | VIDEO-01 | — | A region without a loop renders exactly today's `HeaderSlot` markup | unit | `npx jest components/photos/region/__tests__/HeaderSlot.test.tsx` | ✅ (created in 19-01-T2) | ✅ green |
+| 19-04-T1, 19-04-T2, 19-05-T1, 19-06-T1 | 19-04, 19-05, 19-06 | 4, 5, 6 | VIDEO-01 | T-19-14, T-19-23 | Reduced motion and Save-Data: Play, no `src`, no MP4 request; S2 under a stubbed `play()`; S6 under an aborted route; a missing poster leaves the box without broken-image text; caption row 44 px with at most 2 lines at 320 and 375 px | e2e | `PW_PROD=1 npx playwright test e2e/photos-region.spec.ts --project=chromium --project=firefox; s=$?; git restore public/service-worker.js; exit $s` | ✅ extend | ✅ green |
+| 19-05-T1 | 19-05 | 5 | VIDEO-01 | — | `PauseIcon` and `PlayIcon` equal Phosphor's markup | unit | `npx jest components/icons/__tests__/inline-phosphor.test.tsx` | ✅ extend | ✅ green |
+| 19-02-T1, 19-02-T2 | 19-02 | 2 | VIDEO-02 | T-19-04, T-19-05 | Per-id caps at their exact boundaries; schema and guard agree; `MAX_CLIP_BYTES` unchanged; `cut` arguments unchanged; loop graph derived from start and duration | unit | `npx jest data/__tests__/media-manifest.test.ts` | ✅ extend | ✅ green |
+| 19-02-T3 | 19-02 | 2 | VIDEO-02 | T-19-03 | A DJI-shaped clip and over-cap clips fail the guard | selftest | `npm run guard:selftest` | ✅ extend | ✅ green |
+| 19-03-T1 | 19-03 | 3 | VIDEO-02 | T-19-06, T-19-07 | The committed files pass the pipeline check and the served-asset guard; the MP4 is the approved encode, committed once; the coin-flip files are unchanged | guard | `npm run clip:derive -- --check && npm run guard:images` | ✅ | ✅ green |
+| 19-03-T3 | 19-03 | 3 | VIDEO-02 | T-19-08 | The projection recomputes from its own inputs, uses the manifest's bytes and stays at or under 50 GB a month | script | the `Inputs (JSON)` check in 19-03-PLAN Task 3 | ✅ (created in 19-03-T3) | ✅ green |
+| 19-04-T1, 19-04-T2 | 19-04 | 4 | VIDEO-03 | T-19-11, T-19-12 | Title at most 40 characters with no word over 15; description required, at most 220; the loop's clip exists in the manifest; the strings are Tim's, character for character | unit | `npx jest lib/__tests__/regions.test.ts data/__tests__/photo-map.test.ts` | ✅ extend | ✅ green |
+| 19-04-T1, 19-04-T2 | 19-04 | 4 | VIDEO-03 | — | `<video>` is named by the title and described by the description, both present without JS | e2e | `PW_PROD=1 npx playwright test e2e/photos-region.spec.ts --project=chromium --project=firefox; s=$?; git restore public/service-worker.js; exit $s` | ✅ extend | ✅ green |
+| 19-07-T1, 19-07-T2, 19-07-T3, 19-08-T1 | 19-07, 19-08 | 7, 8 | VIDEO-01 (D-21) | T-19-17 | Only the Saalfelden region shots change | visual | the declared `ci/19-07` visual dispatch and the file-name check in 19-07-PLAN Task 2; `node scripts/ci/check-snapshot-commit.mjs --sha <tim sha> --some --allow region` on Tim's PNG commit | ✅ | ✅ green |
+| 19-01-T1, 19-06-T2, 19-08-T1, 19-08-T2 | 19-01, 19-06, 19-08 | 1, 6, 8 | VIDEO-01 (D-05) | T-19-02, T-19-21 | Saalfelden's poster LCP is no slower than its cover's in the same test setup, and the poster stays the LCP element with the loop playing; Zermatt is at most 1300 ms (Tim, 2026-12-19, in 19-03; 1280 ms before) | perf | the one-sample local run in 19-06-PLAN Task 2 and 19-08-PLAN Task 1 (LCP element only); the declared perf dispatches on `ci/19-01` (cover) and `ci/19-08` (poster), compared by the last check in 19-08-PLAN Task 2 | ✅ extend | ✅ green |
+| 19-01-T1, 19-06-T2, 19-08-T1, 19-08-T2 | 19-01, 19-06, 19-08 | 1, 6, 8 | all (D-23) | T-19-16 | Client JS at most phase base + 4,096 B; HOME-08 holds; the registry and the manifest stay off the client graph | build, perf, unit | `npm run build`, then sum `.next/static/chunks/**/*.js`; the perf dispatch; `npx jest lib/__tests__/client-graph.test.ts` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -67,10 +67,10 @@ created: "2026-12-19"
 
 ## Wave 0 Requirements
 
-- [ ] `components/photos/region/__tests__/HeaderSlot.test.tsx`: pin today's markup **before** `HeaderSlot` changes (19-01-T2)
-- [ ] `components/photos/region/__tests__/DroneLoop.test.tsx`: jsdom has no `play`, `pause` or `requestVideoFrameCallback`, so stub them (19-05-T1, before the island)
-- [ ] The `cut` argument pin, written before `encodeArgs` is split (19-02-T1)
-- [ ] A Saalfelden sample in `e2e/perf/photo-baseline.spec.ts`, recorded **before** the poster replaces the cover (the D-05 amendment needs both numbers from one setup; 19-01-T1)
+- [x] `components/photos/region/__tests__/HeaderSlot.test.tsx`: pin today's markup **before** `HeaderSlot` changes (19-01-T2)
+- [x] `components/photos/region/__tests__/DroneLoop.test.tsx`: jsdom has no `play`, `pause` or `requestVideoFrameCallback`, so stub them (19-05-T1, before the island)
+- [x] The `cut` argument pin, written before `encodeArgs` is split (19-02-T1)
+- [x] A Saalfelden sample in `e2e/perf/photo-baseline.spec.ts`, recorded **before** the poster replaces the cover (the D-05 amendment needs both numbers from one setup; 19-01-T1)
 
 ---
 
@@ -89,11 +89,11 @@ A3, A5, A6, A7 and A10 were checked by Tim on the research encode on 2026-12-19 
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 60 s
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies (except the two checkpoints, 19-03-T2 and 19-07-T3, whose checks are under Manual-Only)
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 60 s (22 s at the tip for the region, icon, registry, manifest and client-graph suites plus type-check)
 - [ ] `nyquist_compliant: true` set in frontmatter
 
 **Approval:** pending
