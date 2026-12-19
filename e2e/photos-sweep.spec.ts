@@ -17,8 +17,9 @@ import { recordViewTransitions, waitForViewTransitionsSettled } from './helpers/
  *   data-rail-current from 768 px and on its sequence images complete below,
  *   the overview on its region list's thumbnails complete (positive signals,
  *   13 #38).
- * - Every loaded image is a content-hashed terrain asset or photo derivative,
- *   and no element offers a download (LBOX-07; privacy prohibition).
+ * - Every loaded image is a content-hashed terrain asset, photo derivative or
+ *   drone loop poster, and no element offers a download (LBOX-07; privacy
+ *   prohibition).
  * - STATE carry-overs: overview -> region page -> photo -> step -> close ->
  *   'All regions' logs no React `removeChild` / "not a child" error (07-19,
  *   and the 09 deferred 3D carousel flake that logged it) and no duplicate
@@ -43,9 +44,12 @@ const PUBLISHED = regions.flatMap((r) => regionPhotoViews(r.id));
 /** The region altimeter rail's root: data-rail-current is its settle signal (18-12). */
 const RAIL = 'section[data-region-sequence] [data-region-rail]';
 
-/** A loaded image's URL: a hashed /terrain/ asset or a hashed /images/photos/ derivative. */
+/**
+ * A loaded image's URL: a hashed /terrain/ asset, a hashed /images/photos/ derivative or a
+ * drone loop's hashed /media/ poster (19-04; the form data/schemas/media-manifest.ts requires).
+ */
 const HASHED_IMAGE =
-  /^https?:\/\/[^/]+\/(terrain\/[a-z0-9-]+\.[0-9a-f]{10}\.(avif|webp)|images\/photos\/[a-z0-9-]+\.[0-9a-f]{10}\.(avif|webp|jpg))$/;
+  /^https?:\/\/[^/]+\/(terrain\/[a-z0-9-]+\.[0-9a-f]{10}\.(avif|webp)|images\/photos\/[a-z0-9-]+\.[0-9a-f]{10}\.(avif|webp|jpg)|media\/[a-z0-9-]+-poster-\d+\.[0-9a-f]{10}\.(avif|webp))$/;
 
 /** The React removeChild error, the DOM's "not a child" and duplicate view-transition names. */
 const CONSOLE_FAULT = /removeChild|not a child|view-transition-name|ViewTransition name=/i;
