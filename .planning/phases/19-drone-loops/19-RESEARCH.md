@@ -579,11 +579,11 @@ The controls and the failure line are in the UI-SPEC. No place name is suggested
 | A3 | The local LCP ranking holds in the CI container (Zermatt matched: 1268 against 1280 ms) | Poster delivery | Absolute numbers differ; the ranking should not |
 | A4 | Frame interpolation looks natural in motion | A6 | Tim sees shimmer; the blend is the fallback |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Which width?** Tim's pick (D-09). Until then the cap, sidecar, manifest and projection stay parametric. Plan a checkpoint before the encode is committed, unless he answers before planning.
-2. **What stands in for Saalfelden page views (X3)?** Either `/photos` views over the same 30 days as an upper bound, or the projection lists `U` and "plays to half" now and gets `V` after the routes ship. Only Tim can choose.
-3. **What LCP gate for Saalfelden (X2)?** Recommendation: in one perf dispatch, the poster must be no slower than the cover it replaces, measured as a Saalfelden sample before and after. About 2.1 s is expected, so a 1280 ms target would fail whatever ships.
+1. **Which width?** RESOLVED 2026-12-19: Tim picked "1280 px, 3.3 MB (Recommended)". `LOOP_WIDTH` = 1280, `LOOP_MAX_BYTES` = 3,735,552, poster set 640 / 1088 / 1280. He also answered "Looks good" on the turns, the poster as a still, privacy and the aircraft trail (A3, A5, A6, A7, A10). A8 on an iPhone stays open for the manual check.
+2. **What stands in for Saalfelden page views (X3)?** RESOLVED 2026-12-19: "Views of /photos (Recommended)". `V` is the last 30 days of `/photos` views; Tim reads `U` and `V` at the checkpoint.
+3. **What LCP gate for Saalfelden (X2)?** RESOLVED 2026-12-19: "No slower than its cover (Recommended)". Cover and poster are measured in the same test setup, so the cover needs a Saalfelden sample recorded before the poster replaces it. Zermatt's 1280 ms stays its own check.
 
 ## Environment Availability
 

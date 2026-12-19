@@ -46,7 +46,7 @@ Requirements: VIDEO-01, VIDEO-02, VIDEO-03.
   - **The master is `assets/clips-original/saalfelden-loop-master.mp4`** (2026-12-19; gitignored; 3840×2160, HEVC 10-bit, SDR Rec.709, 29.97 fps, 12.01 s, 85,829,548 B, sha256 `5549f215f78d49fdc4f83a8f9d3f0befe529e1e09808a897f373fc880d459a52`).
     - Tim's second file was the drone's original 111 s take. Claude cut 12 s out of it by stream copy (a decoded frame is bit-identical to the source): one video track, no telemetry track, no SEI data, no metadata tags, and the MP4 walker reports no problem.
     - Tim picked the stretch "A: wide orbit, 22-30 s (Recommended)", which is 2.98–10.98 s in the master. The rest is handle.
-  - **Open, Tim's:** he chose "Clean cut, then you move it (Recommended)", so he moves the DJI original out of `assets/clips-original/` and D-04 stays as written. Claude neither moves nor deletes it. Check that it is gone before planning encodes anything.
+  - He chose "Clean cut, then you move it (Recommended)", so D-04 stays as written. Tim moved the DJI original out of `assets/clips-original/`; checked gone on 2026-12-19 before research encoded anything.
   - Asked whether the footage is inside the 12 km plate (D-02), Tim answered "Yes, inside the plate".
 - **D-04: The master is a graded SDR Rec.709 export** (ProRes or high-bitrate H.264, 1080p or 4K).
   - The pipeline encodes from it and never tone-maps.
@@ -60,6 +60,7 @@ Requirements: VIDEO-01, VIDEO-02, VIDEO-03.
   - On Saalfelden the poster replaces the cover photo in the header. The cover (`regions.json` `cover: dji-20260919-162232`) stays in the sequence and on the region OG card.
   - The poster becomes Saalfelden's LCP image. `<video poster>` has no `srcset`, so research decides between one poster file and a responsive `<picture>` under the video.
   - Either way, the region page LCP must not regress against 18-29's perf run (PHOTO-LCP region 1280 ms).
+  - **Amended 2026-12-19:** the 1280 ms was measured on Zermatt (`e2e/perf/photo-baseline.spec.ts` `REGION_PATH`). Tim chose "No slower than its cover (Recommended)": Saalfelden's cover and its poster are measured in the same test setup, and the poster's LCP must be no slower than the cover's. Zermatt keeps its own 1280 ms check.
 - **D-06: The loop autoplays muted while the slot is in view.**
   - It pauses when the slot scrolls out of view and resumes on return, unless the visitor paused it. The visitor's pause wins.
   - No video bytes are fetched until it is about to play, so nothing loads while it is off-screen or gated.
@@ -78,6 +79,8 @@ Requirements: VIDEO-01, VIDEO-02, VIDEO-03.
   - It shows Tim both, and Tim picks by eye.
   - The budget is fixed from the file he picks.
   - One rendition ships. A phone rendition wasn't chosen; if the picked file breaks a mobile or transfer budget, that comes back to Tim.
+  - **Picked 2026-12-19:** "1280 px, 3.3 MB (Recommended)": 1280 × 720, CRF 25, 298 frames, 9.943 s, 3,336,485 B, sha256 `e18517c7edb9df8d9bc35194354414341f90a8d9d2882148537ccbb293ffa252` (command in `19-RESEARCH.md` "The command").
+  - Asked how the loop looks over three passes, he answered "Looks good": the turns, the first frame as a still, nothing private visible, and the aircraft trail (UI-SPEC A3, A5, A6, A7, A10). Poster to first frame on an iPhone (A8) is still open.
 - **D-10: H.264 only:** libx264 High, yuv420p, `+faststart`, metadata, chapters and SEI stripped, bitexact (the existing `build-clip.mjs` recipe).
   - No AV1 rendition in v2.1, because the installed ffmpeg 9.0.2 essentials build has no SVT-AV1.
   - The MP4 walker and guard stay single-codec.
@@ -96,12 +99,14 @@ Requirements: VIDEO-01, VIDEO-02, VIDEO-03.
   - The global `MAX_CLIP_BYTES` (1,572,864 B) is never raised. The coin-flip clip keeps it.
   - The guard in `scripts/guards/check-served-images.mjs` holds the same literal for every MP4 under `public/`, so it must learn the new per-clip or per-kind cap in the same change.
   - The ROADMAP says "per-kind clip budgets"; PITFALLS 13 says "per-clip with a reason". The mechanism is Claude's call (see Discretion).
+  - **Fixed 2026-12-19 with the D-09 pick: 3,735,552 B** (measured bytes × 1.10, rounded up to the next 64 KiB). The number was in the option Tim picked.
   - **Reversibility:** reversible. One schema constant and one guard rule.
 - **D-13: The written transfer projection uses Tim's real Vercel usage.**
   - At a checkpoint, Tim reads the last 30 days of Fast Data Transfer and of Saalfelden page views from the Vercel dashboard.
   - The projection adds clip bytes × page views × 10 to current usage and states how many plays would reach half of Hobby's 100 GB a month.
   - It counts every Saalfelden page view as a play, because in-view autoplay fetches the clip on every eligible visit.
   - It is committed with the phase.
+  - **Amended 2026-12-19:** production has no region pages yet, so there are no Saalfelden views to read. Tim chose "Views of /photos (Recommended)": the last 30 days of `/photos` views stand in for Saalfelden visits. The checkpoint asks him for that number and for Fast Data Transfer.
 
 ### Text alternative and caption
 - **D-14: The text alternative (VIDEO-03, WCAG 1.2.1) is a 1–2 sentence description in an element linked by `aria-describedby`, visually hidden.**
@@ -144,6 +149,7 @@ Requirements: VIDEO-01, VIDEO-02, VIDEO-03.
   - Only Saalfelden's region shots should change; Zermatt's and Ortler's stay identical.
   - One `visual-baselines` dispatch with `update_mode=changed`, and Tim commits the PNGs.
 - **D-22: E2E never asserts playback.**
+  - **Corrected 2026-12-19:** the rule stands, its reason does not. Playwright 1.65's Chromium does play H.264 on this machine (19-RESEARCH X1; Linux CI not checked). So tests must not expect a missing codec either: they stub `play()`, abort the MP4 or use a gate.
   - Playwright's bundled Chromium cannot play H.264 (`e2e/demo-clip.spec.ts:13`), and `--fail-on-flaky-tests` turns a waiting-on-`playing` test red.
   - Tests assert the poster, the attributes, the toggle, the reduced-motion and Save-Data gates and the in-view rules, with `canPlayType` gates where needed.
 - **D-23: Client JS and Home:**
@@ -256,9 +262,9 @@ Requirements: VIDEO-01, VIDEO-02, VIDEO-03.
 - The loop is atmosphere at the top of an ascent: the poster is a real frame of the flight, it moves only when the visitor's settings allow, and the control sits in the caption row like the rest of the sheet's furniture, never on the picture.
 
 **Tim-gated inputs, in order:**
-1. **The master:** the graded SDR Rec.709 single-shot master (one uncut flight, 6–12 s, no titles, transitions or bars) in `assets/clips-original/` before planning (D-03 as amended, D-04). **Done 2026-12-19**, except that Tim still has to move the DJI original out of the folder.
-2. **The width:** his pick between the 1280 and 1920 encodes in research (D-09).
-3. **Vercel usage:** the dashboard's 30-day Fast Data Transfer and Saalfelden page views at the projection checkpoint (D-13).
+1. **The master:** the graded SDR Rec.709 single-shot master (one uncut flight, 6–12 s, no titles, transitions or bars) in `assets/clips-original/` before planning (D-03 as amended, D-04). **Done 2026-12-19**; the DJI original is out of the folder (checked the same day).
+2. **The width:** his pick between the 1280 and 1920 encodes in research (D-09). **Done 2026-12-19: 1280 px.**
+3. **Vercel usage:** the dashboard's 30-day Fast Data Transfer and `/photos` views (as amended) at the projection checkpoint (D-13).
 4. **Copy:** approval of the flight title, the description and the control names at the copy checkpoint (D-17).
 5. **UI-SPEC:** approval of the addendum (D-20). **Done 2026-12-19.**
 6. **PNGs:** the PNG commit for the Saalfelden set (D-21).
