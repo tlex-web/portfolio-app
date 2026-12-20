@@ -18,11 +18,14 @@ import { terrain } from '@/data/generated/terrain';
 import { editorial } from '@/data/photos/editorial';
 import { EditorialMap, Fact } from '@/data/schemas/editorial';
 import { formatCaptureLabel } from '@/lib/photo-format';
-import { buildPhotoViews, elevationMetres } from '@/lib/photos/view-model';
+import { regionPhotoViews } from '@/lib/regions';
+import { elevationMetres, publishedViews } from '@/lib/photos/view-model';
+import { SLUGS, viewBySlug } from '../../e2e/helpers/photo-fixtures';
 
 const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
 const ids = photos.map((p) => p.id);
-const views = buildPhotoViews();
+/** The four v2.0 Zermatt photos, named (18-26, Pitfall 8), as their published views. */
+const views = Object.values(SLUGS).map(viewBySlug);
 const viewOf = (id: string) => views.find((v) => v.id === id)!;
 const photoOf = (id: string) => photos.find((p) => p.id === id)!;
 const NBSP = String.fromCharCode(0xa0);
@@ -60,12 +63,23 @@ describe('editorial copy (DATA-03, D-05, D-07)', () => {
   it('gives every photo a unique descriptive slug', () => {
     const slugs = ids.map((id) => editorial[id].slug);
     expect(new Set(slugs).size).toBe(slugs.length);
-    expect(slugs).toEqual([
-      'matterhorn-from-zermatt',
-      'gornerschlucht-waterfall',
-      'matterhorn-glacier-trail',
-      'riffelsee-reflection',
-    ]);
+    // 16-14 rewrite in place (GUARD-03): the slugs are pinned per id, so a new photo
+    // adds its approved slug (Tim, 08-10 for the v2.0 four, 16-08 for the next five, 16-17 for Ortler)
+    // instead of breaking a four-entry list.
+    const approved: Record<string, string> = {
+      'img-0605': 'matterhorn-from-zermatt',
+      'img-0629': 'gornerschlucht-waterfall',
+      'img-0662': 'matterhorn-glacier-trail',
+      'dji-20260919-162232': 'castle-below-limestone-peaks',
+      'dji-20260919-163558': 'saalfelden-valley-from-the-air',
+      'img-0680': 'mirrored-snow-peaks',
+      'img-0682': 'butterfly-on-a-thistle',
+      'sam-20160717-120906': 'meadow-stream-below-the-peaks',
+      'sam-20160717-124904': 'forested-valley-below-the-peaks',
+      'sam-20240910-143659': 'matterhorn-wrapped-in-cloud',
+      'r004-011': 'riffelsee-reflection',
+    };
+    expect(Object.fromEntries(ids.map((id) => [id, editorial[id].slug]))).toEqual(approved);
   });
 
   it('keeps stories short: at most three sentences each', () => {
@@ -102,7 +116,7 @@ describe('editorial copy (DATA-03, D-05, D-07)', () => {
 
   it('never repeats the cut trivia or the wrong gorge, in the copy or in the view-model output', () => {
     expect(JSON.stringify(editorial)).not.toMatch(FORBIDDEN);
-    expect(JSON.stringify(buildPhotoViews())).not.toMatch(FORBIDDEN);
+    expect(JSON.stringify(publishedViews)).not.toMatch(FORBIDDEN);
     expect(read('data/photos/editorial.ts')).not.toMatch(FORBIDDEN);
     expect(read('lib/photos/view-model.ts')).not.toMatch(FORBIDDEN);
   });
@@ -129,8 +143,13 @@ describe('photo view-model (replaces the legacy bridge, DATA-08)', () => {
   const DERIVATIVE = /^\/images\/photos\/[a-z0-9-]+\.[0-9a-f]{10}\.(avif|webp)$/;
   const urls = (srcSet: string) => srcSet.split(', ').map((part) => part.split(' ')[0]);
 
-  it('has four views in altitude order', () => {
-    expect(views.map((v) => v.id)).toEqual(['img-0605', 'img-0629', 'img-0662', 'r004-011']);
+  it("has the four v2.0 photos in Zermatt's series, in altitude order", () => {
+    const v20 = views.map((v) => v.id);
+    expect(
+      regionPhotoViews('zermatt')
+        .map((v) => v.id)
+        .filter((id) => v20.includes(id))
+    ).toEqual(['img-0605', 'img-0629', 'img-0662', 'r004-011']);
   });
 
   it('builds stage and tile only from hashed /images/photos/ derivatives; the manifest has no legacy paths', () => {
@@ -154,7 +173,10 @@ describe('photo view-model (replaces the legacy bridge, DATA-08)', () => {
   it('resolves every annotation elevation to the official summit or the photo DEM height', () => {
     let checked = 0;
     for (const view of views) {
-      for (const a of editorial[view.id].annotations) {
+      // editorial is keyed by PhotoId, so look the view's id up among the photo ids.
+      const id = ids.find((photoId) => photoId === view.id);
+      if (!id) throw new Error(`view ${view.id} has no photo fact`);
+      for (const a of editorial[id].annotations) {
         if (!a.details?.elevation) continue;
         const expected =
           a.details.elevation.kind === 'summit'

@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { site } from '@/data/site';
+import { SHORT_CREDIT, SOURCES_PAGE, sourceHref } from '@/data/source-credits';
 import { terrain } from '@/data/generated/terrain';
-import { photos } from '@/data/generated/photos';
+import { homePhotos } from '@/lib/ascent/home-photos';
 import { ROUTES, type Label } from './routes';
 import { tabReachesLinks } from './helpers/engine';
 
@@ -26,6 +27,16 @@ const primaryNav = (page: Page) => page.getByRole('navigation', { name: 'Primary
 const skipLinks = (page: Page) => page.getByRole('link', { name: 'Skip to main content', exact: true });
 const anySkipLinks = (page: Page) => page.getByRole('link', { name: /skip to/i });
 const summitSkipLinks = (page: Page) => page.getByRole('link', { name: 'Skip to the summit', exact: true });
+/**
+ * A region page's sequence head row has a "Skip to next region" link to
+ * #next-region (18-08; 18-UI-SPEC Contract 2 "Sequence"), so a region page has
+ * two /skip to/i matches: the global link and this one.
+ */
+const nextRegionSkipLinks = (page: Page) =>
+  page.getByRole('link', { name: 'Skip to next region', exact: true });
+const isRegionPage = (path: string) => path.startsWith('/photos/regions/');
+/** Every /skip to/i match a route may have: the global link plus its one allowed page cue. */
+const expectedSkipTo = (path: string) => 1 + (path === '/' ? 1 : 0) + (isRegionPage(path) ? 1 : 0);
 
 /**
  * Waits until React has hydrated the shell (it attaches its props key to every
@@ -83,10 +94,11 @@ test.describe('Shell landmarks', () => {
       await expect(page.getByRole('contentinfo')).toHaveCount(1);
       // SHELL-01 / SC4: exactly one skip link, so a page-level second skip link fails here.
       await expect(skipLinks(page)).toHaveCount(1);
-      // The only other 'Skip to …' link on any route is Home's 'Skip to the summit' (09-05, D-15):
-      // every /skip to/i match is one of the two allowed names.
+      // The only other 'Skip to …' links are Home's 'Skip to the summit' (09-05, D-15) and a
+      // region page's 'Skip to next region' (18-08): every /skip to/i match is an allowed name.
       await expect(summitSkipLinks(page)).toHaveCount(path === '/' ? 1 : 0);
-      await expect(anySkipLinks(page)).toHaveCount(path === '/' ? 2 : 1);
+      await expect(nextRegionSkipLinks(page)).toHaveCount(isRegionPage(path) ? 1 : 0);
+      await expect(anySkipLinks(page)).toHaveCount(expectedSkipTo(path));
       // The Primary nav lives in the banner; the footer holds no nav.
       await expect(page.getByRole('banner').getByRole('navigation', { name: 'Primary' })).toHaveCount(1);
       await expect(page.getByRole('contentinfo').getByRole('navigation')).toHaveCount(0);
@@ -132,7 +144,7 @@ test.describe('Shell landmarks', () => {
       // 07 IN-17: count again once hydrated and after the Tab/Enter sequence.
       await hydrated(page);
       await expect(skipLinks(page)).toHaveCount(1);
-      await expect(anySkipLinks(page)).toHaveCount(path === '/' ? 2 : 1);
+      await expect(anySkipLinks(page)).toHaveCount(expectedSkipTo(path));
     });
   }
 
@@ -309,10 +321,28 @@ test.describe('Shell mobile menu', () => {
     if (tabReachesLinks(browserName)) await page.keyboard.press('Tab');
     else await rows.nth(0).focus();
     await expect(rows.nth(0)).toBeFocused();
+
+    // The disclosure has no scroll lock, so the page can sit scrolled down while the menu
+    // is open. Pin it part-way down only now, with focus already in the panel: opening
+    // (Playwright's actionability scroll) and keyboard focus honour the global
+    // scroll-margin-top and can move the page themselves, so this measures Escape alone.
+    // Guards Escape's focus of Menu scrolling the page up (600 to 530 in Chromium, 185.5
+    // in Firefox).
+    await page.evaluate(() => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      window.scrollTo(0, Math.min(600, max));
+    });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await expect(rows.nth(0)).toBeFocused();
+    const scrollAtEscape = await page.evaluate(() => window.scrollY);
+
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
     await expect(button).toHaveAttribute('aria-expanded', 'false');
     await expect(button).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY), 'Escape keeps the scroll position').toBe(
+      scrollAtEscape,
+    );
   });
 
   test('choosing Photographs navigates and closes the panel', async ({ page }) => {
@@ -327,6 +357,181 @@ test.describe('Shell mobile menu', () => {
     await expect(page).toHaveURL(/\/photos$/, { timeout: 15000 });
     await expect(panel).toBeHidden();
     await expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test("tapping the current page's link closes the panel and keeps the scroll (SHELL-07, D-16)", async ({
+    page,
+  }) => {
+    await page.goto('/roadmap');
+
+    // Scroll down (600 px, or the page's maximum if shorter) so a jump to the top shows.
+    await page.evaluate(() => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      window.scrollTo(0, Math.min(600, max));
+    });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    // A marker on the window: a document reload would drop it.
+    await page.evaluate(() => {
+      (window as unknown as { __shell07?: number }).__shell07 = 1;
+    });
+
+    // Pointer clicks at the element's centre, not locator.click(): Playwright's
+    // actionability scroll honours the global scroll-margin-top and moves the page
+    // even for the sticky header, which would hide (or fake) a scroll change.
+    const tap = async (locator: ReturnType<Page['locator']>) => {
+      const box = await locator.boundingBox();
+      if (!box) throw new Error('tap target has no box');
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    const button = page.getByRole('button', { name: 'Menu' });
+    const panel = page.locator('#site-menu');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect
+      .poll(() => button.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps'))))
+      .toBe(true);
+    await tap(button);
+    await expect(panel).toBeVisible();
+    await panel.evaluate((el) =>
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))),
+    );
+    const scrollBefore = await page.evaluate(() => window.scrollY);
+    expect(scrollBefore).toBeGreaterThan(0);
+
+    await tap(panel.getByRole('link', { name: 'Roadmap', exact: true }));
+
+    await expect(panel).toBeHidden();
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(button).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+    expect(new URL(page.url()).pathname).toBe('/roadmap');
+    expect(new URL(page.url()).search).toBe('');
+    expect(
+      await page.evaluate(() => (window as unknown as { __shell07?: number }).__shell07),
+    ).toBe(1);
+  });
+
+  // 18-22 (D-03): ?view=map is the view URL that still renders /photos (grid and carousel
+  // answer a 308 to a region page), so it carries the query this row needs.
+  test('on a view URL, Photographs still navigates to the plain page (D-23)', async ({ page }) => {
+    await page.goto('/photos?view=map');
+    await expect(page).toHaveURL(/\/photos\?view=map$/);
+
+    const button = page.getByRole('button', { name: 'Menu' });
+    const panel = page.locator('#site-menu');
+    // A press before hydration does nothing, and the page can hydrate late:
+    // wait for React's props on the button, as the D-16 row above does.
+    await expect
+      .poll(() => button.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps'))))
+      .toBe(true);
+    await button.click();
+    await expect(panel).toBeVisible();
+
+    // usePathname drops the query, so the pathname stays /photos and the route-change
+    // close never fires: the link's click handler has to close the panel at tap.
+    await panel.getByRole('link', { name: 'Photographs', exact: true }).click();
+    await expect(page).toHaveURL(/\/photos$/, { timeout: 15000 });
+    await expect(panel).toBeHidden();
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(button).toBeFocused();
+  });
+
+  /**
+   * Opens the menu from the keyboard (focus Menu, Enter), so `:focus-visible`
+   * applies to the panel links focused next, and waits for the panel to settle.
+   */
+  async function openMenuByKeyboard(page: Page) {
+    const button = page.getByRole('button', { name: 'Menu' });
+    const panel = page.locator('#site-menu');
+    // Enter before hydration does nothing: wait for React's props on the button.
+    await expect
+      .poll(() => button.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps'))))
+      .toBe(true);
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(panel).toBeVisible();
+    await panel.evaluate((el) =>
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))),
+    );
+    return panel;
+  }
+
+  /**
+   * Focuses the panel link at `index` (Tab from the Menu button, or `.focus()` in
+   * WebKit, which never Tabs to links) and asserts the inset ring: `:focus-visible`,
+   * outline offset -4px and width 2px, and the ring's outer rectangle (the link's
+   * box inset by -(offset + width) = 2 px) inside the panel's client rectangle.
+   * Returns the panel's scrollTop after the focus.
+   */
+  async function expectInsetRing(
+    page: Page,
+    panel: ReturnType<Page['locator']>,
+    index: number,
+    browserName: string,
+  ) {
+    const link = panel.getByRole('link').nth(index);
+    if (tabReachesLinks(browserName)) {
+      // Tab until the link has focus rather than a fixed count: when the panel
+      // scrolls (375 x 320) Firefox adds the scroll container itself as a Tab stop.
+      await page.getByRole('button', { name: 'Menu' }).focus();
+      for (let i = 0; i <= index + 2; i++) {
+        await page.keyboard.press('Tab');
+        if (await link.evaluate((el) => el === document.activeElement)) break;
+      }
+    } else {
+      await link.focus();
+    }
+    await expect(link).toBeFocused();
+    const m = await link.evaluate((el) => {
+      const menu = el.closest('#site-menu') as HTMLElement;
+      const cs = getComputedStyle(el);
+      const grow = parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth);
+      const box = el.getBoundingClientRect();
+      const outer = menu.getBoundingClientRect();
+      const left = outer.left + menu.clientLeft;
+      const top = outer.top + menu.clientTop;
+      return {
+        focusVisible: el.matches(':focus-visible'),
+        offset: cs.outlineOffset,
+        width: cs.outlineWidth,
+        ring: { left: box.left - grow, top: box.top - grow, right: box.right + grow, bottom: box.bottom + grow },
+        inner: { left, top, right: left + menu.clientWidth, bottom: top + menu.clientHeight },
+        scrollTop: menu.scrollTop,
+      };
+    });
+    expect(m.focusVisible).toBe(true);
+    expect(m.offset).toBe('-4px');
+    expect(m.width).toBe('2px');
+    expect(m.ring.left).toBeGreaterThanOrEqual(m.inner.left);
+    expect(m.ring.top).toBeGreaterThanOrEqual(m.inner.top);
+    expect(m.ring.right).toBeLessThanOrEqual(m.inner.right);
+    expect(m.ring.bottom).toBeLessThanOrEqual(m.inner.bottom);
+    return m.scrollTop;
+  }
+
+  test('focused panel links draw an inset ring the panel never clips (SHELL-08, D-17)', async ({
+    page,
+    browserName,
+  }) => {
+    await page.goto('/roadmap');
+    const panel = await openMenuByKeyboard(page);
+
+    // Top row ('Home') and bottom row ('Contact').
+    await expectInsetRing(page, panel, 0, browserName);
+    await expectInsetRing(page, panel, site.nav.length - 1, browserName);
+  });
+
+  test('the inset ring stays inside the panel while it scrolls at 375 x 320 (SHELL-08, D-17)', async ({
+    page,
+    browserName,
+  }) => {
+    // max-h-[calc(100svh-var(--nav-h))] leaves the panel shorter than its rows here.
+    await page.setViewportSize({ width: 375, height: 320 });
+    await page.goto('/roadmap');
+    const panel = await openMenuByKeyboard(page);
+
+    const scrollTop = await expectInsetRing(page, panel, site.nav.length - 1, browserName);
+    expect(scrollTop).toBeGreaterThan(0);
   });
 });
 
@@ -357,8 +562,10 @@ test.describe('Shell reduced motion', () => {
  * SHELL-04 footer map legend (08-UI-SPEC "Footer Map-Sheet Margin Contract";
  * UI Considerations E1 and E4 backstops): the band keeps its aspect ratio, the
  * one visible scale bar is true to the extent width, the ticks follow the photo
- * data, the footer still has exactly three tab stops, and every route credits
- * the swissALTIRegio source with the site.attribution.terrain constant.
+ * data, the footer has exactly five tab stops (GitHub, LinkedIn, Email and the
+ * two Source links, 18 D-16), and every route credits the swissALTIRegio source
+ * with a short credit linked to its /sources entry plus an All data sources
+ * link, never the long reference itself (it lives on /sources).
  */
 const LEGEND_VIEWPORTS = [
   // [width, height, band aspect, scale length in metres]
@@ -370,11 +577,13 @@ const LEGEND_VIEWPORTS = [
 ] as const;
 
 const FOOTER_FOCUSABLE = 'a[href], button, [tabindex]:not([tabindex="-1"])';
-const positionedPhotos = photos.filter((p) => p.position !== null);
+/** The footer ticks are the Home waypoints (DATA-09): photos outside the Home list add none. */
+const homeList = homePhotos();
+const positionedPhotos = homeList.filter((p) => p.position !== null);
 
 test.describe('Footer map legend (SHELL-04)', () => {
   for (const [width, height, aspect, lengthM] of LEGEND_VIEWPORTS) {
-    test(`@${width}: band ${aspect}:1, true ${lengthM} m scale bar, ticks, 3 tab stops`, async ({ page }) => {
+    test(`@${width}: band ${aspect}:1, true ${lengthM} m scale bar, ticks, 5 tab stops`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.goto('/');
 
@@ -405,8 +614,8 @@ test.describe('Footer map legend (SHELL-04)', () => {
       );
       await expect(footer.locator('[data-tick="approximate"]')).toHaveCount(1);
 
-      // The margin adds no tab stop: GitHub, LinkedIn and Email only.
-      expect(await footer.evaluate((el, sel) => el.querySelectorAll(sel).length, FOOTER_FOCUSABLE)).toBe(3);
+      // GitHub, LinkedIn and Email, then the Source row's two links (18 D-16); nothing else.
+      expect(await footer.evaluate((el, sel) => el.querySelectorAll(sel).length, FOOTER_FOCUSABLE)).toBe(5);
 
       if (width === 375) {
         // E3/E5: nothing in the footer (Extent lines, attribution, scale labels) runs
@@ -434,7 +643,9 @@ test.describe('Footer map legend (SHELL-04)', () => {
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
   });
 
-  test('every route credits the source with site.attribution.terrain', async ({ page }) => {
+  test('every route credits the source with a link to its /sources entry and an All data sources link', async ({
+    page,
+  }) => {
     // Eight full page loads in one test. A cold dev server compiles each route
     // on its first visit, which overran the 30 s budget (12-22 reproduced five
     // timeouts at /offline); the slow marker triples it. CI's production run
@@ -442,7 +653,18 @@ test.describe('Footer map legend (SHELL-04)', () => {
     test.slow();
     for (const [path] of ROUTES) {
       await page.goto(path);
-      await expect(page.getByRole('contentinfo')).toContainText(site.attribution.terrain);
+      const footer = page.getByRole('contentinfo');
+      await expect(footer).toContainText(`Contours derived from ${SHORT_CREDIT.swissaltiregio}.`);
+      await expect(footer.getByRole('link', { name: SHORT_CREDIT.swissaltiregio, exact: true })).toHaveAttribute(
+        'href',
+        sourceHref('swissaltiregio'),
+      );
+      await expect(footer.getByRole('link', { name: 'All data sources', exact: true })).toHaveAttribute(
+        'href',
+        SOURCES_PAGE.href,
+      );
+      // The 631-character reference moved to /sources (D-16): none of it in the footer.
+      await expect(footer).not.toContainText('Tarquini');
     }
   });
 });

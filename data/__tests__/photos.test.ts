@@ -6,7 +6,8 @@
  * scripts/photos/build-photo-data.mjs from the committed sidecar, Tim's
  * corrections and the DEM source (its --check runs in `npm run lint`). These
  * tests pin the output to every CONTEXT decision: EXIF capture times with the
- * Europe/Zurich offset, the film scan's year-only capture and approximate
+ * offset of the photo's country zone (Europe/Zurich for CH, 17 D-26), the film
+ * scan's year-only capture and approximate
  * Riffelsee pin, the Gornerschlucht override, DEM heights, derived tags and the
  * 4-decimal coordinate rule.
  *
@@ -17,16 +18,21 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { lowestDemM, photos } from '@/data/generated/photos';
+import { photos } from '@/data/generated/photos';
+import { homeWaypointIds } from '@/data/home';
 import { terrain } from '@/data/generated/terrain';
 import {
   Capture,
   Coord4,
   Corrections,
+  Country,
   ExifSidecarEntry,
   PhotoFacts,
   Position,
+  TimeZone,
+  ZONE_BY_COUNTRY,
 } from '@/data/schemas/photo';
+import { homeLowestDemM } from '@/lib/ascent/waypoints';
 import { lv95ToUv, round4, wgs84ToLv95 } from '@/lib/geo';
 
 const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
@@ -50,8 +56,89 @@ describe('photo facts: schema and order', () => {
     for (const p of photos) expect(() => PhotoFacts.parse(p)).not.toThrow();
   });
 
-  test('holds the four photos sorted by id', () => {
-    expect(photos.map((p) => p.id)).toEqual(['img-0605', 'img-0629', 'img-0662', 'r004-011']);
+  test('holds every photo-map record, sorted by id', () => {
+    // 16-14 rewrite in place (GUARD-03): the photo set grows with each photo-map
+    // record, so the expected ids follow the map; the four v2.0 photos stay in it.
+    const photoMap = JSON.parse(read('data/photos/photo-map.json')) as {
+      photos: Record<string, unknown>;
+    };
+    const ids = photos.map((p) => p.id);
+    expect(ids).toEqual(Object.keys(photoMap.photos).sort());
+    expect(ids).toEqual(expect.arrayContaining(['img-0605', 'img-0629', 'img-0662', 'r004-011']));
+  });
+
+  test("16 D-02, D-04: every position's precision and every fact's kind equal its photo-map record's", () => {
+    const photoMap = JSON.parse(read('data/photos/photo-map.json')) as {
+      photos: Record<string, { precision: string; kind: string }>;
+    };
+    for (const p of photos) {
+      const rec = photoMap.photos[p.id];
+      if (!rec) throw new Error(`photo-map.json has no record ${p.id}`);
+      expect(p.kind).toBe(rec.kind);
+      if (p.position) expect(p.position.precision).toBe(rec.precision);
+    }
+  });
+});
+
+describe("17 D-26: each EXIF capture's time zone is its photo's country zone", () => {
+  const seconds = photos.filter((p) => p.capture.precision === 'second');
+  const zoneOf = (p: Fact) => (p.capture.precision === 'second' ? p.capture.timeZone : null);
+
+  test('ZONE_BY_COUNTRY has exactly one zone per Country value', () => {
+    expect(Object.keys(ZONE_BY_COUNTRY).sort()).toEqual([...Country.options].sort());
+  });
+
+  test('TimeZone is read from ZONE_BY_COUNTRY: its options are the map values (17-REVIEW IN-07)', () => {
+    expect([...TimeZone.options]).toEqual(Object.values(ZONE_BY_COUNTRY));
+    for (const zone of Object.values(ZONE_BY_COUNTRY)) {
+      expect(TimeZone.safeParse(zone).success).toBe(true);
+    }
+    expect(TimeZone.safeParse('Europe/London').success).toBe(false);
+  });
+
+  test.each([...Country.options])(
+    'the %s zone is a valid IANA zone in Node ICU (RESEARCH A4)',
+    (c) => {
+      const zone = ZONE_BY_COUNTRY[c];
+      expect(typeof zone).toBe('string');
+      expect(() => new Intl.DateTimeFormat('en', { timeZone: zone })).not.toThrow();
+    }
+  );
+
+  test('the six second-precision CH captures keep Europe/Zurich', () => {
+    const ch = seconds.filter((p) => p.country === 'CH');
+    expect(ch).toHaveLength(6);
+    for (const p of ch) expect(zoneOf(p)).toBe('Europe/Zurich');
+  });
+
+  test.each([
+    ['dji-20260919-', 'Europe/Vienna'],
+    ['sam-20160717-', 'Europe/Rome'],
+  ])('both %s* captures are %s at +02:00', (prefix, zone) => {
+    const set = photos.filter((p) => p.id.startsWith(prefix));
+    expect(set).toHaveLength(2);
+    for (const p of set) {
+      expect(p.capture).toMatchObject({ precision: 'second', timeZone: zone, offset: '+02:00' });
+    }
+  });
+
+  test("every second-precision capture's timeZone is ZONE_BY_COUNTRY[country]", () => {
+    expect(seconds.length).toBeGreaterThan(0);
+    for (const p of seconds) {
+      expect(zoneOf(p)).toBe(ZONE_BY_COUNTRY[p.country]);
+    }
+  });
+
+  test("PhotoFacts refuses a capture whose zone is not its country's, naming timeZone", () => {
+    const ortler = seconds.find((p) => p.country === 'IT');
+    if (!ortler || ortler.capture.precision !== 'second')
+      throw new Error('photos.ts has no IT capture');
+    const wrong = { ...ortler, capture: { ...ortler.capture, timeZone: 'Europe/Zurich' } };
+    const r = PhotoFacts.safeParse(wrong);
+    expect(r.success).toBe(false);
+    if (!r.success) {
+      expect(r.error.issues.some((i) => i.path.join('.') === 'capture.timeZone')).toBe(true);
+    }
   });
 });
 
@@ -99,7 +186,9 @@ describe('positions (DATA-04, D-02)', () => {
       approximate: true,
       radiusM: 100,
     });
-    expect(pos?.reason).toEqual(expect.stringContaining('Riffelsee'));
+    // Narrow the position union: only the hand-placed position carries a reason.
+    if (pos?.source !== 'hand-placed') throw new Error('r004-011 must be hand-placed');
+    expect(pos.reason).toEqual(expect.stringContaining('Riffelsee'));
   });
 
   test.each(DIGITAL)('%s has its EXIF position, not approximate', (id) => {
@@ -107,7 +196,13 @@ describe('positions (DATA-04, D-02)', () => {
   });
 
   test('Position rejects an approximate position without a reason or a radius', () => {
-    const base = { lat: 45.9837, lon: 7.7623, source: 'hand-placed', approximate: true };
+    const base = {
+      lat: 45.9837,
+      lon: 7.7623,
+      precision: '4dp',
+      source: 'hand-placed',
+      approximate: true,
+    };
     expect(Position.safeParse({ ...base, reason: 'x', radiusM: 100 }).success).toBe(true);
     expect(Position.safeParse({ ...base, radiusM: 100 }).success).toBe(false);
     expect(Position.safeParse({ ...base, reason: 'x' }).success).toBe(false);
@@ -118,11 +213,68 @@ describe('positions (DATA-04, D-02)', () => {
       Position.safeParse({
         lat: 45.9837,
         lon: 7.7623,
+        precision: '4dp',
         source: 'hand-placed',
         approximate: false,
         reason: 'x',
         radiusM: 100,
       }).success
+    ).toBe(false);
+  });
+
+  test('Position requires a precision; a corrections position carries none', () => {
+    const handPlaced = {
+      lat: 45.9837,
+      lon: 7.7623,
+      source: 'hand-placed',
+      approximate: true,
+      reason: 'x',
+      radiusM: 100,
+    };
+    expect(Position.safeParse(handPlaced).success).toBe(false);
+    expect(Position.safeParse({ ...handPlaced, precision: '4dp' }).success).toBe(true);
+    const committed = JSON.parse(correctionsText) as {
+      photos: Record<string, { position?: Record<string, unknown> }>;
+    };
+    const film = committed.photos['r004-011'];
+    if (!film?.position) throw new Error('corrections.json has no r004-011 position');
+    film.position = { ...film.position, precision: '4dp' };
+    expect(Corrections.safeParse(committed).success).toBe(false);
+  });
+
+  // 16-REVIEW WR-03: the coarse invariants live in the schema, not only in stage 2.
+  // Synthetic coordinates only.
+  const coarseExif = {
+    lat: 46.5,
+    lon: 10.25,
+    precision: '3dp',
+    source: 'exif',
+    approximate: true,
+    reason: 'x',
+    radiusM: 100,
+  };
+
+  test('Position accepts a coarse EXIF position that is approximate and at its precision', () => {
+    expect(Position.safeParse(coarseExif).success).toBe(true);
+    expect(
+      Position.safeParse({ ...coarseExif, lat: 46.12, lon: 10.34, precision: '2dp' }).success
+    ).toBe(true);
+  });
+
+  test('Position rejects a coarse position that claims to be exact (DATA-14)', () => {
+    const exact = { lat: 46.5, lon: 10.25, precision: '3dp', source: 'exif' };
+    expect(Position.safeParse({ ...exact, approximate: false }).success).toBe(false);
+    expect(
+      Position.safeParse({ ...exact, approximate: false, precision: '2dp', lat: 46.5, lon: 10.2 })
+        .success
+    ).toBe(false);
+  });
+
+  test('Position rejects more decimals than its precision (16 D-01)', () => {
+    expect(Position.safeParse({ ...coarseExif, lat: 46.5001 }).success).toBe(false);
+    expect(Position.safeParse({ ...coarseExif, lon: 10.2501 }).success).toBe(false);
+    expect(
+      Position.safeParse({ ...coarseExif, precision: '2dp', lat: 46.501, radiusM: 1000 }).success
     ).toBe(false);
   });
 });
@@ -159,10 +311,11 @@ describe('DEM heights (D-17)', () => {
     expect(Math.abs((e?.m ?? NaN) - metres)).toBeLessThanOrEqual(tolerance);
   });
 
-  test('lowestDemM is the minimum photo DEM height (the altimeter rail start)', () => {
-    const heights = photos.map((p) => p.elevation?.m ?? Infinity);
-    expect(lowestDemM).toBe(Math.min(...heights));
-    expect(lowestDemM).toBe(1617);
+  test('homeLowestDemM is the minimum DEM height of the Home waypoints (the altimeter rail start, D-08)', () => {
+    const heights = homeWaypointIds.map((id) => photo(id).elevation?.m ?? Infinity);
+    expect(heights).toHaveLength(4);
+    expect(homeLowestDemM).toBe(Math.min(...heights));
+    expect(homeLowestDemM).toBe(1617);
   });
 });
 
@@ -189,8 +342,17 @@ describe('derived tags (D-08)', () => {
     expect(photo('r004-011').tags).toEqual({ year: '2019', season: null });
   });
 
-  test("no photo carries the old hand-typed '2024' tag", () => {
-    for (const p of photos) expect(p.tags.year).not.toBe('2024');
+  test("no v2.0 photo carries the old hand-typed '2024' tag; every year tag is its capture year", () => {
+    // 16-14 rewrite in place (GUARD-03): sam-20240910-143659 was taken in 2024, so
+    // the old-tag check covers the four v2.0 photos it was written for, and every
+    // photo's year tag must be derived from its capture (D-08).
+    for (const id of ['img-0605', 'img-0629', 'img-0662', 'r004-011']) {
+      expect(photo(id).tags.year).not.toBe('2024');
+    }
+    for (const p of photos) {
+      const c = p.capture;
+      expect(p.tags.year).toBe('local' in c ? c.local.slice(0, 4) : String(c.year));
+    }
   });
 });
 
@@ -208,7 +370,10 @@ describe('coordinates (DATA-06, DATA-01)', () => {
         c.position ? [c.position.lat, c.position.lon] : []
       ),
     ];
-    expect(coords.length).toBe(10);
+    // Every photo has a position (the film scan's from corrections.json), plus that
+    // correction's own pair, so the count follows the record count (16-14, GUARD-03).
+    expect(photos.every((p) => p.position !== null)).toBe(true);
+    expect(coords.length).toBe(2 * photos.length + 2);
     for (const c of coords) expect(Coord4.safeParse(c).success).toBe(true);
   });
 

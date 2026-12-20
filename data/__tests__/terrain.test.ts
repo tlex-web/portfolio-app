@@ -14,7 +14,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { terrain } from '@/data/generated/terrain';
-import { TerrainMeta, TerrainSource } from '@/data/schemas/terrain';
+import { Plates, TerrainMeta, TerrainSource } from '@/data/schemas/terrain';
 import { lv95ToUv, round4, stripBbox } from '@/lib/geo';
 
 const ROOT = process.cwd();
@@ -233,5 +233,57 @@ describe('one extent (D-14, assumption-delta invariant)', () => {
       W: (s.east - s.west) / terrain.dem.cellM,
       H: (s.north - s.south) / terrain.dem.cellM,
     });
+  });
+});
+
+describe('D-15: Matterhorn names and hashes', () => {
+  // Written out literally (15-CONTEXT D-15): the plate registry must not rename,
+  // move or re-encode a single Matterhorn file.
+  const D15 = [
+    'contours-hero.2f3a04accc.svg',
+    'contours-map.f78bc9a25c.svg',
+    'contours-strip.e1af353f82.svg',
+    'heightmap-512.548be40405.png',
+    'heightmap-256.f792a8921f.png',
+    'hillshade-1100.5b6bae8c54.webp',
+    'hillshade-1100.ba22a91f95.avif',
+    'hillshade-640.80f2045ea4.webp',
+    'hillshade-640.b019a3335a.avif',
+  ].sort();
+
+  /**
+   * 16 D-22 IN-01: other files share public/terrain/ with Matterhorn's nine. A
+   * plate's files carry its '<id>-' prefix (from plates.json), and the Alps
+   * overview's carry OVERVIEW_PREFIX: 16-15 writes `overview-contours-alps.<hash>.svg`
+   * (and an `overview-hillshade-*` poster if 16-02 recorded one), which the
+   * builder's MANAGED pattern accepts as a prefixed managed name. `overview` is a
+   * reserved stem (ASSET_STEMS in data/schemas/terrain.ts), so no plate can own
+   * this prefix and excluding it cannot hide a plate file.
+   */
+  const OVERVIEW_PREFIX = 'overview-';
+  const platePrefixes = Plates.parse(JSON.parse(read('data/terrain/plates.json').toString()))
+    .plates.filter((p) => !p.home)
+    .map((p) => p.prefix);
+  /** The builder's own MANAGED pattern, read from the script so the two cannot drift. */
+  const managedMatch = /const MANAGED =\s*\/(.+)\/;/.exec(
+    read('scripts/terrain/build-terrain.mjs').toString('utf8')
+  );
+  if (!managedMatch) throw new Error('build-terrain.mjs has no MANAGED pattern');
+  const MANAGED = new RegExp(managedMatch[1]);
+
+  test('public/terrain/ holds the nine D-15 names and they are its only unprefixed managed names', () => {
+    const listing = fs.readdirSync(path.join(ROOT, 'public/terrain')).sort();
+    expect(listing).toEqual(expect.arrayContaining(D15));
+    const unprefixed = listing.filter(
+      (f) =>
+        MANAGED.test(f) &&
+        !f.startsWith(OVERVIEW_PREFIX) &&
+        !platePrefixes.some((prefix) => f.startsWith(prefix))
+    );
+    expect(unprefixed).toEqual(D15);
+  });
+
+  test('terrain.assets holds exactly the nine D-15 names', () => {
+    expect(urls.map((u) => path.posix.basename(u)).sort()).toEqual(D15);
   });
 });

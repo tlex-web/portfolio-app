@@ -4,10 +4,12 @@ import { photos } from '@/data/generated/photos';
 import { terrain } from '@/data/generated/terrain';
 import { editorial } from '@/data/photos/editorial';
 import type { EditorialAnnotation, ElevationRef, Fact } from '@/data/schemas/editorial';
+import type { Country } from '@/data/schemas/photo';
 import { site } from '@/data/site';
 import { buildWaypoints, type Waypoint, type WaypointInput } from '@/lib/ascent/waypoints';
-import { formatCoordinates } from '@/lib/home-format';
+import { formatCoordinates, type CoordinatePrecision } from '@/lib/home-format';
 import {
+  formatAltitude,
   formatAperture,
   formatCaptureLabel,
   formatExposureTime,
@@ -15,6 +17,8 @@ import {
   formatMetres,
   type CaptureLike,
 } from '@/lib/photo-format';
+import { lv95Line } from '@/lib/photos/lv95-line';
+import { photoHref } from '@/lib/photos/routes';
 
 /**
  * The one photo view-model (PHOTO-03, LBOX-01, LBOX-04, LBOX-07; D-05, D-07;
@@ -53,10 +57,16 @@ export type StripFields = {
   exifRows: readonly { line: 1 | 2; term: string; value: string }[];
   /** Field 5 for a film scan: 'Film scan · 2019' in place of the EXIF rows; null for a digital photo. */
   filmLine: string | null;
-  /** Field 6: the DEM altitude and the 4-dp position ('≈ '-prefixed when approximate). */
+  /** Field 6: the DEM altitude and the position at its own precision ('≈ '-prefixed when approximate). */
   positionRows: readonly { term: 'Altitude' | 'Position'; value: string }[];
   /** '±100 m (approx.)' for an approximate position with a radius, '(approx.)' without one, else null. */
   approxNote: string | null;
+  /**
+   * Field 6, its own line after Altitude · Position (18 D-14, D-15): 'LV95 E 2’…’… N 1’…’…'
+   * ('LV95 ≈ E …' when approximate) from the shown WGS84 at its precision's grid; null
+   * outside Switzerland or without a position (lib/photos/lv95-line.ts).
+   */
+  lv95: string | null;
 };
 
 /**
@@ -86,9 +96,11 @@ export type HotspotView = {
 
 /** One photo as every Phase 10 surface shows it. */
 export type PhotoView = Waypoint & {
+  /** The photo's country (ISO 3166-1 alpha-2, 17 D-02), copied from the generated photo; CH gets the LV95 line. */
+  country: Country;
   /** The capture as the strip prints it: '6 September 2021, 10:48', or '2019' for the film scan. */
   captureLabel: string;
-  /** '1,617 m', or '2,760 m approx.' for an approximate position. */
+  /** '1,617 m', '2,760 m approx.' for an approximate position, 'ground 2,410 m' for an aerial photo (16 D-04). */
   altitudeLabel: string;
   /** The photo's ratio, from the 2560 px variant. */
   aspect: { w: number; h: number };
@@ -120,7 +132,18 @@ type ExifInput = {
   iso?: number | null;
 };
 
-type PositionInput = { lat: number; lon: number; approximate: boolean; radiusM?: number | null };
+/**
+ * A photo position as the strip reads it. `precision` is required with no
+ * fallback (16 D-01, D-02): a position without one does not compile, so no
+ * path can pad a coarse coordinate to four decimals.
+ */
+type PositionInput = {
+  lat: number;
+  lon: number;
+  precision: CoordinatePrecision;
+  approximate: boolean;
+  radiusM?: number | null;
+};
 
 /**
  * The photo fields buildPhotoViews reads beyond buildWaypoints' own
@@ -128,6 +151,7 @@ type PositionInput = { lat: number; lon: number; approximate: boolean; radiusM?:
  * buildWaypoints photo, so one fixture feeds both).
  */
 type PhotoViewPhoto = WaypointInput['photos'][number] & {
+  country: Country;
   capture: CaptureLike;
   medium: 'digital' | 'film-scan';
   exif: ExifInput | null;
@@ -142,6 +166,10 @@ export type StripSource = {
   place: string;
   captureLabel: string;
   altitudeM: number;
+  /** An aerial photo (16 D-04): the Altitude row reads 'ground …'. Absent means a ground photo. */
+  aerial?: boolean;
+  /** The photo's country: only CH gets the LV95 line (18 D-14). */
+  country: Country;
 };
 
 /** The editorial fields buildPhotoViews reads beyond buildWaypoints' own: the annotations. */
@@ -184,8 +212,10 @@ function imageSet(
   return {
     width: sized.width,
     height: sized.height,
-    srcSetAvif: set.map((v) => `${v.avif} ${v.longEdge}w`).join(', '),
-    srcSetWebp: set.map((v) => `${v.webp} ${v.longEdge}w`).join(', '),
+    // A `w` descriptor is the file's pixel width (13 #34). Variants are chosen by
+    // long edge, which for a portrait is the height, so it must not be the descriptor.
+    srcSetAvif: set.map((v) => `${v.avif} ${v.width}w`).join(', '),
+    srcSetWebp: set.map((v) => `${v.webp} ${v.width}w`).join(', '),
     src: variant(id, variants, src).webp,
   };
 }
@@ -198,12 +228,24 @@ const text = (v: string | null | undefined): v is string =>
 /**
  * The strip fields of one photo (D-07). Each EXIF unit is kept only when its
  * value is present and valid (an exposure only above 0, WR-04); a film scan
- * shows 'Film scan · {year}' instead of EXIF; the position is printed at 4 dp,
- * marked '≈' with its radius and '(approx.)' when hand-placed (LBOX-04,
- * T-10-02); a view without coordinates has no Position row.
+ * shows 'Film scan · {year}' instead of EXIF; the position is printed at its
+ * own precision (4, 3 or 2 dp, 16 D-01), marked '≈' with its radius and
+ * '(approx.)' when hand-placed or coarse (LBOX-04, T-10-02, T-16-12); a view
+ * without coordinates has no Position row. A Swiss photo's LV95 line is read
+ * from the same shown coordinates (18 D-14, D-15, Pitfall 4), so it is never
+ * finer than the Position row; any other country, or no position, has none.
  */
 export function stripFields(source: StripSource): StripFields {
-  const { medium, exif, position, place, captureLabel, altitudeM } = source;
+  const {
+    medium,
+    exif,
+    position,
+    place,
+    captureLabel,
+    altitudeM,
+    aerial = false,
+    country,
+  } = source;
   const exifRows: { line: 1 | 2; term: string; value: string }[] = [];
   if (medium === 'digital' && exif) {
     if (text(exif.camera)) exifRows.push({ line: 1, term: 'Camera', value: exif.camera });
@@ -229,11 +271,21 @@ export function stripFields(source: StripSource): StripFields {
   }
 
   const positionRows: { term: 'Altitude' | 'Position'; value: string }[] = [];
-  if (Number.isFinite(altitudeM))
-    positionRows.push({ term: 'Altitude', value: formatMetres(altitudeM) });
   const located =
     position !== null && Number.isFinite(position.lat) && Number.isFinite(position.lon);
+  // A coarse position's height was itself rounded at extraction (10 m or 50 m,
+  // 16 D-03), so the Altitude row says ' approx.' like the altitude label. A
+  // hand-placed 4dp position keeps its approximation on the Position line only,
+  // exactly as before (D-25).
+  const coarse = located && position.precision !== '4dp';
+  if (Number.isFinite(altitudeM)) {
+    positionRows.push({
+      term: 'Altitude',
+      value: formatAltitude({ m: altitudeM, approximate: coarse, aerial }),
+    });
+  }
   if (located) {
+    // The position carries its own precision; formatCoordinates has no default (16 IN-01).
     const coordinates = formatCoordinates(position);
     positionRows.push({
       term: 'Position',
@@ -253,11 +305,12 @@ export function stripFields(source: StripSource): StripFields {
     filmLine: medium === 'film-scan' ? `Film scan · ${captureLabel}` : null,
     positionRows,
     approxNote,
+    lv95: located ? lv95Line(position, country) : null,
   };
 }
 
 /** What a fact's source prints as: a 'Wikipedia' link, another site's host, or 'Source: …' text. */
-function factSource(source: Fact['source']): HotspotView['facts'][number]['source'] {
+export function factSource(source: Fact['source']): HotspotView['facts'][number]['source'] {
   switch (source) {
     case 'Tim':
       return { kind: 'text', label: 'Source: Tim' };
@@ -317,17 +370,33 @@ export function hotspotViews(
 }
 
 /**
+ * One region's series as a buildPhotoViews input: the generated photos whose
+ * `region` equals `region`, in generated order, with the committed editorial
+ * copy and image manifest. buildWaypoints still owns the order.
+ *
+ * @throws RangeError when no generated photo is in `region`.
+ */
+export function seriesInput(region: string): PhotoViewInput {
+  const series = photos.filter((p) => p.region === region);
+  if (series.length === 0) {
+    throw new RangeError(`seriesInput: region ${region} has no photos in data/generated/photos.ts`);
+  }
+  return { photos: series, editorial, imageManifest };
+}
+
+/**
  * Every photo view in the canonical order (buildWaypoints' order, unchanged).
  *
- * @param input the photo facts, editorial copy and image manifest; defaults to
- *   the committed data (the parameter exists for unit tests).
+ * @param input the photo facts, editorial copy and image manifest, always
+ *   explicit (18 D-27: no light-table default, so no surface can read a hidden
+ *   second series): seriesInput(region) for a region's series
+ *   (regionPhotoViews in lib/regions.ts), every generated photo for
+ *   publishedViews, or a test's own fixture.
  * @throws RangeError for everything buildWaypoints rejects (an empty photo
  *   set, an orphan photo, a null position, uv or elevation), and for a photo
  *   without its 640, 1024, 1600 or 2560 px variant.
  */
-export function buildPhotoViews(
-  input: PhotoViewInput = { photos, editorial, imageManifest }
-): readonly PhotoView[] {
+export function buildPhotoViews(input: PhotoViewInput): readonly PhotoView[] {
   const waypoints = buildWaypoints(input);
 
   return waypoints.map((w, i) => {
@@ -336,10 +405,15 @@ export function buildPhotoViews(
       input.imageManifest[w.id]?.variants ?? fail(w.id, 'has no image-manifest entry');
     const largest = variant(w.id, variants, 2560);
     const captureLabel = formatCaptureLabel(photo.capture);
-    const altitudeLabel = `${formatMetres(w.altitudeM)}${w.approximate ? ' approx.' : ''}`;
+    const altitudeLabel = formatAltitude({
+      m: w.altitudeM,
+      approximate: w.approximate,
+      aerial: w.aerial,
+    });
 
     return {
       ...w,
+      country: photo.country,
       captureLabel,
       altitudeLabel,
       aspect: { w: largest.width, h: largest.height },
@@ -356,21 +430,44 @@ export function buildPhotoViews(
         place: w.place,
         captureLabel,
         altitudeM: w.altitudeM,
+        aerial: w.aerial,
+        country: photo.country,
       }),
       hotspots: hotspotViews(input.editorial[w.id]?.annotations ?? [], w.altitudeM, altitudeLabel),
     };
   });
 }
 
-/** The committed photos as views, built once per module load. */
-export const photoViews: readonly PhotoView[] = buildPhotoViews();
+/**
+ * Every published photo as a view (D-07, PHOTO-05): every generated photo,
+ * each with its editorial copy and image manifest entry, built once per module
+ * load in buildWaypoints' order (DEM height ascending, ties broken by id).
+ * This is the route set: the photo pages' static params, the proxy's known
+ * slugs (photoRouteSlugs in lib/photos/routes.ts holds the same set) and the
+ * per-photo OG card. Never feed it to a viewer: prevSlug and nextSlug here
+ * cross regions (17-RESEARCH Anti-Patterns); a viewer steps through its
+ * photo's region series (regionViewerSet in lib/regions.ts, LBOX-09).
+ */
+export const publishedViews: readonly PhotoView[] = buildPhotoViews({
+  photos,
+  editorial,
+  imageManifest,
+});
 
-/** The four locked slugs in canonical order (08 D-07); generateStaticParams reads these. */
-export const photoSlugs: readonly string[] = photoViews.map((v) => v.slug);
+/** The published slugs in canonical order; generateStaticParams reads these. */
+export const publishedSlugs: readonly string[] = publishedViews.map((v) => v.slug);
 
-/** The view for an exact, case-sensitive slug, or undefined (the routes then call notFound()). */
+/**
+ * The published view for an exact, case-sensitive slug, or undefined (the
+ * routes then call notFound()). Every photo, the four v2.0 photos included,
+ * gets its published view (18 D-27): the page, its metadata and its OG card
+ * read only the title, place, altitude label, id and years, which are the same
+ * in every view of a photo. Its k, n, prevSlug and nextSlug run across the
+ * whole published set, so no viewer steps with them; a viewer steps through
+ * its photo's region series (regionViewerSet in lib/regions.ts, LBOX-09).
+ */
 export function photoBySlug(slug: string): PhotoView | undefined {
-  return photoViews.find((v) => v.slug === slug);
+  return publishedViews.find((v) => v.slug === slug);
 }
 
 /**
@@ -383,16 +480,21 @@ export function photoBySlug(slug: string): PhotoView | undefined {
  * meta.photo-slug): "{title}: a photograph by Tim Lui from {short place} at
  * {altitude}[ approx.], {Mon YYYY | YYYY}." altitudeLabel already carries
  * ' approx.' for a hand-placed position and captureMonth is the year alone for
- * a year-precision scan, so neither is re-derived here. The canonical is
- * relative and resolves against metadataBase (site.url, D-13).
+ * a year-precision scan, so neither is re-derived here. An aerial photo (16
+ * D-04) reads "{title}: an aerial photograph by Tim Lui over {short place},
+ * {altitude}, {Mon YYYY | YYYY}.", Tim's 17-01 D-14 copy as drafted; its
+ * altitudeLabel already reads 'ground …'. The canonical is relative and
+ * resolves against metadataBase (site.url, D-13).
  */
 export function photoMetadata(slug: string): Metadata {
   const view = photoBySlug(slug);
   if (!view) return {};
   return {
     title: view.title,
-    description: `${view.title}: a photograph by ${site.name} from ${view.shortPlace} at ${view.altitudeLabel}, ${view.captureMonth}.`,
-    alternates: { canonical: `/photos/${view.slug}` },
+    description: view.aerial
+      ? `${view.title}: an aerial photograph by ${site.name} over ${view.shortPlace}, ${view.altitudeLabel}, ${view.captureMonth}.`
+      : `${view.title}: a photograph by ${site.name} from ${view.shortPlace} at ${view.altitudeLabel}, ${view.captureMonth}.`,
+    alternates: { canonical: photoHref(view.slug) },
   };
 }
 

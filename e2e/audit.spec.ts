@@ -1,6 +1,7 @@
 import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { buildPhotoViews } from '@/lib/photos/view-model';
+import { regionPhotoViews } from '@/lib/regions';
 import { AUDIT_SWEEP, ROUTES } from './routes';
+import { SLUGS } from './helpers/photo-fixtures';
 import {
   checkLinks,
   clearFailures,
@@ -35,23 +36,27 @@ const CLS_BUDGET = 0.1;
 const WIDTHS = [375, 768, 1440] as const;
 const HEIGHT = 900;
 
+/**
+ * Time budget per AUDIT_SWEEP page (17 RESEARCH Pitfall 3). The sweep's fixed
+ * 180 s for its four pages was 60 s of setup plus 30 s per page, so
+ * `60_000 + AUDIT_SWEEP.length * AUDIT_SWEEP_PAGE_MS` keeps that value for
+ * those four and grows by 30 s with every page the sitemap adds. Assumption A3
+ * puts a page at about 10-15 s in CI Chromium, so the margin stays at least
+ * double.
+ */
+const AUDIT_SWEEP_PAGE_MS = 30_000;
+
 /** The designed 404 (an unmatched URL). */
 const NOT_FOUND = '/__no-such-page__';
 
 /** The offline page's empty saved list in a fresh context (12-15, e2e/offline.spec.ts). */
 const OFFLINE_EMPTY = 'No pages are saved on this device yet.';
 
-const views = buildPhotoViews();
+/** The Zermatt series: the photo states open from its region page (18-21; PHOTO-06). */
+const ZERMATT = regionPhotoViews('zermatt');
 
-/**
- * @firefox-43967: Firefox 159 crashes the page on these states under
- * Playwright 1.65 (a named role lookup followed by a main-world
- * aria-labelledby read): https://github.com/microsoft/playwright/issues/43967
- * The tag keeps them out of the Firefox project only (playwright.config.ts
- * FIREFOX_INVERT); Chromium and WebKit run them. These are the /photos views
- * that carry it; Grid runs on Firefox too.
- */
-const FIREFOX_43967_VIEWS: ReadonlySet<string> = new Set(['Map', 'Carousel']);
+/** The end-of-series card's heading after Zermatt's last photo (18-16; EndCard). */
+const END_CARD_HEADING = 'End of the Zermatt series';
 
 /**
  * Runs every check on the page as it stands and returns one line per finding,
@@ -170,10 +175,12 @@ test.describe('Audit: every route at 375, 768 and 1440 (D-20)', () => {
 
 /**
  * Every sitemap page that is not a ROUTES template entry (VERIFY-05): today
- * /projects/coin-flip and photo slugs 2-4, later every region page. Each is the
+ * /projects/coin-flip and photo slugs 2-4; the region pages and the new photo
+ * pages join through the sitemap (REGION-07), with no edit here. Each is the
  * same template as a ROUTES entry, which runs in three engines at three widths,
  * so these run once, in Chromium at 1440. One test for the whole list, so the
  * test-count ratchet does not grow with every photo; a finding names its path.
+ * Its timeout scales with the list (AUDIT_SWEEP_PAGE_MS).
  */
 test.describe('Audit: every sitemap page (VERIFY-05)', () => {
   test('every sitemap page once in Chromium @chromium-only', async ({
@@ -181,7 +188,7 @@ test.describe('Audit: every sitemap page (VERIFY-05)', () => {
     request,
     browserName,
   }) => {
-    test.setTimeout(180000);
+    test.setTimeout(60_000 + AUDIT_SWEEP.length * AUDIT_SWEEP_PAGE_MS);
     await installAuditProbes(page);
     const failures = collectFailures(page);
     const findings: string[] = [];
@@ -215,17 +222,16 @@ test.describe('Audit: interactive states (D-21)', () => {
     );
   });
 
-  /** Opens the Glacier Trail photo (two hotspots) from the grid in the lightbox. */
+  /**
+   * Opens the Glacier Trail photo (two hotspots) in the lightbox from its figure on the
+   * Zermatt region page (18-21: the region page replaced the grid as the opener, PHOTO-06).
+   */
   async function openTrailLightbox(page: Page) {
-    const trail = views.findIndex((view) => view.id === 'img-0662');
-    expect(trail).toBeGreaterThanOrEqual(0);
-    await openSettled(page, '/photos?view=grid', 1440);
-    const tile = page
-      .getByRole('list', { name: 'Photographs, lowest first' })
-      .getByRole('link')
-      .nth(trail);
-    await waitForHydration(tile);
-    await tile.click();
+    await openSettled(page, '/photos/regions/zermatt', 1440);
+    const figure = page.locator(`[data-photo-id="${SLUGS.matterhornGlacierTrail}"]`);
+    await expect(figure).toHaveCount(1);
+    await waitForHydration(figure);
+    await figure.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 20000 });
     await expect(dialog.locator('[data-hotspot-label]').first()).toBeVisible();
@@ -233,7 +239,7 @@ test.describe('Audit: interactive states (D-21)', () => {
     return dialog;
   }
 
-  test('state "lightbox, hotspots on" /photos?view=grid @1440', async ({
+  test('state "lightbox, hotspots on" /photos/regions/zermatt @1440', async ({
     page,
     request,
     browserName,
@@ -248,12 +254,12 @@ test.describe('Audit: interactive states (D-21)', () => {
         request,
         failures,
         browserName,
-        'state "lightbox, hotspots on" /photos?view=grid @1440'
+        'state "lightbox, hotspots on" /photos/regions/zermatt @1440'
       )
     );
   });
 
-  test('state "lightbox, hotspots off" /photos?view=grid @1440', async ({
+  test('state "lightbox, hotspots off" /photos/regions/zermatt @1440', async ({
     page,
     request,
     browserName,
@@ -275,34 +281,93 @@ test.describe('Audit: interactive states (D-21)', () => {
         request,
         failures,
         browserName,
-        'state "lightbox, hotspots off" /photos?view=grid @1440'
+        'state "lightbox, hotspots off" /photos/regions/zermatt @1440'
       )
     );
   });
 
-  /** Each /photos view, its URL and the landmark that proves it rendered (e2e/photos.spec.ts). */
-  const PHOTO_VIEWS: ReadonlyArray<[name: string, path: string, shown: (page: Page) => Locator]> = [
-    ['Map', '/photos', (page) => page.getByRole('region', { name: 'Map of the photo locations' })],
-    [
-      'Grid',
-      '/photos?view=grid',
-      (page) => page.getByRole('list', { name: 'Photographs, lowest first' }),
-    ],
-    [
-      'Carousel',
-      '/photos?view=carousel',
-      (page) => page.getByRole('region', { name: 'Photographs' }),
-    ],
+  /**
+   * The photo states, each audited at 375, 768 and 1440 after its optional open step, with the
+   * element that proves it rendered. The three view states were rewritten for PHOTO-06 as the
+   * states that replace them: the Map view in 18-22 as 'Alps overview' (/photos, shown by its
+   * region list), the Grid and Carousel views in 18-21 as 'Zermatt sequence' (the region page
+   * with its middle figure centred) and 'lightbox end card' (the card after Zermatt's last
+   * photo).
+   */
+  type PhotoState = {
+    /** The state's name in the test title and every finding. */
+    label: string;
+    path: string;
+    open?: (page: Page, width: number) => Promise<void>;
+    shown: (page: Page) => Locator;
+  };
+
+  /** Centre the middle figure of the series; settled on the rail from 768, its image below. */
+  async function centreMiddleFigure(page: Page, width: number) {
+    const middle = Math.floor(ZERMATT.length / 2);
+    const item = page.locator(`li[data-sequence-item="${ZERMATT[middle].slug}"]`);
+    await item.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect
+      .poll(() =>
+        item.evaluate((li) => {
+          const img = li.querySelector('img');
+          return !!img && img.complete && img.naturalWidth > 0;
+        })
+      )
+      .toBe(true);
+    if (width >= 768) {
+      await expect(
+        page.locator('section[data-region-sequence] [data-region-rail]')
+      ).toHaveAttribute('data-rail-current', String(middle + 1));
+    }
+    await waitForAnimations(page);
+  }
+
+  /** Open Zermatt's last photo in the lightbox and press Next until the counter reads End. */
+  async function openEndCard(page: Page) {
+    const last = ZERMATT[ZERMATT.length - 1];
+    const figure = page.locator(`[data-photo-id="${last.slug}"]`);
+    await expect(figure).toHaveCount(1);
+    await waitForHydration(figure);
+    await figure.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 20000 });
+    const counter = dialog.locator('[data-photo-counter]');
+    await expect(counter).toHaveText(`${ZERMATT.length} / ${ZERMATT.length}`);
+    const next = dialog.getByRole('button', { name: 'Next photo', exact: true });
+    await waitForHydration(next);
+    await next.click();
+    await expect(counter).toHaveText('End');
+    await waitForAnimations(page);
+  }
+
+  const PHOTO_STATES: ReadonlyArray<PhotoState> = [
+    {
+      label: 'Alps overview',
+      path: '/photos',
+      shown: (page) => page.getByRole('list', { name: 'Regions, west to east', exact: true }),
+    },
+    {
+      label: 'Zermatt sequence',
+      path: '/photos/regions/zermatt',
+      open: centreMiddleFigure,
+      shown: (page) =>
+        page.getByRole('list', { name: 'Zermatt photographs, lowest first', exact: true }),
+    },
+    {
+      label: 'lightbox end card',
+      path: '/photos/regions/zermatt',
+      open: openEndCard,
+      shown: (page) =>
+        page.getByRole('dialog').getByRole('heading', { level: 2, name: END_CARD_HEADING }),
+    },
   ];
 
-  for (const [name, path, shown] of PHOTO_VIEWS) {
-    // Map and Carousel carry @firefox-43967 (Playwright #43967, see FIREFOX_43967_VIEWS).
-    const firefox43967 = FIREFOX_43967_VIEWS.has(name) ? ' @firefox-43967' : '';
-    test(`state "photos ${name} view" ${path} @375/768/1440${firefox43967}`, async ({
-      page,
-      request,
-      browserName,
-    }) => {
+  for (const { label, path, open, shown } of PHOTO_STATES) {
+    // No photo state carries @firefox-43967 since 18-22: the Map view was the only one, and its
+    // successor 'Alps overview' (no named role lookup on an aria-labelledby region) runs on
+    // Firefox too (18-22-SUMMARY.md).
+    test(`state "${label}" ${path} @375/768/1440`, async ({ page, request, browserName }) => {
       test.setTimeout(120000);
       await installAuditProbes(page);
       const failures = collectFailures(page);
@@ -310,6 +375,7 @@ test.describe('Audit: interactive states (D-21)', () => {
 
       for (const width of WIDTHS) {
         await openSettled(page, path, width);
+        if (open) await open(page, width);
         await expect(shown(page)).toBeVisible();
         findings.push(
           ...(await audit(
@@ -317,7 +383,7 @@ test.describe('Audit: interactive states (D-21)', () => {
             request,
             failures,
             browserName,
-            `state "photos ${name} view" ${path} @${width}`
+            `state "${label}" ${path} @${width}`
           ))
         );
       }

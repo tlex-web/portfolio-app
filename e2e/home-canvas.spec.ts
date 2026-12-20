@@ -4,15 +4,14 @@ import { test, expect, type Page } from '@playwright/test';
 import { decode } from 'fast-png';
 import { Vector3 } from 'three';
 import { routeCurvesFor } from '@/components/home/terrain/route-curve';
-import { lowestDemM } from '@/data/generated/photos';
 import { terrain } from '@/data/generated/terrain';
 import { FRAME_BUDGET_DEFAULTS } from '@/lib/ascent/frame-budget';
 import { arrivalsFromBlocks } from '@/lib/ascent/progress';
 import { RELIEF_EXAGGERATION, curveParamAt } from '@/lib/ascent/route';
-import { buildWaypoints } from '@/lib/ascent/waypoints';
+import { buildWaypoints, homeLowestDemM } from '@/lib/ascent/waypoints';
 import { formatMetres } from '@/lib/photo-format';
 import { meshHeightAtUv, toMetres } from '@/lib/terrain/heightmap';
-import { readout, scrollBlockToCentre } from './helpers/ascent';
+import { readout, scrollBlockToCentre, waitForRevealed } from './helpers/ascent';
 import {
   budgetMeasureOnly,
   countDraws,
@@ -80,14 +79,6 @@ const waypoints = buildWaypoints();
 /** R3F's wrapper div: it carries the class (and so the fade) and data-grid-size. */
 const canvasBox = (page: Page) => page.locator('[data-ascent-stage] [data-grid-size]');
 const HEIGHTMAP = /\/terrain\/heightmap-/;
-
-/** Waits until the stage reads '3d' and the canvas has finished fading in. */
-async function waitForRevealed(page: Page) {
-  await expect(stage(page)).toHaveAttribute('data-ascent-mode', '3d', { timeout: 20000 });
-  await expect
-    .poll(() => canvasBox(page).evaluate((el) => getComputedStyle(el).opacity), { timeout: 5000 })
-    .toBe('1');
-}
 
 /** Holds every heightmap response for `ms` (a slow network), then lets it through. */
 async function delayHeightmap(page: Page, ms: number) {
@@ -494,7 +485,7 @@ test.describe('Home terrain route and 3D pins (HOME-02, HOME-03, HOME-05)', () =
     });
 
     const positions = [
-      { name: 'top', seek: () => page.evaluate(() => window.scrollTo(0, 0)), m: lowestDemM },
+      { name: 'top', seek: () => page.evaluate(() => window.scrollTo(0, 0)), m: homeLowestDemM },
       {
         name: 'waypoint 2',
         seek: () => scrollBlockToCentre(page, waypoint(2)),
@@ -1009,7 +1000,9 @@ test.describe('Home canvas resilience (HOME-02, HOME-07)', () => {
     await waitForRevealed(page);
 
     const lost = await page.evaluate(() => {
-      const gl = document.querySelector('[data-ascent-stage] canvas')?.getContext('webgl2');
+      const gl = document
+        .querySelector<HTMLCanvasElement>('[data-ascent-stage] canvas')
+        ?.getContext('webgl2');
       const ext = gl?.getExtension('WEBGL_lose_context');
       ext?.loseContext();
       return !!ext;

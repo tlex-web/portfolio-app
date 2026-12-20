@@ -1,19 +1,18 @@
 /**
- * Runs the shell of a real workflow step under stub `gh`, `sleep` and `date` (selftest only)
+ * Runs the shell of a real workflow step under a stub `gh` (selftest only)
  *
- * The skip-marker relay (.github/workflows/ci-skip-relay.yml) and the `changes`
- * job of ci.yml carry their logic in `run: |` blocks that no guard executes.
- * This module lifts a named step's block out of the real workflow file at test
- * time, runs it the way GitHub does (`bash --noprofile --norc -eo pipefail
- * <file>`) with the step's env set, and returns what the step did: exit status,
- * output, the lines it appended to GITHUB_OUTPUT and every `gh`/`sleep` call.
+ * The `changes` job of ci.yml carries its logic in a `run: |` block (step
+ * "Classify the diff") that no guard executes. This module lifts a named step's
+ * block out of the real workflow file at test time, runs it the way GitHub does
+ * (`bash --noprofile --norc -eo pipefail <file>`) with the step's env set, and
+ * returns what the step did: exit status, output, the lines it appended to
+ * GITHUB_OUTPUT and every `gh` call.
  *
- * The stub `gh` never reaches a network: it answers the API paths the blocks
- * use from canned bodies in STUB_* env vars and applies the caller's `--jq`
- * filter with the real jq, so the workflow's own jq expressions run. The stubs
- * are written at run time with LF endings (a committed shell file could check
- * out with CRLF) as functions that BASH_ENV sources. Everything lives in an
- * os.tmpdir() directory removed afterwards.
+ * The stub `gh` never reaches a network: it answers the compare API from a
+ * canned body and refuses every other call. It is written at run time with LF
+ * endings (a committed shell file could check out with CRLF) as a function that
+ * BASH_ENV sources. Everything lives in an os.tmpdir() directory removed
+ * afterwards.
  *
  * Bash is never taken from PATH: on Windows that is C:\Windows\System32\bash.exe
  * (WSL), which exits 1 with no output. findBash() returns Git Bash from
@@ -68,14 +67,14 @@ export function requireBash() {
 }
 
 /**
- * The shell text of the `run: |` block of the step selected by `{ id }` or
- * `{ name }` in a workflow file: CR removed and dedented. Throws when the step
- * or its block is missing, so a renamed step cannot make a case pass vacuously.
+ * The shell text of the `run: |` block of the step called `name` in a workflow
+ * file: CR removed and dedented. Throws when the step or its block is missing,
+ * so a renamed step cannot make a case pass vacuously.
  */
-export function extractRunBlock(workflowFile, { id, name }) {
+export function extractRunBlock(workflowFile, { name }) {
   const lines = fs.readFileSync(workflowFile, 'utf-8').replace(/\r/g, '').split('\n');
   const indentOf = (line) => line.length - line.trimStart().length;
-  const wanted = id !== undefined ? `id: ${id}` : `name: ${name}`;
+  const wanted = `name: ${name}`;
   const hits = lines.flatMap((line, i) => (/^\s*-\s+/.test(line) && line.replace(/^\s*-\s+/, '').trim() === wanted ? [i] : []));
   if (hits.length !== 1) throw new Error(`${path.basename(workflowFile)}: expected exactly one step "- ${wanted}", found ${hits.length}`);
   const start = hits[0];
@@ -102,53 +101,28 @@ export function extractRunBlock(workflowFile, { id, name }) {
 }
 
 /**
- * The stubs are bash functions sourced through BASH_ENV, which a non-interactive
+ * The stub is a bash function sourced through BASH_ENV, which a non-interactive
  * bash reads before the script (so the block itself runs unmodified). A function
- * wins over any PATH lookup (Git Bash puts /usr/bin, with its real sleep, ahead
- * of the inherited PATH) and costs a fork instead of a process start, which
- * matters on Windows. Each call is logged to $STUB_LOG, one line per call.
- * `date` is not logged: with STUB_NOW (epoch seconds) set it reads that instant
- * as the clock (GNU date -d @N), otherwise it is the real date.
+ * wins over any PATH lookup and costs a fork instead of a process start, which
+ * matters on Windows. Each call is logged to $STUB_LOG, one line per call. Only
+ * `gh api <compare path>` is answered; anything else returns 97, so a call the
+ * cases do not expect fails the step.
  */
 const STUBS = `gh() {
   { printf 'gh'; for a in "$@"; do printf ' %s' "$a"; done; printf '\n'; } >> "$STUB_LOG"
-  if [ "$1" = api ]; then
-    shift
-    local apipath="" jqf="" body=""
-    while [ $# -gt 0 ]; do
-      case "$1" in
-        -X|-f) shift ;;
-        --jq) jqf="$2"; shift ;;
-        *) apipath="$1" ;;
-      esac
-      shift
-    done
-    case "$apipath" in
-      repos/*/commits/*) body=$(command jq -n --arg m "$STUB_MSG" '{commit:{message:$m}}') ;;
-      repos/*/actions/workflows/ci.yml/runs) body="{\\"workflow_runs\\": \${STUB_DISPATCH_RUNS:-[]}}" ;;
-      repos/*/actions/runs/*) body="{\\"conclusion\\": \\"\${STUB_CONCLUSION:-success}\\"}" ;;
-      repos/*/actions/runs)
-        if [ "\${STUB_RUNS_FAIL:-}" = 1 ]; then echo "gh: HTTP 502" >&2; return 1; fi
-        body="{\\"workflow_runs\\": \${STUB_RUNS:-[]}}" ;;
+  if [ "$1" = api ] && [ $# -eq 2 ]; then
+    case "$2" in
       repos/*/compare/*)
         if [ "\${STUB_COMPARE_FAIL:-}" = 1 ]; then echo "gh: HTTP 404" >&2; return 1; fi
-        case "$apipath" in
+        case "$2" in
           repos/*/compare/main...*) if [ -n "\${STUB_COMPARE_MAIN_FILE:-}" ]; then cat "$STUB_COMPARE_MAIN_FILE"; return $?; fi ;;
         esac
         cat "$STUB_COMPARE_FILE"; return $? ;;
-      *) echo "stub gh: unknown api path $apipath" >&2; return 97 ;;
+      *) echo "stub gh: unknown api path $2" >&2; return 97 ;;
     esac
-    if [ -n "$jqf" ]; then printf '%s' "$body" | command jq -r "$jqf"; else printf '%s\n' "$body"; fi
-    return $?
   fi
-  if [ "$1" = workflow ] && [ "$2" = run ]; then return "\${STUB_DISPATCH_EXIT:-0}"; fi
-  if [ "$1" = run ] && [ "$2" = watch ]; then return "\${STUB_WATCH_EXIT:-0}"; fi
   echo "stub gh: unhandled call: $*" >&2
   return 97
-}
-sleep() { echo "sleep $*" >> "$STUB_LOG"; }
-date() {
-  if [ -n "\${STUB_NOW:-}" ]; then command date -d "@$STUB_NOW" "$@"; else command date "$@"; fi
 }
 `;
 /**
@@ -159,15 +133,14 @@ date() {
 const WIN32_JQ = 'jq() { command jq --binary "$@"; }\n';
 
 /**
- * Runs `block` under the stub gh and sleep and returns
- * { status, stdout, stderr, output, calls, cwdFiles }:
- *   - env: the step's env (REPO, SHA, ...); STUB_* entries steer the stubs
+ * Runs `block` under the stub gh and returns
+ * { status, stdout, stderr, output, calls }:
+ *   - env: the step's env (REPO, BASE, ...); STUB_* entries steer the stub
  *   - compare: a value written as JSON to a file the stub serves for the compare API
  *   - compareMain: when given, served instead of `compare` for a compare against main
  *     (`compare/main...<head>`), so a case can give the branch and the push different diffs
  *   - cwd: where the block runs (default: the temp work dir, so a stray file lands there)
- *   - output: the text appended to GITHUB_OUTPUT; calls: one entry per gh/sleep call
- *   - cwdFiles: the names in the work dir afterwards (only when cwd is the work dir)
+ *   - output: the text appended to GITHUB_OUTPUT; calls: one entry per gh call
  */
 export function runStep(block, { env = {}, compare, compareMain, cwd } = {}) {
   const bash = requireBash();
@@ -187,7 +160,7 @@ export function runStep(block, { env = {}, compare, compareMain, cwd } = {}) {
     fs.writeFileSync(ghOutput, '');
     const stepEnv = { ...process.env };
     for (const key of Object.keys(stepEnv)) {
-      if (/^(GITHUB_|RUNNER_|STUB_)/.test(key) || ['REPO', 'SHA', 'HEAD_REPO', 'REF', 'GH_TOKEN', 'EVENT', 'BASE', 'HEAD'].includes(key)) delete stepEnv[key];
+      if (/^(GITHUB_|RUNNER_|STUB_)/.test(key) || ['REPO', 'REF', 'GH_TOKEN', 'EVENT', 'BASE', 'HEAD'].includes(key)) delete stepEnv[key];
     }
     Object.assign(stepEnv, env, {
       BASH_ENV: posix(bashEnv),
@@ -218,7 +191,6 @@ export function runStep(block, { env = {}, compare, compareMain, cwd } = {}) {
       stderr: r.stderr ?? '',
       output: fs.readFileSync(ghOutput, 'utf-8').replace(/\r/g, ''),
       calls: fs.readFileSync(log, 'utf-8').replace(/\r/g, '').split('\n').filter(Boolean),
-      cwdFiles: cwd === undefined ? fs.readdirSync(work) : [],
     };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

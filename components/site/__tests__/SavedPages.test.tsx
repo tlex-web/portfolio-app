@@ -2,8 +2,10 @@ import { render, screen, within } from '@testing-library/react';
 import SavedPages from '../SavedPages';
 import { savedPageCatalog } from '@/lib/saved-pages';
 import { site } from '@/data/site';
-import { photoViews } from '@/lib/photos/view-model';
+import { regionById, regionOfPhoto, regionPhotoViews, regions } from '@/lib/regions';
 import { projects } from '@/data/projects';
+import { SOURCES_PAGE } from '@/data/source-credits';
+import { SLUGS } from '../../../e2e/helpers/photo-fixtures';
 
 /**
  * The offline saved-pages island (D-12; 12-UI-SPEC E11): checking, populated,
@@ -11,8 +13,17 @@ import { projects } from '@/data/projects';
  * slugs or titles beyond the approved copy.
  */
 
-const catalog = savedPageCatalog({ nav: site.nav, photos: photoViews, projects });
-const firstPhoto = photoViews[0];
+// Built as app/(site)/offline/page.tsx builds it (17 D-22): region ids and names, every published photo, then /sources.
+const photoSource = regions.flatMap((r) => regionPhotoViews(r.id));
+const catalog = savedPageCatalog({
+  nav: site.nav,
+  regions: regions.map(({ id, name }) => ({ id, name })),
+  photos: photoSource,
+  projects,
+  pages: [SOURCES_PAGE],
+});
+const seededPhoto = photoSource.find((view) => view.slug === SLUGS.matterhornFromZermatt)!;
+const seededRegion = regionById(regionOfPhoto(seededPhoto.id)!)!;
 const roadmap = site.nav.find((item) => item.href === '/roadmap')!;
 const ORIGIN = window.location.origin;
 
@@ -64,7 +75,7 @@ describe('SavedPages', () => {
     stubCaches({
       'static-x': [`${ORIGIN}/offline`, `${ORIGIN}/_next/static/chunk.js`],
       'dynamic-x': [
-        `${ORIGIN}/photos/${firstPhoto.slug}`,
+        `${ORIGIN}/photos/${seededPhoto.slug}`,
         `${ORIGIN}/roadmap`,
         `${ORIGIN}/roadmap?view=1`,
         `${ORIGIN}/nope`,
@@ -77,13 +88,42 @@ describe('SavedPages', () => {
     expect(links).toHaveLength(2);
     expect(links[0]).toHaveAttribute('href', '/roadmap');
     expect(links[0]).toHaveTextContent(roadmap.label);
-    expect(links[1]).toHaveAttribute('href', `/photos/${firstPhoto.slug}`);
-    expect(links[1]).toHaveTextContent(firstPhoto.title);
+    expect(links[1]).toHaveAttribute('href', `/photos/${seededPhoto.slug}`);
+    expect(links[1]).toHaveTextContent(seededPhoto.title);
     expect(within(links[1]).getByText('Photograph')).toBeInTheDocument();
     expect(screen.queryByText(CHECKING)).not.toBeInTheDocument();
 
     const region = screen.getByRole('region', { name: 'Saved on this device' });
     expect(region.textContent).not.toMatch(/https?:|\/photos\/|\/roadmap|\/offline|_next/);
+  });
+
+  it("lists a cached region page between the nav and photo rows, named from data and labelled 'Region' (D-22)", async () => {
+    const regionPath = `/photos/regions/${seededRegion.id}`;
+    stubCaches({
+      'dynamic-x': [
+        `${ORIGIN}/photos/${seededPhoto.slug}`,
+        `${ORIGIN}${regionPath}/`,
+        `${ORIGIN}${regionPath}?x=1`,
+        `${ORIGIN}/photos/regions/nowhere`,
+        `${ORIGIN}/roadmap`,
+      ],
+    });
+    render(<SavedPages catalog={catalog} />);
+
+    const list = await screen.findByRole('list');
+    const links = within(list).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/roadmap',
+      regionPath,
+      `/photos/${seededPhoto.slug}`,
+    ]);
+    expect(links[1]).toHaveTextContent(seededRegion.name);
+    expect(within(links[1]).getByText('Region')).toBeInTheDocument();
+    expect(links[1]).toHaveClass('flex', 'min-h-12', 'items-center', 'hover:bg-surface-overlay');
+    expect(within(links[2]).getByText('Photograph')).toBeInTheDocument();
+
+    const region = screen.getByRole('region', { name: 'Saved on this device' });
+    expect(region.textContent).not.toMatch(/https?:|\/photos\/|\/roadmap|nowhere|\?x=/);
   });
 
   it('rows are at least 48 px link rows with line rules that hover to surface-overlay, and no count is shown', async () => {

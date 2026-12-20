@@ -1,8 +1,13 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { site } from '@/data/site';
-import { buildPhotoViews } from '@/lib/photos/view-model';
+import { regionHref } from '@/lib/photos/routes';
+import { regionHeading, regionPhotoViews, regionsWestToEast } from '@/lib/regions';
 import { ROUTES } from './routes';
 import { tabReachesLinks } from './helpers/engine';
+
+// Photos are selected explicitly per region (regionPhotoViews(id)), never through a
+// no-argument series build (18-RESEARCH Pitfall 8); index lookups are positions in that
+// region's series (DEM ascending, ties by id), not photo identities.
 
 /**
  * Keyboard-only flows (VERIFY-02, D-22; 12-UI-SPEC "Keyboard paths the D-22
@@ -38,7 +43,6 @@ function route(path: string): string {
   return entry[0];
 }
 
-const views = buildPhotoViews();
 /** The full photo page in the shared list: the first photo, the lightbox's opener. */
 const PHOTO_PATH = ROUTES.find(([p]) => p.startsWith('/photos/'))?.[0];
 
@@ -201,60 +205,109 @@ test.describe('Navigation by keyboard (mobile menu, 375)', () => {
   });
 });
 
-test.describe('Photo map and lightbox by keyboard (1440)', () => {
+/**
+ * The Alps overview by keyboard (18-22; REGION-01, PHOTO-06 successor of the
+ * map walk, which Tabbed the view switcher and the map targets). /photos has
+ * no controls of its own now: after the chrome, Tab reaches the overview
+ * sheet margin's one link (its Source credit, 18-23), then the region rows
+ * west to east (the overview's keyboard path; the sheet's markers, 18-23, take
+ * no focus, so the walk never stops on one), then the footer, then the end of
+ * the page. Enter on the Zermatt row opens its region page.
+ */
+test.describe('Overview by keyboard (1440)', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  const MAP = 'Map of the photo locations';
-  const LIST = 'Photo locations, lowest first';
-  const mapLinks = (page: Page) =>
-    page.getByRole('region', { name: MAP }).getByRole('list', { name: LIST }).getByRole('link');
-  const segment = (page: Page, name: 'Map' | 'Grid' | 'Carousel') =>
-    page.getByRole('group', { name: 'View' }).getByRole('button', { name, exact: true });
+  const regions = regionsWestToEast();
+  const rows = (page: Page) =>
+    page.getByRole('list', { name: 'Regions, west to east' }).locator('a[data-region-row]');
 
-  /** Chrome, the view switcher, then the map's photo targets in altitude order. */
-  function mapStops(page: Page): Stop[] {
-    return [
+  test('Tab from the top of /photos reaches the region rows in order, then the footer; Enter on the Zermatt row opens its region page', async ({
+    page,
+    browserName,
+  }) => {
+    await page.goto(route('/photos'));
+    await expect(rows(page)).toHaveCount(regions.length);
+    const rowStops = regions.map((r, i) =>
+      link(rows(page).nth(i), `the region row ${regionHeading(r)}`)
+    );
+    // The overview sheet's margin (18-23): its Source credit is the sheet's only tab stop.
+    const marginSource = link(
+      page.locator('figcaption[data-sheet-margin]').getByRole('link', {
+        name: 'Copernicus DEM GLO-90',
+        exact: true,
+      }),
+      'the overview margin Source link'
+    );
+    // WebKit: the rows are links, so the walk drops them and the next Tab after the
+    // chrome's last control ends the page (no non-link control hides among them).
+    await walk(page, browserName, [
       ...chromeStops(page),
-      control(segment(page, 'Map'), 'the Map segment'),
-      control(segment(page, 'Grid'), 'the Grid segment'),
-      control(segment(page, 'Carousel'), 'the Carousel segment'),
-      ...views.map((v, i) =>
-        link(mapLinks(page).nth(i), `the map target ${v.title}, ${v.altitudeLabel}`)
-      ),
-    ];
-  }
-
-  test('Tab reaches the view switcher, then the map targets in altitude order, then the footer', async ({
-    page,
-    browserName,
-  }) => {
-    await page.goto(route('/photos'));
-    await expect(mapLinks(page)).toHaveCount(views.length);
-    for (const [i, v] of views.entries()) {
-      await expect(mapLinks(page).nth(i)).toHaveAccessibleName(`${v.title}, ${v.altitudeLabel}`);
-    }
-    // WebKit: the targets are links, so the walk stops at the Carousel segment
-    // and the next Tab ends the page (no non-link control hides among them).
-    await walk(page, browserName, [...mapStops(page), ...(await footerStops(page))]);
+      marginSource,
+      ...rowStops,
+      ...(await footerStops(page)),
+    ]);
     await expectEndOfPage(page);
-  });
 
-  test('Enter on a map target opens the lightbox on Close photo; Tab stays inside; arrows step; Escape returns focus', async ({
+    if (!tabReachesLinks(browserName)) {
+      test.info().annotations.push({
+        type: 'webkit',
+        description: 'Tab never focuses a link in WebKit off Linux; Enter on a row runs in Chromium, Firefox and Linux WebKit',
+      });
+      return;
+    }
+
+    // Enter on the first row (Zermatt, the westernmost) by keys alone, from a fresh load.
+    expect(regions[0].id).toBe('zermatt');
+    await page.goto(route('/photos'));
+    const zermatt = rows(page).first();
+    await waitForHydration(zermatt);
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press('Tab');
+      if (await zermatt.evaluate((el) => el === document.activeElement)) break;
+    }
+    await expect(zermatt, 'Tab reaches the Zermatt row').toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`${regionHref('zermatt')}$`));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(regionHeading(regions[0]));
+  });
+});
+
+/**
+ * The lightbox from a region page by keyboard (18-21; PHOTO-06 successor of the
+ * map-target walk, which opened the lightbox from /photos). The region page is
+ * where a photo opens from now: Tab reaches the sequence head ('Skip to next
+ * region'), the next Tab the first figure's link, and Enter opens the lightbox
+ * over the region page. Positions come from regionPhotoViews('zermatt').
+ */
+test.describe('Region page and lightbox by keyboard (1440)', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  const series = regionPhotoViews('zermatt');
+  const REGION_PATH = route('/photos/regions/zermatt');
+  const figureLink = (page: Page, slug: string) =>
+    page.locator(`li[data-sequence-item="${slug}"] [data-photo-id="${slug}"]`);
+  const sequenceHead = (page: Page) =>
+    page
+      .locator('section[data-region-sequence]')
+      .getByRole('link', { name: 'Skip to next region', exact: true });
+
+  test('Enter on a figure link opens the lightbox on Close photo; Tab stays inside; arrows step; Escape returns focus', async ({
     page,
     browserName,
   }) => {
-    expect(PHOTO_PATH, 'the shared list has the photo page').toBe(`/photos/${views[0].slug}`);
-    await page.goto(route('/photos'));
-    const opener = mapLinks(page).nth(0);
+    expect(series.length, 'the arrows need two photos').toBeGreaterThanOrEqual(2);
+    expect(PHOTO_PATH, 'the shared list has the first Zermatt photo page').toBe(
+      `/photos/${series[0].slug}`
+    );
+    await page.goto(REGION_PATH);
+    const opener = figureLink(page, series[0].slug);
     await waitForHydration(opener);
     await expect(opener).toHaveAttribute('href', PHOTO_PATH!);
 
-    await walk(page, browserName, mapStops(page).slice(0, -(views.length - 1)));
     if (!tabReachesLinks(browserName)) {
-      // No Tab reaches the map target (a link) in WebKit with Safari's
-      // conventions (Windows, macOS; helpers/engine.ts), so the lightbox cannot
-      // be opened from the keyboard there; the walk above checked the controls
-      // up to the Carousel segment. Linux WebKit (CI) runs every step (12-23).
+      // The sequence head and the figure are links, which no Tab reaches in WebKit with
+      // Safari's conventions (Windows, macOS; helpers/engine.ts), so the lightbox cannot be
+      // opened from the keyboard there. Linux WebKit (CI) runs every step (12-23).
       test.info().annotations.push({
         type: 'webkit',
         description: 'Tab never focuses a link in WebKit off Linux; dialog steps run in Chromium, Firefox and Linux WebKit',
@@ -262,12 +315,22 @@ test.describe('Photo map and lightbox by keyboard (1440)', () => {
       return;
     }
 
-    await expect(opener).toBeFocused();
+    // Tab through the chrome, the header band and the plate key to the sequence head,
+    // then one more Tab to the first figure (nothing focusable sits between them).
+    const head = sequenceHead(page);
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press('Tab');
+      if (await head.evaluate((el) => el === document.activeElement)) break;
+    }
+    await expect(head, 'Tab reaches the sequence head').toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(opener, 'the next Tab reaches the first figure link').toBeFocused();
+
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 20000 });
     await expect(page).toHaveURL(new RegExp(`${PHOTO_PATH}$`));
-    await expect(dialog).toHaveAccessibleName(views[0].title);
+    await expect(dialog).toHaveAccessibleName(series[0].title);
     await expect(dialog.getByRole('button', { name: 'Close photo', exact: true })).toBeFocused();
 
     // Modal: 12 Tab and 12 Shift+Tab presses keep focus inside, and it moves.
@@ -290,19 +353,19 @@ test.describe('Photo map and lightbox by keyboard (1440)', () => {
       expect(seen.size, `${key} moves focus between the dialog's controls`).toBeGreaterThan(1);
     }
 
-    // The arrow keys step between photos, inside the same dialog.
+    // The arrow keys step through the region's series, inside the same dialog.
     await page.keyboard.press('ArrowRight');
-    await expect(page).toHaveURL(new RegExp(`/photos/${views[1].slug}$`));
-    await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(views[1].title);
+    await expect(page).toHaveURL(new RegExp(`/photos/${series[1].slug}$`));
+    await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(series[1].title);
     await page.keyboard.press('ArrowLeft');
-    await expect(page).toHaveURL(new RegExp(`/photos/${views[0].slug}$`));
-    await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(views[0].title);
+    await expect(page).toHaveURL(new RegExp(`/photos/${series[0].slug}$`));
+    await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(series[0].title);
     expect(await focusInDialog()).toBe(true);
 
-    // Escape closes it, and focus is back on the target that opened it.
+    // Escape closes it, and focus is back on the figure link of the photo shown.
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page).toHaveURL(/\/photos$/);
+    await expect(page).toHaveURL(new RegExp(`${REGION_PATH}$`));
     await expect(opener).toBeFocused();
   });
 });

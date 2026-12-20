@@ -5,10 +5,10 @@ on:
     branches: [main, develop, 'ci/**']
   pull_request:
     branches: [main, develop]
-  # The skip-marker relay (D-06) dispatches this workflow for a PR head that
-  # GitHub skipped. No inputs: the relay passes the ref. No paths or
-  # paths-ignore filter on any trigger (check-ci-gate.mjs rules 8 and 9).
-  workflow_dispatch:
+  # No paths or paths-ignore filter on any trigger (check-ci-gate.mjs rules 8
+  # and 9). A head commit with a GitHub skip marker starts no run, so CI OK
+  # stays pending and the pull request stays blocked until a commit without
+  # one is pushed (GUARD-08).
 
 permissions:
   contents: read
@@ -54,7 +54,6 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" = workflow_dispatch ]; then BASE=main; fi
           # An empty or all-zero base (a new branch) leaves nothing to compare.
           if [ -z "$BASE" ] || [ -z "${BASE//0/}" ]; then
             echo "No base commit to compare against; running the full CI."
@@ -64,8 +63,8 @@ jobs:
           # The previous tip covers only this push: a docs-only commit on top of
           # a failed or cancelled code push would skip the heavy jobs over
           # untested code. So a push to any branch but main compares with its
-          # merge-base with main, as the dispatch does. main keeps the previous
-          # tip, because main moves only by merged PRs that CI OK gated.
+          # merge-base with main. main keeps the previous tip, because main
+          # moves only by merged PRs that CI OK gated.
           if [ "$EVENT" = push ] && [ "$REF" != refs/heads/main ]; then BASE=main; fi
           compare="$RUNNER_TEMP/compare.json"
           if ! gh api "repos/$REPO/compare/$BASE...$HEAD" > "$compare"; then
@@ -85,9 +84,9 @@ jobs:
           grep '^docs_only=' "$RUNNER_TEMP/classify.txt" >> "$GITHUB_OUTPUT"
 
   # Job budgets (13 WR-05) sit well above the observed runs (lint about 1.5 min,
-  # unit tests 2, build 1.2, security audit 1, dependency review a few seconds)
-  # and well under the skip relay's 100-minute wait, so a hung step fails CI OK
-  # instead of holding it pending for GitHub's 360-minute default.
+  # unit tests 2, build 1.2, security audit 1, dependency review a few seconds).
+  # They make a hung step fail CI OK instead of holding it pending for GitHub's
+  # 360-minute default.
   # check-ci-gate.mjs rule 16 requires a timeout-minutes on every job.
   lint-and-typecheck:
     name: Lint and Type Check
@@ -156,6 +155,16 @@ jobs:
           name: codecov-umbrella
           fail_ci_if_error: false
 
+  # One leg per Playwright engine since Phase 17 (D-25): the single job running
+  # all three engines took 27-40 minutes, and the region and photo routes would
+  # push it past 45. The legs run in parallel, so the wall-clock time is the
+  # slowest leg. The job name stays literal (check-ci-gate.mjs rule 18 forbids
+  # an expression in a job name); GitHub appends the matrix value itself, so
+  # the checks read "E2E Tests (chromium)", "E2E Tests (firefox)" and
+  # "E2E Tests (webkit)". fail-fast is off so a red leg does not cancel the
+  # others and one run shows every engine. needs.e2e-tests.result is the
+  # aggregate of every leg (any failed leg makes it "failure"), so ci-ok.needs
+  # and the IN(...) list in scripts/ci/ci-ok.jq keep the one id unchanged.
   e2e-tests:
     name: E2E Tests
     runs-on: ubuntu-latest
@@ -164,6 +173,10 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, firefox, webkit]
     # The image carries the browsers and their system packages, so nothing comes from
     # the Ubuntu mirrors: 'playwright install --with-deps' once spent 55 of this job's
     # 60 minutes on them (run 42223932292). The tag must equal the lockfile
@@ -188,8 +201,11 @@ jobs:
         run: npm ls --depth=0
 
       - name: Run Playwright tests
-        run: npx playwright test --project=chromium --project=firefox --project=webkit --fail-on-flaky-tests
+        run: npx playwright test --project="$PW_PROJECT" --fail-on-flaky-tests
         env:
+          # The matrix value reaches the shell through env only, never as an
+          # expression inside the run block (substituted before the shell runs).
+          PW_PROJECT: ${{ matrix.project }}
           # The container runs as root and Actions points HOME at a directory the runner
           # user owns; Firefox refuses to start as root with a HOME it does not own.
           HOME: /root
@@ -201,7 +217,9 @@ jobs:
         uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: playwright-report
+          # One artifact per leg: upload-artifact rejects a second artifact
+          # with the same name in one run.
+          name: playwright-report-${{ matrix.project }}
           path: playwright-report/
           retention-days: 30
 

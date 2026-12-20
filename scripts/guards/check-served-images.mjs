@@ -21,7 +21,11 @@
  *                           (case-insensitive) anywhere in the repo, minus
  *                           scripts/guards/__selftest__/**; the
  *                           metadata-call rule reads tracked scripts/photos,
- *                           scripts/terrain and scripts/media sources
+ *                           scripts/terrain and scripts/media sources; the
+ *                           telemetry rule reads git ls-files -co
+ *                           --exclude-standard (tracked plus untracked files
+ *                           no ignore rule covers) and every file under
+ *                           public/, ignored ones included (D-21)
  *   fixture mode (--root):  recursive walk of <dir> (fixtures are not a git repo)
  *
  * Rules (each violation prints one line `<posix rel path> <rule>: <detail>`):
@@ -39,15 +43,17 @@
  *                    ©xyz or loci box, a box outside the whitelist, metadata
  *                    items in ilst, non-zero mvhd/tkhd/mdhd times, anything but
  *                    exactly one video track; under public/ also a size above
- *                    1,572,864 bytes (MAX_CLIP_BYTES, 1.5 MiB). An MP4 holding
- *                    the XMP byte markers fails the metadata rule
+ *                    1,572,864 bytes (1.5 MiB), or above the clip's own cap for
+ *                    a name in OWN_CAP_BYTES directly in public/media/ (the
+ *                    drone loop: 3,735,552 bytes, 19 D-12). An MP4 holding the
+ *                    XMP byte markers fails the metadata rule
  *   - hash-name:     a file in public/terrain/, public/images/photos/ or
  *                    public/media/ is not named
  *                    <name>.<10 hex>.<png|svg|avif|webp|jpg|mp4>, or the hex is
  *                    not the first 10 of sha256 over its bytes
  *   - orphan:        a file in those directories that no generated manifest
  *                    lists (data/generated/image-manifest.ts, terrain.ts,
- *                    media-manifest.ts)
+ *                    media-manifest.ts, plates.ts, overview.ts)
  *   - missing:       a manifest URL whose file is not in the scanned set (URLs
  *                    are read from quoted strings only, so a header comment that
  *                    names a directory is not an entry)
@@ -59,6 +65,10 @@
  *                    sharp method that keeps or writes metadata (withMetadata,
  *                    keepMetadata, keepExif, withExif, withExifMerge, keepXmp,
  *                    withXmp)
+ *   - telemetry:     a drone, camera or GPS sidecar or track (DATA-15, D-20):
+ *                    .srt .lrf .dat .lrv .thm, a standalone .xmp, .gpx .kml
+ *                    .kmz .nmea .igc .fit .tcx (case-insensitive); .geojson is
+ *                    allowed
  *
  * Usage:
  *   node scripts/guards/check-served-images.mjs [--root <dir>]
@@ -80,9 +90,20 @@ const IMAGE_EXT = new Set(['.jpg', '.jpeg', '.jfif', '.png', '.webp', '.avif', '
 // Video (D-27): only MP4 is served; every other container fails wherever it is tracked.
 const VIDEO_EXT = new Set(['.mp4', '.m4v', '.mov', '.webm', '.mkv', '.3gp']);
 const SERVED_VIDEO_EXT = '.mp4';
-// Equal to MAX_CLIP_BYTES in data/schemas/media-manifest.ts (1.5 MiB, 11-RESEARCH Q4).
+// Byte caps (11-RESEARCH Q4, 19 D-12): 1.5 MiB for an MP4 under public/, and an own
+// cap for a clip named here. These are the guard's own literals, never imported from
+// data/schemas/media-manifest.ts, so raising a cap there alone fails. A row in
+// data/__tests__/media-manifest.test.ts pins both files to the same numbers.
 const MAX_CLIP_BYTES = 1_572_864;
+const OWN_CAP_BYTES = new Map([['saalfelden-loop', 3_735_552]]);
+const MEDIA_CLIP = /^public\/media\/([a-z0-9-]+)\.[0-9a-f]{10}\.mp4$/;
 const PATHSPECS = [...IMAGE_EXT, ...VIDEO_EXT].map((ext) => `:(icase)*${ext}`);
+// Telemetry (DATA-15, D-20): DJI sidecars and flight logs (.srt .lrf .dat), GoPro
+// previews and thumbnails (.lrv .thm), standalone XMP sidecars (Lightroom writes
+// GPS there) and GPS tracks (.gpx .kml .kmz .nmea .igc .fit .tcx). Each can carry
+// a take-off location. GeoJSON stays allowed: Phase 16 may use it for map data.
+const TELEMETRY_EXT = new Set(['.srt', '.lrf', '.dat', '.lrv', '.thm', '.xmp', '.gpx', '.kml', '.kmz', '.nmea', '.igc', '.fit', '.tcx']);
+const TELEMETRY_PATHSPECS = [...TELEMETRY_EXT].map((ext) => `:(icase)*${ext}`);
 const SELFTEST_PREFIX = 'scripts/guards/__selftest__/';
 const HASHED_DIRS = ['public/terrain/', 'public/images/photos/', 'public/media/'];
 const HASH_NAME = /^[a-z0-9-]+\.([0-9a-f]{10})\.(png|svg|avif|webp|jpg|mp4)$/;
@@ -92,6 +113,9 @@ const MANIFESTS = [
   { file: 'data/generated/image-manifest.ts', regex: /(?<=['"])\/images\/photos\/[^'"]+(?=['"])/g },
   { file: 'data/generated/terrain.ts', regex: /(?<=['"])\/terrain\/[^'"]+(?=['"])/g },
   { file: 'data/generated/media-manifest.ts', regex: /(?<=['"])\/media\/[^'"]+(?=['"])/g },
+  { file: 'data/generated/plates.ts', regex: /(?<=['"])\/terrain\/[^'"]+(?=['"])/g },
+  // The Alps overview (16-15): a server-only module, but its contour file is served from public/terrain/.
+  { file: 'data/generated/overview.ts', regex: /(?<=['"])\/terrain\/[^'"]+(?=['"])/g },
 ];
 const METADATA_CALL = /\.\s*(withMetadata|keepMetadata|keepExif|withExif|withExifMerge|keepXmp|withXmp)\s*\(/g;
 const METADATA_MARKERS = [
@@ -147,10 +171,21 @@ function gitLsFiles(root, pathspecs) {
   return out.split('\0').filter(Boolean);
 }
 
+/**
+ * Tracked plus untracked-but-not-ignored paths matching the pathspecs, via
+ * git ls-files -z -co --exclude-standard (D-21). Throws on git failure like
+ * gitLsFiles, so a repo git cannot list is never a silent pass.
+ */
+function gitLsFilesVisible(root, pathspecs) {
+  const out = execFileSync('git', ['ls-files', '-z', '-co', '--exclude-standard', '--', ...pathspecs], { cwd: root, encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 });
+  return out.split('\0').filter(Boolean);
+}
+
 const isImage = (rel) => IMAGE_EXT.has(path.extname(rel).toLowerCase());
 const isVideo = (rel) => VIDEO_EXT.has(path.extname(rel).toLowerCase());
+const isTelemetry = (rel) => TELEMETRY_EXT.has(path.extname(rel).toLowerCase());
 
-/** Image, video and script paths in scope, relative to root. Throws when git fails (never a silent pass). */
+/** Image, video, script and telemetry paths in scope, relative to root. Throws when git fails (never a silent pass). */
 function collect(root, fixture) {
   if (fixture) {
     const all = walk(root).map((full) => toPosix(path.relative(root, full)));
@@ -158,6 +193,7 @@ function collect(root, fixture) {
       images: all.filter(isImage),
       videos: all.filter(isVideo),
       scripts: all.filter((rel) => SCRIPT_DIRS.some((d) => rel.startsWith(d)) && SCRIPT_EXT.test(rel)),
+      telemetry: all.filter(isTelemetry),
     };
   }
   const inScope = (rel) => !rel.startsWith(SELFTEST_PREFIX) && fs.existsSync(path.join(root, rel));
@@ -166,12 +202,29 @@ function collect(root, fixture) {
     images: tracked.filter(isImage),
     videos: tracked.filter(isVideo),
     scripts: gitLsFiles(root, SCRIPT_DIRS).filter((rel) => SCRIPT_EXT.test(rel) && inScope(rel)),
+    telemetry: repoTelemetry(root, inScope),
   };
+}
+
+/**
+ * Telemetry in repo mode (D-21): what git would show (tracked, including a
+ * `git add -f` under the ignored originals folders, plus untracked files no
+ * ignore rule covers) and every file under public/, ignored ones included,
+ * because `next start` serves them. Ignored, untracked originals are skipped by
+ * --exclude-standard; there is no other originals exception (A-15-12).
+ */
+function repoTelemetry(root, inScope) {
+  const listed = gitLsFilesVisible(root, TELEMETRY_PATHSPECS);
+  const served = walk(path.join(root, 'public')).map((full) => toPosix(path.relative(root, full)));
+  return [...new Set([...listed, ...served])].filter((rel) => isTelemetry(rel) && inScope(rel));
 }
 
 const isSvg = (rel) => path.extname(rel).toLowerCase() === '.svg';
 const underPublic = (rel) => rel.startsWith('public/');
 const hashedDir = (rel) => HASHED_DIRS.find((d) => rel.startsWith(d) && !rel.slice(d.length).includes('/'));
+
+/** The byte cap of one MP4 under public/: its own only for that exact hashed name directly in public/media/. */
+const clipCap = (rel) => OWN_CAP_BYTES.get(MEDIA_CLIP.exec(rel)?.[1]) ?? MAX_CLIP_BYTES;
 
 /** Metadata, size and orientation rules for one raster file. */
 async function checkRaster(rel, bytes, violations) {
@@ -212,7 +265,7 @@ function checkVideo(rel, bytes, violations) {
     violations.push(`${rel} video-format: only MP4 is served (${path.extname(rel)})`);
     return;
   }
-  const opts = underPublic(rel) ? { maxBytes: MAX_CLIP_BYTES } : {};
+  const opts = underPublic(rel) ? { maxBytes: clipCap(rel) } : {};
   for (const problem of checkMp4(bytes, opts)) violations.push(`${rel} video: ${problem}`);
   const found = VIDEO_MARKERS.filter(({ bytes: marker }) => bytes.includes(marker)).map(({ label }) => `${label} marker in bytes`);
   if (found.length) violations.push(`${rel} metadata: ${found.join(', ')}`);
@@ -296,6 +349,10 @@ async function main() {
 
   for (const rel of [...scope.scripts].sort()) {
     checkScript(rel, fs.readFileSync(path.join(root, rel), 'utf-8'), violations);
+  }
+
+  for (const rel of [...scope.telemetry].sort()) {
+    violations.push(`${rel} telemetry: ${path.extname(rel)} is a drone, camera or GPS sidecar or track (DATA-15); delete it, never commit or serve it`);
   }
 
   for (const v of violations) console.log(v);

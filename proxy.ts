@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { projects } from '@/data/projects';
 import { site } from '@/data/site';
 import { EDGE_SECTION_HEADER, type EdgeSection } from '@/lib/edge-section';
-import { photoSlugs } from '@/lib/photos/view-model';
+import { LEGACY_VIEW_REGION, regionRouteIds } from '@/lib/photos/region-ids';
+import { photoRouteSlugs, regionHref } from '@/lib/photos/routes';
 
 /**
  * Known detail slugs per section (EDGE-01). A miss is decided here, before
@@ -11,7 +12,7 @@ import { photoSlugs } from '@/lib/photos/view-model';
  * the 07-23 STATE blocker), so unknown slugs never reach those pages.
  */
 const KNOWN: Record<EdgeSection, ReadonlySet<string>> = {
-  photos: new Set(photoSlugs),
+  photos: new Set(photoRouteSlugs),
   projects: new Set(projects.map((p) => p.slug)),
 };
 
@@ -23,6 +24,22 @@ const MISSING_PATH = '/__missing';
 
 /** Exactly two segments; /photos/<x>/opengraph-image and deeper paths pass through. */
 const DETAIL_PATH = /^\/(photos|projects)\/([^/]+)$/;
+
+/**
+ * A region page, exactly three segments (REGION-07, D-04, D-05): its OG card
+ * (/photos/regions/<id>/opengraph-image-<x>/card) and deeper paths pass
+ * through. The bare /photos/regions is two segments, a DETAIL_PATH miss on the
+ * slug 'regions'.
+ */
+const REGION_PATH = /^\/photos\/regions\/([^/]+)$/;
+
+/**
+ * The registry's region ids (T-17-01), matched by exact, case-sensitive
+ * equality on the raw path segment: /photos/regions/Zermatt is a miss. Read
+ * from the proxy-only lib/photos/region-ids.ts, never lib/photos/routes.ts,
+ * so the registry never reaches a client chunk (T-17-02).
+ */
+const KNOWN_REGIONS: ReadonlySet<string> = new Set(regionRouteIds);
 
 /**
  * The slug a 404 is rendered under (T-12-03). Next writes the URL it renders
@@ -185,13 +202,60 @@ export function buildCsp(nonce: string, url: URL, isDev: boolean): string {
   return `${directives.join('; ')};`;
 }
 
-export async function proxy(request: NextRequest): Promise<Response> {
-  const match = DETAIL_PATH.exec(request.nextUrl.pathname);
-  const section = match?.[1] as EdgeSection | undefined;
-  const miss = section !== undefined && match !== null && !KNOWN[section].has(match[2]);
+/**
+ * The section a path misses, and whether to fetch the neutral 404, or
+ * undefined for a path the proxy lets through (EDGE-01, D-04, D-05).
+ *
+ * An unknown region is a photos miss and always fetches the neutral 404: that
+ * fetch is /photos/_, a two-segment miss on NEUTRAL_SLUG, which is rewritten
+ * without another fetch, so there is no recursion. An unknown detail slug
+ * fetches it unless the slug is NEUTRAL_SLUG itself.
+ */
+function missedSection(pathname: string): { section: EdgeSection; neutral: boolean } | undefined {
+  const region = REGION_PATH.exec(pathname);
+  if (region) {
+    return KNOWN_REGIONS.has(region[1]) ? undefined : { section: 'photos', neutral: true };
+  }
+  const match = DETAIL_PATH.exec(pathname);
+  if (!match) return undefined;
+  const section = match[1] as EdgeSection;
+  return KNOWN[section].has(match[2]) ? undefined : { section, neutral: match[2] !== NEUTRAL_SLUG };
+}
 
-  if (miss && match[2] !== NEUTRAL_SLUG && canFetchNeutral(new URL(request.url).hostname)) {
-    const neutral = await neutral404(request, section);
+/**
+ * The retired gallery views that have a new home (18 D-03, PHOTO-06): the v2.0
+ * grid and carousel showed the Zermatt photos, so `/photos?view=grid` and
+ * `/photos?view=carousel` land on that region's page. `map` is absent on
+ * purpose: the Map was `/photos` itself, so `?view=map` stays on the overview.
+ */
+const LEGACY_VIEWS: ReadonlySet<string> = new Set(['grid', 'carousel']);
+
+/**
+ * The 308 target of a retired view URL, or null for any other request (18
+ * D-03, PHOTO-06; T-18-44, T-18-45). Only the path `/photos` with exactly one
+ * `view` parameter whose value is in LEGACY_VIEWS, compared exactly and
+ * case-sensitively as the retired view parameter did: `?view=map`, an unknown value, `GRID`, a
+ * repeated parameter or no parameter render the overview. The target is built
+ * fresh from the constant LEGACY_VIEW_REGION through regionHref, never from the
+ * request, so it carries no query and no hash and cannot be steered off-site.
+ */
+export function legacyViewRedirect(url: URL): URL | null {
+  if (url.pathname !== '/photos') return null;
+  const views = url.searchParams.getAll('view');
+  if (views.length !== 1 || !LEGACY_VIEWS.has(views[0])) return null;
+  return new URL(regionHref(LEGACY_VIEW_REGION), url);
+}
+
+export async function proxy(request: NextRequest): Promise<Response> {
+  // D-03: a permanent redirect, decided before anything else; a redirect
+  // renders no document, so it needs no CSP header or nonce.
+  const legacy = legacyViewRedirect(new URL(request.url));
+  if (legacy) return NextResponse.redirect(legacy, 308);
+
+  const missed = missedSection(request.nextUrl.pathname);
+
+  if (missed?.neutral && canFetchNeutral(new URL(request.url).hostname)) {
+    const neutral = await neutral404(request, missed.section);
     if (neutral) return neutral;
   }
 
@@ -210,8 +274,8 @@ export async function proxy(request: NextRequest): Promise<Response> {
   requestHeaders.set('Content-Security-Policy', csp);
 
   let response: NextResponse;
-  if (miss) {
-    requestHeaders.set(EDGE_SECTION_HEADER, section);
+  if (missed) {
+    requestHeaders.set(EDGE_SECTION_HEADER, missed.section);
     response = NextResponse.rewrite(new URL(MISSING_PATH, request.url), {
       request: { headers: requestHeaders },
     });

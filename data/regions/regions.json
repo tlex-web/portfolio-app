@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "regions": [
+    {
+      "id": "ortler",
+      "name": "Ortler",
+      "country": "IT",
+      "plate": "ortler",
+      "cover": "sam-20160717-120906",
+      "facts": [
+        {
+          "text": "The Ortler is the highest mountain in South Tyrol and the main peak of the Ortler Alps.",
+          "source": "https://en.wikipedia.org/wiki/Ortler"
+        }
+      ]
+    },
+    {
+      "id": "saalfelden",
+      "name": "Saalfelden",
+      "country": "AT",
+      "plate": "saalfelden",
+      "cover": "dji-20260919-162232",
+      "loop": {
+        "clip": "saalfelden-loop",
+        "title": "Castle below pale peaks, slow orbit",
+        "description": "A white castle with a square tower stands on a forested hillside below pale, rocky peaks. The camera drifts slowly sideways and back, and the peaks shift sideways above the castle."
+      },
+      "facts": [
+        {
+          "text": "Saalfelden am Steinernen Meer is a town in the Zell am See district of the Austrian state of Salzburg, in the historic Pinzgau region.",
+          "source": "https://en.wikipedia.org/wiki/Saalfelden"
+        },
+        {
+          "text": "The Steinernes Meer, the karst plateau in the town's full name, is part of the Berchtesgaden Alps.",
+          "source": "https://en.wikipedia.org/wiki/Steinernes_Meer"
+        }
+      ]
+    },
+    {
+      "id": "zermatt",
+      "name": "Zermatt",
+      "country": "CH",
+      "plate": "matterhorn",
+      "cover": "img-0605",
+      "facts": [
+        {
+          "text": "Zermatt lies at the head of the Matter Valley in the Swiss canton of Valais.",
+          "source": "https://en.wikipedia.org/wiki/Zermatt"
+        },
+        {
+          "text": "The town bans combustion-engine cars, apart from some emergency, municipal and permitted vehicles, and most visitors arrive by rack railway.",
+          "source": "https://en.wikipedia.org/wiki/Zermatt"
+        }
+      ]
+    }
+  ]
+}

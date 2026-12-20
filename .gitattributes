@@ -7,9 +7,21 @@ data/photos/exif-sidecar.json text eol=lf
 data/terrain/source/source.json text eol=lf
 data/generated/terrain.ts text eol=lf
 data/generated/precache.json text eol=lf
+# Plate registry and every plate's sheet (15-04): plates.ts is byte-compared too.
+data/terrain/plates.json text eol=lf
+data/generated/plates.ts text eol=lf
+data/generated/home-plate.ts text eol=lf
+# The Alps overview module (16-15): build-terrain --check byte-compares it too.
+data/generated/overview.ts text eol=lf
+# Plate and overview source records (16 IN-07): the builds parse them and their
+# sha256 fields name the PNG bytes, so keep LF everywhere like the source above.
+data/terrain/plates/**/source.json text eol=lf
+data/terrain/overview/source.json text eol=lf
 public/terrain/*.svg text eol=lf
 # 16-bit PNGs: never touch the bytes (source sha256 and hashed file names).
 data/terrain/source/*.png binary
+data/terrain/plates/**/*.png binary
+data/terrain/overview/*.png binary
 public/terrain/*.png binary
 # Lossy hillshade posters (08-06): hashed by their bytes, never normalised.
 public/terrain/*.avif binary
@@ -22,6 +34,8 @@ public/images/photos/* binary
 
 # Typed photo facts (08-08): photos:build --check byte-compares this with a fresh build.
 data/generated/photos.ts text eol=lf
+# The Home waypoints' facts (16-05), photos:build's second output, compared the same way.
+data/generated/home-photos.ts text eol=lf
 
 # Served-image guard fixtures (08-09): hashed names and planted EXIF/XMP must keep
 # their exact bytes, so no fixture file is ever EOL-normalised.
@@ -45,3 +59,8 @@ public/media/* binary
 # their OFL texts keep their exact bytes on every checkout.
 lib/og/fonts/*.ttf binary
 lib/og/fonts/*.txt text eol=lf
+
+# Open Graph card routes (18-01): Turbopack hashes each card file's bytes into the
+# og:image query (?<16 hex>), so a CRLF checkout under core.autocrlf=true would give
+# Windows builds a different query than CI and production. Keep LF everywhere.
+app/**/opengraph-image.tsx text eol=lf

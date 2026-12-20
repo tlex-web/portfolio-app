@@ -29,13 +29,16 @@ import {
   buildCsp,
   canFetchNeutral,
   config,
+  legacyViewRedirect,
   NEUTRAL_SLUG,
   NEUTRAL_TIMEOUT_MS,
   proxy,
 } from '../../proxy';
 import { projects } from '@/data/projects';
 import { site } from '@/data/site';
-import { photoSlugs } from '@/lib/photos/view-model';
+import { LEGACY_VIEW_REGION, regionRouteIds } from '@/lib/photos/region-ids';
+import { publishedSlugs } from '@/lib/photos/view-model';
+import { SLUGS } from '../../e2e/helpers/photo-fixtures';
 
 const NONCE = 'bm9uY2U=';
 const UPGRADE = 'upgrade-insecure-requests';
@@ -239,7 +242,7 @@ describe('proxy(): unknown-slug rewrite (EDGE-01)', () => {
   });
 
   it.each([
-    `/photos/${photoSlugs[0]}`,
+    `/photos/${SLUGS.matterhornFromZermatt}`,
     '/projects/box',
     '/photos/no-such-slug/opengraph-image',
     '/photos',
@@ -274,7 +277,7 @@ describe('proxy(): neutral 404 for a miss (T-12-03)', () => {
     });
 
   it('the neutral slug is no known slug in either section', () => {
-    expect(photoSlugs).not.toContain(NEUTRAL_SLUG);
+    expect(publishedSlugs).not.toContain(NEUTRAL_SLUG);
     expect(projects.map((p) => p.slug)).not.toContain(NEUTRAL_SLUG);
   });
 
@@ -518,6 +521,139 @@ describe('proxy(): the canonical host self-fetches with no Vercel variable set (
       expect(fetchMock).not.toHaveBeenCalled();
       expect(response.headers.get('x-middleware-rewrite')).toMatch(/\/__missing$/);
       expect(forwarded(response).get('x-edge-section')).toBe('photos');
+    }
+  );
+});
+
+describe('proxy(): region pages (D-04, D-05)', () => {
+  // A region miss is a photos miss (T-17-01): the neutral 404 is fetched as
+  // /photos/_ on an allowed host, and anything else gets the plain rewrite.
+  const HTML = '<!DOCTYPE html><html><body><main><h1>Page not found</h1></main></body></html>';
+  const neutralAnswer = () =>
+    new Response(HTML, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
+
+  it('serves the neutral /photos/_ 404 for an unknown region on a loopback host', async () => {
+    fetchMock.mockResolvedValue(neutralAnswer());
+    const response = await run('http://localhost:3000/photos/regions/nf-token', {
+      'sec-fetch-dest': 'document',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toBe(`http://localhost:3000/photos/${NEUTRAL_SLUG}`);
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe(HTML);
+    expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+  });
+
+  it('rewrites an unknown region to /__missing with x-edge-section=photos where the fetch is refused', async () => {
+    expect(canFetchNeutral(PROD_HOST)).toBe(false);
+    const response = await run(`https://${PROD_HOST}/photos/regions/nf-token`);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(response.headers.get('x-middleware-rewrite')).toMatch(/\/__missing$/);
+    expect(forwarded(response).get('x-edge-section')).toBe('photos');
+  });
+
+  it('knows the three registry regions', () => {
+    expect(regionRouteIds).toEqual(['ortler', 'saalfelden', 'zermatt']);
+  });
+
+  it.each(regionRouteIds)('passes the region page /photos/regions/%s through', async (id) => {
+    const response = await run(`https://${PROD_HOST}/photos/regions/${id}`);
+
+    expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('treats the bare /photos/regions as a photo-slug miss', async () => {
+    const response = await run(`https://${PROD_HOST}/photos/regions`);
+
+    expect(response.headers.get('x-middleware-rewrite')).toMatch(/\/__missing$/);
+    expect(forwarded(response).get('x-edge-section')).toBe('photos');
+  });
+
+  it("passes a region's OG card path (four segments) through untouched", async () => {
+    const response = await run(
+      `https://${PROD_HOST}/photos/regions/zermatt/opengraph-image-abc/card`
+    );
+
+    expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('matches a region id case-sensitively: /photos/regions/Zermatt is a miss', async () => {
+    const response = await run(`https://${PROD_HOST}/photos/regions/Zermatt`);
+
+    expect(response.headers.get('x-middleware-rewrite')).toMatch(/\/__missing$/);
+    expect(forwarded(response).get('x-edge-section')).toBe('photos');
+  });
+});
+
+describe('proxy(): legacy ?view= redirect (18 D-03, PHOTO-06; T-18-44, T-18-45)', () => {
+  // The retired grid and carousel URLs answer 308 to the Zermatt region page,
+  // built from the constant, with no query and no hash. Every other value
+  // (map, unknown, a wrong case, a repeated parameter, none) renders /photos.
+  const TARGET = `https://${PROD_HOST}/photos/regions/zermatt`;
+
+  it('the legacy region is a registry region', () => {
+    expect(LEGACY_VIEW_REGION).toBe('zermatt');
+    expect(regionRouteIds).toContain(LEGACY_VIEW_REGION);
+  });
+
+  it.each(['grid', 'carousel'])(
+    '/photos?view=%s answers 308 with Location /photos/regions/zermatt and no query',
+    async (view) => {
+      const response = await run(`https://${PROD_HOST}/photos?view=${view}`);
+
+      expect(response.status).toBe(308);
+      const location = response.headers.get('location') ?? '';
+      expect(location).toBe(TARGET);
+      expect(location).toMatch(/\/photos\/regions\/zermatt$/);
+      expect(location).not.toContain('?');
+      expect(response.headers.get('x-middleware-next')).toBeNull();
+      expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  );
+
+  it('drops every other parameter and the hash: /photos?view=grid&x=1#top', async () => {
+    const response = await run(`https://${PROD_HOST}/photos?view=grid&x=1#top`);
+
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe(TARGET);
+  });
+
+  it('keeps the request origin (a relative target, never an input host)', () => {
+    expect(String(legacyViewRedirect(new URL('http://localhost:3000/photos?view=carousel')))).toBe(
+      'http://localhost:3000/photos/regions/zermatt'
+    );
+  });
+
+  it.each([
+    ['?view=map', 'the Map was /photos itself'],
+    ['?view=xyz', 'an unknown value'],
+    ['?view=GRID', 'a wrong case'],
+    ['?view=Carousel', 'a wrong case'],
+    ['?view=grid&view=grid', 'a repeated parameter'],
+    ['?view=grid&view=carousel', 'a repeated parameter'],
+    ['?view=', 'an empty value'],
+    ['?view=%20grid', 'a padded value'],
+    ['', 'no parameter'],
+  ])('/photos%s passes to the overview with no Location (%s)', async (query) => {
+    const response = await run(`https://${PROD_HOST}/photos${query}`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('location')).toBeNull();
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+    expect(response.headers.get('content-security-policy')).toContain("default-src 'self'");
+  });
+
+  it.each(['/photos/', '/photos/regions/zermatt', '/photos/riffelsee', '/projects', '/'])(
+    'a view parameter on %s is not a legacy view URL',
+    (path) => {
+      expect(legacyViewRedirect(new URL(`https://${PROD_HOST}${path}?view=grid`))).toBeNull();
     }
   );
 });

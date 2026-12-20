@@ -35,7 +35,8 @@ Out-of-scope findings logged during plan execution (scope boundary: not caused b
   **What:** Tim's reply in 13-16 was "applied, deployment checks on". The agent could not verify the setting through an API, and the d48af99 production deployment (success 16:09:27Z, before its `CI OK` at 16:39:08Z) predates the setting, so it is not evidence. The proof: the production deployment of the next merge commit is held until that commit's `CI OK` concludes success, and is promoted only then (D-07 expects about 40 minutes after the merge). If it deploys before `CI OK`, the D-07 residual applies and goes back to Tim.
 
 - The relay's long-mirror wait is untested live (hand-over from 13-19)
-  status: open (13-22). **Owner:** whoever watches the first PR whose head carries `[ci skip]` and changes code (the agent running that plan, reporting to Tim). **Trigger:** that PR.
+  status: resolved
+  **Closed by:** 19.1-01. Obsolete: Phase 19.1 removed the relay, so no run is mirrored any more.
   **What:** the 13-19 skip proof (run 43476491448) took the docs-only path, so the relay mirrored a run of about 1.5 minutes. A code-changing marked head makes the relay wait for a full CI run of about 40 minutes. `.github/workflows/ci-skip-relay.yml` gives the mirror job `timeout-minutes: 100` and watches with `gh run watch … --interval 60`, so the budget covers it, but it has not run live. Record the mirror job's duration and that its `CI OK` matches the dispatched run's conclusion.
 
 - E2E Tests duration trend: 28m31s, 37m40s, 38m43s, 37m24s across Phase 13, against the roughly 45-minute line

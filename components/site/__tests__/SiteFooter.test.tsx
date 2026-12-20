@@ -9,13 +9,16 @@ import { render, screen, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SiteFooter from '../SiteFooter';
 import { terrain } from '@/data/generated/terrain';
-import { photos } from '@/data/generated/photos';
-import { site } from '@/data/site';
+import { SHORT_CREDIT, SOURCES_PAGE, sourceHref } from '@/data/source-credits';
+import { SWISSALTIREGIO_CREDIT } from '@/data/sources';
+import { homePhotos } from '@/lib/ascent/home-photos';
 import { SCALE_TIERS, formatEquidistance, formatExtentLines, formatMonthYear, scaleFraction, tickLeft } from '@/lib/footer-format';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
-const positioned = photos.filter((p) => p.position !== null && p.uv !== null);
+/** The footer ticks are the Home waypoints (DATA-09): photos outside the Home list add none. */
+const homeList = homePhotos();
+const positioned = homeList.filter((p) => p.position !== null && p.uv !== null);
 
 function renderFooter() {
   render(<SiteFooter />);
@@ -111,13 +114,36 @@ describe('SiteFooter sheet margin (D-15, D-18)', () => {
     }
   });
 
-  it('credits the source with the full attribution constant and no copyright sign', () => {
+  it('credits the source with a short credit linked to /sources#swissaltiregio and an All data sources link (18 D-16)', () => {
     const { footer } = renderFooter();
     const source = dd(footer, 'Source');
-    expect(typeof site.attribution.terrain).toBe('string');
-    expect(site.attribution.terrain.length).toBeGreaterThan(0);
-    expect(source.textContent).toBe(`Contours derived from swissALTIRegio. ${site.attribution.terrain}`);
     expect(source).toHaveClass('text-sm', 'text-ink-muted', 'max-w-prose', 'wrap-anywhere');
+
+    const [credit, all] = within(source).getAllByRole('link');
+    expect(within(source).getAllByRole('link')).toHaveLength(2);
+    expect(credit).toHaveTextContent(SHORT_CREDIT.swissaltiregio);
+    expect(credit).toHaveAttribute('href', '/sources#swissaltiregio');
+    expect(credit).toHaveAttribute('href', sourceHref('swissaltiregio'));
+    expect(credit).toHaveClass('prose-link');
+    expect(all).toHaveTextContent('All data sources');
+    expect(all).toHaveAttribute('href', '/sources');
+    expect(all).toHaveAttribute('href', SOURCES_PAGE.href);
+    // A standalone link meets 44 px on its own line (18-UI-SPEC Contract 7).
+    expect(all).toHaveClass('prose-link', 'inline-flex', 'min-h-11', 'items-center');
+    expect(all.parentElement).toHaveClass('mt-1', 'block');
+    expect(source.textContent).toBe(`Contours derived from ${SHORT_CREDIT.swissaltiregio}.All data sources`);
+    // Tim's approved wording (18-03 D-20, 2026-11-25, rows 3a and 3d), typed literally.
+    expect(credit.textContent).toBe('swissALTIRegio, swisstopo');
+    expect(source.textContent).toBe('Contours derived from swissALTIRegio, swisstopo.All data sources');
+
+    // The long reference stays on /sources: nothing past its first word is in the footer.
+    const [first, ...rest] = SWISSALTIREGIO_CREDIT.split(' ');
+    expect(first).toBe('Bundesamt');
+    for (const word of rest.filter((w) => w.length > 3)) {
+      expect(footer.textContent).not.toContain(word);
+    }
+    expect(footer.textContent).not.toContain('Tarquini');
+    expect(source.textContent).not.toContain('©');
   });
 
   it('renders three scale variants, one per tier, each true to the extent width', () => {
@@ -153,10 +179,17 @@ describe('SiteFooter sheet margin (D-15, D-18)', () => {
   });
 });
 
-describe('SiteFooter focus and landmarks (unchanged 07 contract)', () => {
-  it('keeps exactly three focusable elements and no navigation', () => {
+describe('SiteFooter focus and landmarks (07 contract; 18 D-16 Source links)', () => {
+  it('keeps the three Elsewhere links, adds only the two Source links (18 D-16) and no navigation', () => {
     const { footer } = renderFooter();
-    expect(footer.querySelectorAll(FOCUSABLE)).toHaveLength(3);
+    const focusable = Array.from(footer.querySelectorAll(FOCUSABLE));
+    expect(focusable.map((el) => el.textContent?.trim())).toEqual([
+      'GitHub',
+      'LinkedIn',
+      'Email',
+      SHORT_CREDIT.swissaltiregio,
+      'All data sources',
+    ]);
     expect(within(footer).queryByRole('navigation')).not.toBeInTheDocument();
   });
 });
@@ -166,6 +199,8 @@ describe('SiteFooter static source (D-21)', () => {
   const sources = {
     'components/site/SiteFooter.tsx': read('components/site/SiteFooter.tsx'),
     'components/terrain/ContourField.tsx': read('components/terrain/ContourField.tsx'),
+    'components/terrain/SheetBand.tsx': read('components/terrain/SheetBand.tsx'),
+    'components/terrain/SheetLegend.tsx': read('components/terrain/SheetLegend.tsx'),
   };
 
   test.each(Object.entries(sources))('%s has no client, motion, locale or animation code', (_file, src) => {
@@ -177,11 +212,13 @@ describe('SiteFooter static source (D-21)', () => {
     expect(src).not.toMatch(/\banimate-/);
   });
 
-  it('puts no transition utility on band elements (only the 07 link hover keeps one)', () => {
+  it('puts no transition utility on band or legend elements (only the 07 link hover keeps one)', () => {
     const footerSrc = sources['components/site/SiteFooter.tsx'];
     const transitions = footerSrc.match(/transition-[a-z]+/g) ?? [];
     expect(transitions).toEqual(['transition-colors']);
     expect(footerSrc).toMatch(/const LINK =\s*\n\s*'[^']*transition-colors/);
-    expect(sources['components/terrain/ContourField.tsx']).not.toMatch(/transition/);
+    const terrainFiles = Object.entries(sources).filter(([file]) => file.startsWith('components/terrain/'));
+    expect(terrainFiles.map(([file]) => file)).toHaveLength(3);
+    for (const [, src] of terrainFiles) expect(src).not.toMatch(/transition/);
   });
 });

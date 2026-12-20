@@ -27,18 +27,21 @@ describe('exif sidecar: schema and shape', () => {
   });
 
   test('holds one entry per original, sorted by id', () => {
-    expect(sidecar.photos.map((p) => p.id)).toEqual([
-      'img-0605',
-      'img-0629',
-      'img-0662',
-      'r004-011',
-    ]);
+    // 16-14 rewrite in place (GUARD-03): one entry per photo-map record, so the
+    // expected ids follow the map; the four v2.0 photos stay in it.
+    const photoMap = JSON.parse(
+      fs.readFileSync(path.join(process.cwd(), 'data/photos/photo-map.json'), 'utf8')
+    ) as { photos: Record<string, unknown> };
+    const ids = sidecar.photos.map((p) => p.id);
+    expect(ids).toEqual(Object.keys(photoMap.photos).sort());
+    expect(ids).toEqual(expect.arrayContaining(['img-0605', 'img-0629', 'img-0662', 'r004-011']));
   });
 
-  test('every sha256 is 64 lowercase hex characters and the four are distinct', () => {
+  test('every sha256 is 64 lowercase hex characters and every entry has its own', () => {
     const hashes = sidecar.photos.map((p) => p.sha256);
     for (const h of hashes) expect(h).toMatch(/^[0-9a-f]{64}$/);
-    expect(new Set(hashes).size).toBe(4);
+    expect(hashes.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(hashes).size).toBe(hashes.length);
   });
 });
 
@@ -69,8 +72,11 @@ describe('exif sidecar: D-03 film scan', () => {
 
 describe('exif sidecar: DATA-06 rounding', () => {
   test('no lat or lon in the raw JSON text has more than 4 decimals', () => {
-    // Guard against a vacuous pass: the pattern must see the three digital photos' coordinates.
-    expect(raw.match(/"(lat|lon)": -?\d+(\.\d+)?/g)).toHaveLength(6);
+    // Guard against a vacuous pass: the pattern must see every GPS entry's coordinates,
+    // at least the three digital v2.0 photos' (16-14: the count follows the entries).
+    const withGps = sidecar.photos.filter((p) => p.gps !== null).length;
+    expect(withGps).toBeGreaterThanOrEqual(3);
+    expect(raw.match(/"(lat|lon)": -?\d+(\.\d+)?/g)).toHaveLength(2 * withGps);
     expect(raw).not.toMatch(/"(lat|lon)": -?\d+\.\d{5,}/);
   });
 
@@ -79,6 +85,72 @@ describe('exif sidecar: DATA-06 rounding', () => {
     expect(gps).not.toBeNull();
     expect(Coord4.safeParse(gps?.lat).success).toBe(true);
     expect(Coord4.safeParse(gps?.lon).success).toBe(true);
+  });
+});
+
+describe('exif sidecar with the photo map: 16 D-03, D-04 (16-REVIEW WR-01)', () => {
+  type MapRecord = { precision: '4dp' | '3dp' | '2dp'; kind: 'ground' | 'aerial' };
+  const records = (
+    JSON.parse(
+      fs.readFileSync(path.join(process.cwd(), 'data/photos/photo-map.json'), 'utf8')
+    ) as { photos: Record<string, MapRecord> }
+  ).photos;
+  const recordOf = (id: string) => {
+    const r = records[id];
+    if (!r) throw new Error(`photo map has no record ${id}`);
+    return r;
+  };
+
+  test('the walk is not vacuous: the map holds a coarse, an aerial and a DJI photo', () => {
+    const entries = sidecar.photos.filter((p) => p.gps !== null);
+    expect(entries.some((p) => recordOf(p.id).precision !== '4dp')).toBe(true);
+    expect(entries.some((p) => recordOf(p.id).kind === 'aerial')).toBe(true);
+    expect(sidecar.photos.some((p) => p.make?.trim().toLowerCase() === 'dji')).toBe(true);
+  });
+
+  test('a coarse or aerial photo keeps no GPS altitude', () => {
+    // Ids only in the failure output, never the altitude (D-12).
+    const offenders = sidecar.photos
+      .filter((p) => p.gps !== null && p.gps.altM !== null)
+      .filter((p) => recordOf(p.id).precision !== '4dp' || recordOf(p.id).kind === 'aerial')
+      .map((p) => p.id);
+    expect(offenders).toEqual([]);
+  });
+
+  test("a coarse photo's groundM names its region plate's current source (16-REVIEW WR-02)", () => {
+    const read = (rel: string) => JSON.parse(fs.readFileSync(path.join(process.cwd(), rel), 'utf8'));
+    const { regions } = read('data/regions/regions.json') as {
+      regions: { id: string; plate: string }[];
+    };
+    const { plates } = read('data/terrain/plates.json') as {
+      plates: { id: string; source: string }[];
+    };
+    const plateSha = (region: string) => {
+      const plateId = regions.find((r) => r.id === region)?.plate;
+      const source = plates.find((p) => p.id === plateId)?.source;
+      if (!source) throw new Error(`region ${region} has no registered plate`);
+      return (read(`${source.replace(/\/+$/, '')}/source.json`) as { sha256: string }).sha256;
+    };
+    const mapRegions = (
+      JSON.parse(
+        fs.readFileSync(path.join(process.cwd(), 'data/photos/photo-map.json'), 'utf8')
+      ) as { photos: Record<string, { region: string }> }
+    ).photos;
+    const coarse = sidecar.photos.filter(
+      (p) => p.gps !== null && recordOf(p.id).precision !== '4dp'
+    );
+    expect(coarse.length).toBeGreaterThan(0);
+    const stale = coarse
+      .filter((p) => p.gps?.groundSourceSha256 !== plateSha(mapRegions[p.id].region))
+      .map((p) => p.id);
+    expect(stale).toEqual([]);
+  });
+
+  test("every DJI still is kind 'aerial'", () => {
+    const offenders = sidecar.photos
+      .filter((p) => p.make?.trim().toLowerCase() === 'dji' && recordOf(p.id).kind !== 'aerial')
+      .map((p) => p.id);
+    expect(offenders).toEqual([]);
   });
 });
 
@@ -100,6 +172,16 @@ describe('photo schema boundaries', () => {
     const entry = photo('img-0605');
     expect(ExifSidecarEntry.safeParse(entry).success).toBe(true);
     expect(ExifSidecarEntry.safeParse({ ...entry, city: 'Zermatt' }).success).toBe(false);
+  });
+
+  test('the sidecar schema stays closed to camera serials and XMP (PITFALLS "Drone material", T-15-09)', () => {
+    const entry = photo('img-0605');
+    expect(ExifSidecarEntry.safeParse(entry).success).toBe(true);
+    expect(ExifSidecarEntry.safeParse({ ...entry, serial: 'x' }).success).toBe(false);
+    expect(
+      ExifSidecarEntry.safeParse({ ...entry, xmp: { GPSLatitude: 46.0, FlightYawDegree: 12 } })
+        .success
+    ).toBe(false);
   });
 
   test('ExifSidecar rejects duplicate or unsorted ids', () => {

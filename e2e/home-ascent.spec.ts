@@ -1,13 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
-import { lowestDemM, photos } from '@/data/generated/photos';
 import { terrain } from '@/data/generated/terrain';
 import { editorial } from '@/data/photos/editorial';
 import { projects } from '@/data/projects';
-import { home } from '@/data/home';
+import { home, homeWaypointIds } from '@/data/home';
 import { site } from '@/data/site';
+import { homePhotos } from '@/lib/ascent/home-photos';
 import { summitPlaque } from '@/lib/ascent/summit';
 import { summitColumnBox, summitLayoutAt } from '@/lib/ascent/summit-layout';
-import { buildWaypoints, waypointKicker } from '@/lib/ascent/waypoints';
+import { buildWaypoints, homeLowestDemM, waypointKicker } from '@/lib/ascent/waypoints';
 import { countLabel } from '@/lib/home-format';
 import { formatMetres } from '@/lib/photo-format';
 import { readout, scrollBlockToCentre } from './helpers/ascent';
@@ -26,7 +26,9 @@ import { tabReachesLinks } from './helpers/engine';
  * expected value is derived from the committed data, never hand-typed.
  */
 
-const ascending = [...photos].sort(
+/** The Home waypoints (DATA-09), not every photo: a photo outside the Home list adds no card. */
+const homeList = homePhotos();
+const ascending = [...homeList].sort(
   (a, b) => a.elevation.m - b.elevation.m || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 );
 const slugs = ascending.map((photo) => editorial[photo.id].slug);
@@ -378,7 +380,7 @@ test.describe('Summit, trail signs and About (HOME-03, HOME-06)', () => {
     await expect(groups).toHaveCount(2);
     const signs = [
       {
-        name: signName('/photos', countLabel(photos.length, 'waypoint', 'waypoints')),
+        name: signName('/photos', countLabel(homeWaypointIds.length, 'waypoint', 'waypoints')),
         href: '/photos',
       },
       {
@@ -828,7 +830,7 @@ test.describe('Ascent progress (HOME-03, HOME-04, HOME-05)', () => {
   test('the readout climbs from the first waypoint to the summit', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await expect(readout(page)).toHaveText(formatMetres(lowestDemM));
+    await expect(readout(page)).toHaveText(formatMetres(homeLowestDemM));
 
     await scrollBlockToCentre(page, `li[data-k="${second.k}"]`);
     await expect(readout(page)).toHaveText(formatMetres(second.altitudeM));

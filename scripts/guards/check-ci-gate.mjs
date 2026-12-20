@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 
 /**
- * Guard (GUARD-07, GUARD-08): no CI job can escape the CI OK aggregate, and
- * no CI run can be skipped in a way that leaves CI OK pending or forged
+ * Guard (GUARD-07, GUARD-08): no ci.yml job can escape the CI OK aggregate, no
+ * workflow-level filter can leave CI OK pending, and no other workflow can forge it
  *
  * The main ruleset requires one check, `CI OK` (job `ci-ok` at the end of
  * .github/workflows/ci.yml). It is only as strong as its `needs` list: a job
  * that is not in it can fail without turning CI OK red, and a CI OK that an
  * `if:` can skip reports Success. This guard makes both structural. It also
  * keeps the docs-only fast path (D-08) inside the workflow: a workflow-level
- * path filter would skip the whole run and leave CI OK pending forever.
+ * path filter would skip the whole run and leave CI OK pending forever. A skip
+ * marker on a pull request's head commit is outside this guard: GitHub then
+ * starts no run at all. scripts/README.md says how to unblock such a pull request.
  *
  * Checks (all paths relative to --root):
  *   1. .github/workflows/ci.yml exists
@@ -20,19 +22,14 @@
  *      (order never matters; a missing or an extra id always fails)
  *   4. the ci-ok job runs jq with `-f scripts/ci/ci-ok.jq`, and that file exists
  *   5. no workflow other than ci.yml has a job whose `name:` includes CI OK
- *      (a second CI OK that an `if:` skips would report Success). The one
- *      exception, CI_OK_ELSEWHERE_ALLOWED, is the skip-marker relay (D-06,
- *      job `relay` in ci-skip-relay.yml), and only while CI OK sits inside
- *      a single `${{ ... }}` name expression that reads `needs.`, on a
- *      job that has `needs:` (so the name is CI OK only when an earlier job
- *      said so; a literal `name: CI OK` there still fails)
+ *      (a second CI OK that an `if:` skips would report Success)
  *   6. no workflow line grants `checks: write`, directly or through
  *      `permissions: write-all` (such a job could post a forged CI OK check run)
  *   7. every job's token scope is explicit: the workflow has a top-level
  *      `permissions:` block or the job has its own (the repository default
  *      token may include checks: write)
- *   8. ci.yml's `on:` block declares `push`, `pull_request` and
- *      `workflow_dispatch` (the skip-marker relay, D-06, dispatches ci.yml)
+ *   8. ci.yml's `on:` block declares `push` and `pull_request` (without either,
+ *      pushes or pull requests would get no CI OK)
  *   9. no `paths:` or `paths-ignore:` key appears anywhere in ci.yml's `on:`
  *      block (D-08: a workflow skipped by its trigger filter never reports)
  *  10. the job ids whose `if:` reads `needs.changes.outputs.docs_only` equal,
@@ -41,27 +38,20 @@
  *      `needs` (a heavy job that skips on docs-only but is missing from the
  *      jq list would fail CI OK; one in the list without the condition
  *      would let the jq accept a skip nobody intended)
+ *  11. no workflow line, ci.yml's included, names the `pull_request_target`
+ *      event (Phase 19.1, D-01): it runs with the base repository's token on
+ *      pull requests from anyone. Every line outside a comment is scanned, so
+ *      each `on:` form counts, and so does the name in other text such as an
+ *      `if:`; that strictness is intended
+ *  16. every job in ci.yml declares a job-level `timeout-minutes` that is a
+ *      positive whole number (13 WR-05: a job without one runs to GitHub's
+ *      360-minute default, so a hung step holds CI OK pending for six hours)
+ *  18. no job `name:` outside ci.yml holds `${{` (13 IN-03: rule 5 sees only a
+ *      literal CI OK, so a name built from parts, say
+ *      `${{ format('CI {0}', 'OK') }}`, would slip past it and post a CI OK
+ *      check run; no other workflow needs an expression name)
  *
- * The skip-marker relay, .github/workflows/ci-skip-relay.yml (D-06 option A),
- * runs under pull_request_target with the base repository's token on
- * possibly untrusted PRs. When that file exists:
- *  11. no step `uses:` a checkout action, and no run block runs git clone,
- *      checkout, switch, fetch, pull or worktree, gh pr checkout or gh repo
- *      clone ("relay checks out code")
- *  12. no `${{` on any line of a run block, shell comments included, because
- *      GitHub substitutes expressions before the shell runs; event fields go
- *      through env: ("expression inside a run block")
- *  13. the job whose name can be CI OK has no job-level `if:` (a job skipped
- *      by its if: reports Success; the relay changes its name instead)
- *  14. `pull_request_target` is its only trigger
- *  15. top-level `permissions: {}`, and the only write scope anywhere in the
- *      file is `actions: write` on the CI OK relay job
- *
- * For ci.yml and, when it exists, the relay:
- *  16. every job declares a job-level `timeout-minutes` that is a positive
- *      whole number (13 WR-05: a job without one runs to GitHub's 360-minute
- *      default, so a hung step holds ci.yml's CI OK pending for six hours,
- *      while the relay's CI OK gives up at its own 100 minutes)
+ * Phase 19.1 retired numbers 12 to 15 and 17; before it, 11 was another rule.
  *
  * Usage:
  *   node scripts/guards/check-ci-gate.mjs [--root <dir>]
@@ -71,7 +61,10 @@
  *
  * YAML is read line by line (no YAML library): comments are stripped, job ids
  * are the keys one level under `jobs:`, and `needs:` is read in flow
- * (`[a, b]`, also across lines), scalar (`needs: a`) and block-list form.
+ * (`[a, b]`, also across lines), scalar (`needs: a`) and block-list form. A
+ * job key may be quoted, and a job `name:` is read whole: a block scalar
+ * (`name: >-` with the text below, from raw lines) or a value continued over
+ * lines (15 WR-02).
  */
 
 import fs from 'fs';
@@ -82,18 +75,12 @@ const CI_FILE = `${WORKFLOW_DIR}/ci.yml`;
 const CI_OK_ID = 'ci-ok';
 const CI_OK_NAME = 'CI OK';
 const CI_OK_JQ = 'scripts/ci/ci-ok.jq';
-/**
- * Rule 5 exceptions as { file, job } (file name under .github/workflows): the
- * skip-marker relay (D-06 option A), whose job is named CI OK only on a PR head
- * GitHub skipped. Allowed only in the needs-based name-expression shape.
- */
-const RELAY_FILE = 'ci-skip-relay.yml';
-const RELAY_JOB = 'relay';
-const CI_OK_ELSEWHERE_ALLOWED = [{ file: RELAY_FILE, job: RELAY_JOB }];
 const CHECKS_WRITE = /(^|[\s{,])['"]?checks['"]?\s*:\s*['"]?write\b/;
 const WRITE_ALL = /(^|[\s{,])['"]?permissions['"]?\s*:\s*['"]?write-all\b/;
-/** Rule 8: the relay (D-06) dispatches ci.yml, so workflow_dispatch must stay. */
-const REQUIRED_TRIGGERS = ['push', 'pull_request', 'workflow_dispatch'];
+/** Rule 11: the event name as a whole word, on any line (readTriggers misses block lists and flow lists over lines). */
+const PULL_REQUEST_TARGET = /(^|[^A-Za-z0-9_-])pull_request_target(?![A-Za-z0-9_-])/;
+/** Rule 8: the events that must start ci.yml. */
+const REQUIRED_TRIGGERS = ['push', 'pull_request'];
 /** Rule 9: a `paths:` or `paths-ignore:` key anywhere in the `on:` block. */
 const PATHS_FILTER = /(^|[\s{,])['"]?(paths|paths-ignore)['"]?\s*:/;
 /** Rule 10: the classifier job and the output the heavy jobs' `if:` reads. */
@@ -169,12 +156,12 @@ function normalizeIf(value) {
 }
 
 /**
- * Returns [{ id, keyIndent, lines, start, end }] for every job under the
- * top-level `jobs:` key, or null when there is no `jobs:` key. `lines` are the
- * job's body lines; `keyIndent` is the indentation of its own keys; `start`
- * and `end` are the file line indexes of its id line and last body line.
+ * Returns [{ id, keyIndent, lines, at, raw }] for every job under the top-level
+ * `jobs:` key, or null when there is no `jobs:` key. `lines` are the job's body
+ * lines and `at` their file line indexes; `raw` is the file's raw lines (comments
+ * kept) when given; `keyIndent` is the indentation of its own keys.
  */
-function readJobs(lines) {
+function readJobs(lines, raw = null) {
   const start = lines.findIndex((l) => /^jobs:\s*$/.test(l));
   if (start === -1) return null;
   const jobs = [];
@@ -189,25 +176,28 @@ function readJobs(lines) {
     if (indent < jobIndent) break;
     if (indent === jobIndent) {
       const m = /^\s*([A-Za-z0-9_-]+)\s*:/.exec(line);
-      current = { id: m ? m[1] : line.trim(), keyIndent: null, lines: [], start: i };
+      current = { id: m ? m[1] : line.trim(), keyIndent: null, lines: [], at: [], raw };
       jobs.push(current);
       continue;
     }
     if (current.keyIndent === null) current.keyIndent = indent;
     current.lines.push(line);
-    current.end = i;
+    current.at.push(i);
   }
   return jobs;
 }
 
-/** A job-level key: { value, index } of the line at the job's key indent, or null. */
+/**
+ * A job-level key: { value, index } of the line at the job's key indent, or
+ * null. The key may be quoted (`"name":`, 15 WR-02).
+ */
 function jobKey(job, key) {
-  const re = new RegExp(`^\\s*${key}\\s*:\\s*(.*)$`);
+  const re = new RegExp(`^\\s*(['"]?)${key}\\1\\s*:\\s*(.*)$`);
   for (let i = 0; i < job.lines.length; i++) {
     const line = job.lines[i];
     if (indentOf(line) !== job.keyIndent) continue;
     const m = re.exec(line);
-    if (m) return { value: m[1].trim(), index: i };
+    if (m) return { value: m[2].trim(), index: i };
   }
   return null;
 }
@@ -260,9 +250,41 @@ function extractRunCommands(lines) {
   return commands;
 }
 
+/** A block scalar header (`|`, `>-`, `|2+`), optionally followed by a comment. */
+const BLOCK_SCALAR = /^([|>])[-+0-9]*(?:\s+#.*)?$/;
+
+/** The lines of a job after its line `index` that sit deeper than its key indent. */
+function continuation(job, index) {
+  const more = [];
+  for (let i = index + 1; i < job.lines.length && indentOf(job.lines[i]) > job.keyIndent; i++) {
+    more.push(job.lines[i].trim());
+  }
+  return more;
+}
+
+/**
+ * A job's `name:` as GitHub reads it (15 WR-02), so rules 2, 5 and 18 see the
+ * whole value. A block scalar (`name: >-` with the text on the lines below) is
+ * read from the raw lines indented deeper than the key (a `#` there is text,
+ * not a comment), folded with spaces (`>`) or kept line by line (`|`); a plain
+ * or quoted scalar continued over deeper lines is joined with spaces.
+ */
 const jobName = (job) => {
   const entry = jobKey(job, 'name');
-  return entry ? unquote(entry.value) : null;
+  if (!entry) return null;
+  const block = BLOCK_SCALAR.exec(entry.value);
+  if (!block) return unquote([entry.value, ...continuation(job, entry.index)].join(' '));
+  let text = continuation(job, entry.index);
+  if (job.raw) {
+    text = [];
+    for (let i = job.at[entry.index] + 1; i < job.raw.length; i++) {
+      const line = job.raw[i];
+      if (line.trim() === '') continue;
+      if (indentOf(line) <= job.keyIndent) break;
+      text.push(line.trim());
+    }
+  }
+  return text.join(block[1] === '>' ? ' ' : '\n');
 };
 
 /** The top-level `on:` key and its body as [{ line, index }] (key line first), or null. */
@@ -368,7 +390,7 @@ const ciLines = readLines(CI_FILE);
 if (ciLines === null) {
   fail(CI_FILE, 'cannot be read');
 } else {
-  const jobs = readJobs(ciLines);
+  const jobs = readJobs(ciLines, readRawLines(CI_FILE));
   if (!jobs || jobs.length === 0) {
     fail(CI_FILE, 'has no jobs under a top-level "jobs:" key');
   } else {
@@ -437,7 +459,7 @@ if (ciLines === null) {
     checkTimeouts(CI_FILE, jobs);
   }
 
-  // 8. push, pull_request and workflow_dispatch triggers
+  // 8. push and pull_request triggers
   // 9. no workflow-level paths or paths-ignore filter
   const on = readOnBlock(ciLines);
   if (!on) {
@@ -472,35 +494,32 @@ function readWorkflows() {
       fail(rel, 'cannot be read');
       return [];
     }
-    return [{ file, rel, lines, jobs: readJobs(lines) ?? [] }];
+    return [{ file, rel, lines, jobs: readJobs(lines, readRawLines(rel)) ?? [] }];
   });
 }
 
-/**
- * True when a job's name is one `${{ ... }}` expression that reads `needs.`
- * and the job has `needs:`: its CI OK then depends on an earlier job's output.
- */
-function isNeedsNameExpression(job) {
-  const name = jobName(job) ?? '';
-  const m = /^\$\{\{(.*)\}\}$/.exec(name);
-  if (!m || m[1].includes('}}') || m[1].includes('${{')) return false;
-  return m[1].includes(CI_OK_NAME) && /\bneeds\./.test(m[1]) && readNeeds(job).length > 0;
-}
-
-/**
- * Jobs outside ci.yml whose name includes CI OK, except the `allowed` { file, job }
- * pairs in the needs-based name-expression shape. Returns [{ rel, job, shape }],
- * where `shape` is true for an allowed pair that broke the shape.
- */
-function findCiOkOutsideCi(workflows, allowed) {
+/** 5. Jobs outside ci.yml whose name includes CI OK, as [{ rel, job }]. */
+function findCiOkOutsideCi(workflows) {
   const found = [];
   for (const { file, rel, jobs } of workflows) {
     if (file === 'ci.yml') continue;
     for (const job of jobs) {
-      if (!(jobName(job) ?? '').includes(CI_OK_NAME)) continue;
-      const isAllowed = allowed.some((a) => a.file === file && a.job === job.id);
-      if (isAllowed && isNeedsNameExpression(job)) continue;
-      found.push({ rel, job: job.id, shape: isAllowed });
+      if ((jobName(job) ?? '').includes(CI_OK_NAME)) found.push({ rel, job: job.id });
+    }
+  }
+  return found;
+}
+
+/**
+ * 18. Jobs outside ci.yml whose `name:` holds `${{`, as [{ rel, job }] (13 IN-03:
+ * rule 5 sees only a literal CI OK, so a name built from parts slips past it).
+ */
+function findExpressionNamesOutsideCi(workflows) {
+  const found = [];
+  for (const { file, rel, jobs } of workflows) {
+    if (file === 'ci.yml') continue;
+    for (const job of jobs) {
+      if ((jobName(job) ?? '').includes('${{')) found.push({ rel, job: job.id });
     }
   }
   return found;
@@ -509,20 +528,24 @@ function findCiOkOutsideCi(workflows, allowed) {
 const workflows = readWorkflows();
 
 // 5. CI OK is emitted by ci.yml only
-for (const { rel, job, shape } of findCiOkOutsideCi(workflows, CI_OK_ELSEWHERE_ALLOWED)) {
-  fail(
-    rel,
-    shape
-      ? `a job named CI OK outside ci.yml: ${rel} (job ${job}); the relay may carry CI OK only inside one \${{ }} name expression that reads needs., on a job with needs:`
-      : `a job named CI OK outside ci.yml: ${rel} (job ${job})`,
-  );
+for (const { rel, job } of findCiOkOutsideCi(workflows)) {
+  fail(rel, `a job named CI OK outside ci.yml: ${rel} (job ${job})`);
+}
+
+// 18. no expression job name outside ci.yml
+for (const { rel, job } of findExpressionNamesOutsideCi(workflows)) {
+  fail(rel, `expression job name outside ci.yml: ${rel} (job ${job})`);
 }
 
 for (const { rel, lines, jobs } of workflows) {
   // 6. no checks: write, directly or through write-all
+  // 11. no pull_request_target, in any `on:` form
   lines.forEach((line, i) => {
     if (CHECKS_WRITE.test(line)) fail(rel, `line ${i + 1} grants checks: write`);
     if (WRITE_ALL.test(line)) fail(rel, `line ${i + 1} grants checks: write (permissions: write-all)`);
+    if (PULL_REQUEST_TARGET.test(line)) {
+      fail(rel, `line ${i + 1} uses pull_request_target; no workflow may, because it runs with the base repository's token on pull requests from anyone`);
+    }
   });
 
   // 7. an explicit token scope for every job
@@ -534,109 +557,6 @@ for (const { rel, lines, jobs } of workflows) {
     }
   }
 }
-
-/**
- * Every `run:` step as { start, end }: the file line indexes of its `run:` key
- * line and its last content line (the same block rule as extractRunCommands).
- */
-function runBlocks(lines) {
-  const blocks = [];
-  for (let i = 0; i < lines.length; i++) {
-    const m = /^(\s*)(?:-\s+)?run:\s*(.*)$/.exec(lines[i]);
-    if (!m) continue;
-    const keyIndent = m[1].length;
-    let end = i;
-    if (/^[|>][+-]?\d*$/.test(m[2].trim())) {
-      for (let j = i + 1; j < lines.length; j++) {
-        const line = lines[j];
-        if (line.trim() === '') continue;
-        if (indentOf(line) <= keyIndent) break;
-        end = j;
-      }
-    }
-    blocks.push({ start: i, end });
-  }
-  return blocks;
-}
-
-/** Rule 11: a `uses:` of a checkout action. */
-const USES_CHECKOUT = /^\s*(?:-\s+)?uses\s*:\s*['"]?([^'"\s]*checkout[^'"\s]*)/i;
-/** Rule 11: shell commands that fetch or check out code. */
-const CHECKOUT_COMMAND = /(^|[\s;&|(])(git\s+(clone|checkout|switch|fetch|pull|worktree)|gh\s+(pr\s+checkout|repo\s+clone))(\s|$)/;
-/** Rule 15: any `<scope>: write` grant. */
-const WRITE_SCOPE = /(^|[\s{,])['"]?([A-Za-z-]+)['"]?\s*:\s*['"]?write\b/g;
-
-/**
- * 11-15. The skip-marker relay (D-06 option A) runs under pull_request_target,
- * with the base repository's token, on possibly untrusted PRs. When the file
- * exists it must never check out or run PR code, never interpolate an
- * expression into a shell, never skip its CI OK job by `if:`, run on no other
- * event, and hold no token scope beyond `actions: write` on its CI OK job.
- */
-function checkRelay({ rel, lines, jobs }) {
-  const raw = readRawLines(rel) ?? [];
-  const blocks = runBlocks(lines);
-  const ciOkJobs = jobs.filter((j) => (jobName(j) ?? '').includes(CI_OK_NAME));
-
-  // 11. no checkout, by action or by command
-  lines.forEach((line, i) => {
-    const m = USES_CHECKOUT.exec(line);
-    if (m) fail(rel, `relay checks out code (line ${i + 1}: uses: ${m[1]}); a pull_request_target workflow must never check out PR code`);
-  });
-  for (const { start, end } of blocks) {
-    for (let i = start; i <= end; i++) {
-      const m = CHECKOUT_COMMAND.exec(lines[i].replace(/^(\s*)(?:-\s+)?run:\s*/, '$1'));
-      if (m) fail(rel, `relay checks out code (line ${i + 1}: ${m[2]}); a pull_request_target workflow must never check out PR code`);
-    }
-  }
-
-  // 12. no expression inside a run block (raw lines: GitHub substitutes
-  // `${{ }}` before the shell runs, shell comments included)
-  for (const { start, end } of blocks) {
-    for (let i = start; i <= end; i++) {
-      if ((raw[i] ?? '').includes('${{')) {
-        fail(rel, `expression inside a run block (line ${i + 1}); pass event fields through env: and quote them`);
-      }
-    }
-  }
-
-  // 13. the job whose name can be CI OK has no job-level if:
-  for (const job of ciOkJobs) {
-    const cond = jobKey(job, 'if');
-    if (cond) fail(rel, `job-level if on the CI OK relay job ${job.id} (if: ${cond.value}); a job skipped by its if: reports Success`);
-  }
-
-  // 14. pull_request_target is the only trigger
-  const on = readOnBlock(lines);
-  const triggers = on ? readTriggers(on) : [];
-  if (triggers.length !== 1 || triggers[0] !== 'pull_request_target') {
-    fail(rel, `relay may trigger only on pull_request_target (on: declares ${triggers.join(', ') || 'nothing'})`);
-  }
-
-  // 15. top-level permissions: {}, and actions: write on the CI OK job is the only write scope
-  const top = lines.findIndex((l) => /^permissions\s*:/.test(l));
-  const topValue = top === -1 ? null : lines[top].replace(/^permissions\s*:\s*/, '').replace(/\s+/g, '');
-  if (topValue !== '{}') {
-    fail(rel, `relay must set top-level permissions: {} (${top === -1 ? 'it sets none' : `line ${top + 1} sets ${lines[top].trim()}`})`);
-  }
-  lines.forEach((line, i) => {
-    for (const m of line.matchAll(WRITE_SCOPE)) {
-      const scope = m[2];
-      const owner = jobs.find((j) => i > j.start && i <= j.end);
-      if (scope === 'actions' && owner && ciOkJobs.includes(owner)) continue;
-      fail(
-        rel,
-        `line ${i + 1}: relay grants ${scope}: write${owner ? ` in job ${owner.id}` : ''}; only the CI OK relay job may hold a write scope, and only actions: write`,
-      );
-    }
-  });
-
-  // 16. every relay job has an explicit timeout
-  checkTimeouts(rel, jobs);
-}
-
-const relayWorkflow = workflows.find((w) => w.file === RELAY_FILE);
-if (relayWorkflow) checkRelay(relayWorkflow);
 
 if (failures.length > 0) {
   for (const f of failures) console.error(`ci-gate: FAIL ${f}`);

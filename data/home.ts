@@ -1,5 +1,8 @@
 import { site } from './site';
 
+/** Home's ascent waypoints (DATA-09), defined in data/home-waypoints.ts so photos:build can read them. */
+export { homeWaypointIds } from './home-waypoints';
+
 function navHref(label: (typeof site.nav)[number]['label']): string {
   const entry = site.nav.find((item) => item.label === label);
   if (!entry) throw new Error(`data/home: no site.nav entry labelled ${label}`);
