@@ -484,8 +484,8 @@ let ciGateUnconditionedRoot = null;
 let ciGatePathsIgnoreRoot = null;
 
 // check-ci-gate.mjs parser edge cases (GUARD-07, GUARD-08, 13-VALIDATION G3): flow, scalar and quoted
-// `on:` forms, CRLF workflows, rule 16 (a timeout-minutes on every job; 13 WR-05) and job names outside
-// ci.yml (rules 5 and 18) on shapes the fixtures do not hold.
+// `on:` forms, CRLF workflows, rule 16 (a timeout-minutes on every job; 13 WR-05), job names (rules 2, 5
+// and 18) and token scopes (rule 6) on shapes the fixtures do not hold.
 const ciGateTempRoots = [];
 /** The top-level `on:` block of a workflow, up to the `permissions:` key that follows it. */
 const ON_BLOCK = /^on:\r?\n(?:[ \t].*\r?\n|\r?\n)*?(?=permissions:)/m;
@@ -513,6 +513,8 @@ const tempExtraWorkflow = (file, text) => {
 /** A workflow with one job, scoped and timed, whose name is `name` under the key `key` (rules 5 and 18). */
 const namedJobWorkflow = (name, key = 'name') =>
   `name: Other\n\non:\n  push:\n\njobs:\n  shadow:\n    ${key}: ${name}\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions:\n      contents: read\n    steps:\n      - run: echo hi\n`;
+/** What the guard says about a workflow `other.yml` whose jobs it cannot read (rule 5). */
+const UNREADABLE_JOBS = 'other.yml: has no jobs the guard can read under a top-level "jobs:" key';
 /** A workflow with one scoped and timed job, whose `on:` block is the text `on` (rule 11). */
 const labelsWorkflow = (on) =>
   `name: Labels\n\n${on}\n\njobs:\n  labels:\n    name: Labels\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions:\n      contents: read\n    steps:\n      - run: echo hi\n`;
@@ -619,7 +621,7 @@ const CI_GATE_PARSER_CASES = [
     () => tempExtraWorkflow('other.yml', namedJobWorkflow("${{ format('CI {0}', 'OK') }}")),
     1,
     [
-      'other.yml: expression job name outside ci.yml: .github/workflows/other.yml (job shadow)',
+      'other.yml: expression job name: .github/workflows/other.yml (job shadow)',
       'ci-gate: 1 failure(s)',
     ],
   ),
@@ -635,7 +637,7 @@ const CI_GATE_PARSER_CASES = [
     () => tempExtraWorkflow('other.yml', namedJobWorkflow(">-\n      ${{ format('CI {0}', 'OK') }}")),
     1,
     [
-      'other.yml: expression job name outside ci.yml: .github/workflows/other.yml (job shadow)',
+      'other.yml: expression job name: .github/workflows/other.yml (job shadow)',
       'ci-gate: 1 failure(s)',
     ],
   ),
@@ -643,19 +645,19 @@ const CI_GATE_PARSER_CASES = [
     'rule 18: a literal block-scalar job name (name: |) with the expression on the next line fails (15 WR-02)',
     () => tempExtraWorkflow('other.yml', namedJobWorkflow("|\n      ${{ format('CI {0}', 'OK') }}")),
     1,
-    ['other.yml: expression job name outside ci.yml: .github/workflows/other.yml (job shadow)', 'ci-gate: 1 failure(s)'],
+    ['other.yml: expression job name: .github/workflows/other.yml (job shadow)', 'ci-gate: 1 failure(s)'],
   ),
   ciGateCase(
     'rule 18: a block-scalar job name whose expression sits after a "#" fails (raw lines, 15 WR-02)',
     () => tempExtraWorkflow('other.yml', namedJobWorkflow("|\n      # ${{ format('CI {0}', 'OK') }}")),
     1,
-    ['other.yml: expression job name outside ci.yml: .github/workflows/other.yml (job shadow)', 'ci-gate: 1 failure(s)'],
+    ['other.yml: expression job name: .github/workflows/other.yml (job shadow)', 'ci-gate: 1 failure(s)'],
   ),
   ciGateCase(
     'rule 18: a quoted "name": key holding an expression fails (15 WR-02)',
     () => tempExtraWorkflow('other.yml', namedJobWorkflow("${{ format('CI {0}', 'OK') }}", '"name"')),
     1,
-    ['other.yml: expression job name outside ci.yml: .github/workflows/other.yml (job shadow)', 'ci-gate: 1 failure(s)'],
+    ['other.yml: expression job name: .github/workflows/other.yml (job shadow)', 'ci-gate: 1 failure(s)'],
   ),
   ciGateCase(
     'rule 5: a block-scalar job name (name: >-) of CI OK in another workflow fails (15 WR-02)',
@@ -687,6 +689,59 @@ const CI_GATE_PARSER_CASES = [
     0,
     ['ci-gate: OK'],
   ),
+  // 19.1 WR-02: a workflow whose jobs the guard cannot read fails instead of counting as "no jobs".
+  ciGateCase(
+    'rule 5: a job named CI OK under a quoted "jobs": key fails as unreadable (19.1 WR-02)',
+    () => tempExtraWorkflow('other.yml', namedJobWorkflow('CI OK').replace(/^jobs:/m, '"jobs":')),
+    1,
+    [UNREADABLE_JOBS, 'ci-gate: 1 failure(s)'],
+  ),
+  ciGateCase(
+    'rule 5: a job named CI OK in a jobs: flow map fails as unreadable (19.1 WR-02)',
+    () =>
+      tempExtraWorkflow(
+        'other.yml',
+        'name: Other\n\non: push\n\npermissions: {}\n\njobs: { shadow: { name: CI OK, runs-on: ubuntu-latest, steps: [{ run: echo hi }] } }\n',
+      ),
+    1,
+    [UNREADABLE_JOBS, 'ci-gate: 1 failure(s)'],
+  ),
+  ciGateCase(
+    'rule 18: an expression job name in ci.yml itself fails (19.1 WR-03)',
+    () => tempCiEdit((text) => text.replace(/^ {4}name: Build Application(?=\r?$)/m, () => "    name: ${{ format('CI {0}', 'OK') }}")),
+    1,
+    ['ci.yml: expression job name: .github/workflows/ci.yml (job build)', 'ci-gate: 1 failure(s)'],
+  ),
+  // 19.1 WR-04: a commit status named CI OK is as good a forgery as a check run.
+  ciGateCase(
+    'rule 6: a job granting statuses: write fails (19.1 WR-04)',
+    () => tempExtraWorkflow('other.yml', namedJobWorkflow('Other').replace('contents: read', 'statuses: write')),
+    1,
+    ['other.yml: line 12 grants statuses: write', 'ci-gate: 1 failure(s)'],
+  ),
+  ciGateCase(
+    'rule 6: checks and statuses: write in one flow map both fail (19.1 WR-04)',
+    () =>
+      tempExtraWorkflow(
+        'other.yml',
+        namedJobWorkflow('Other').replace(/permissions:\n +contents: read/, "permissions: { checks: write, 'statuses': write }"),
+      ),
+    1,
+    ['other.yml: line 11 grants checks: write', 'other.yml: line 11 grants statuses: write', 'ci-gate: 2 failure(s)'],
+  ),
+  // 19.1 WR-05: the two parts of rule 2 that guard the required check directly and had no case.
+  ciGateCase(
+    'rule 2: a second job named CI OK in ci.yml fails (19.1 WR-05)',
+    () => tempCiEdit((text) => text.replace(/^ {4}name: Build Application(?=\r?$)/m, '    name: CI OK')),
+    1,
+    ['2 jobs are named CI OK (build, ci-ok)', 'the job named CI OK has id build, expected ci-ok', 'ci-gate: 2 failure(s)'],
+  ),
+  ciGateCase(
+    'rule 2: ci-ok without a job-level if: fails (19.1 WR-05)',
+    () => tempCiEdit((text) => text.replace(/^ {4}if: always\(\)\r?\n/m, '')),
+    1,
+    ['ci-ok has no job-level if:', 'ci-gate: 1 failure(s)'],
+  ),
   // Phase 19.1 (D-01): no workflow may use pull_request_target, whatever form its on: takes.
   ...TARGET_ON_FORMS.map(([form, on]) => targetCase(form, labelsWorkflow(on))),
   targetCase('a block map in a CRLF file', labelsWorkflow('on:\n  pull_request_target:').replace(/\n/g, '\r\n')),
@@ -714,7 +769,7 @@ const CI_GATE_PARSER_CASES = [
     1,
     [
       'ci-skip-relay.yml: a job named CI OK outside ci.yml: .github/workflows/ci-skip-relay.yml (job relay)',
-      'ci-skip-relay.yml: expression job name outside ci.yml: .github/workflows/ci-skip-relay.yml (job relay)',
+      'ci-skip-relay.yml: expression job name: .github/workflows/ci-skip-relay.yml (job relay)',
       'ci-gate: 2 failure(s)',
     ],
   ),

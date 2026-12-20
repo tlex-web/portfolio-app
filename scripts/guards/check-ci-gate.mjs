@@ -22,9 +22,12 @@
  *      (order never matters; a missing or an extra id always fails)
  *   4. the ci-ok job runs jq with `-f scripts/ci/ci-ok.jq`, and that file exists
  *   5. no workflow other than ci.yml has a job whose `name:` includes CI OK
- *      (a second CI OK that an `if:` skips would report Success)
- *   6. no workflow line grants `checks: write`, directly or through
- *      `permissions: write-all` (such a job could post a forged CI OK check run)
+ *      (a second CI OK that an `if:` skips would report Success), and every
+ *      workflow has jobs this guard can read (19.1 WR-02: a `jobs:` key or map
+ *      in another form would hide such a job)
+ *   6. no workflow line grants `checks: write` or `statuses: write`, directly
+ *      or through `permissions: write-all` (such a job could post a forged
+ *      CI OK check run or commit status; 19.1 WR-04)
  *   7. every job's token scope is explicit: the workflow has a top-level
  *      `permissions:` block or the job has its own (the repository default
  *      token may include checks: write)
@@ -41,15 +44,16 @@
  *  11. no workflow line, ci.yml's included, names the `pull_request_target`
  *      event (Phase 19.1, D-01): it runs with the base repository's token on
  *      pull requests from anyone. Every line outside a comment is scanned, so
- *      each `on:` form counts, and so does the name in other text such as an
- *      `if:`; that strictness is intended
+ *      block, flow, list and quoted `on:` forms count, and so does the name in
+ *      other text such as an `if:`; that strictness is intended. The limits
+ *      are listed at the end
  *  16. every job in ci.yml declares a job-level `timeout-minutes` that is a
  *      positive whole number (13 WR-05: a job without one runs to GitHub's
  *      360-minute default, so a hung step holds CI OK pending for six hours)
- *  18. no job `name:` outside ci.yml holds `${{` (13 IN-03: rule 5 sees only a
- *      literal CI OK, so a name built from parts, say
- *      `${{ format('CI {0}', 'OK') }}`, would slip past it and post a CI OK
- *      check run; no other workflow needs an expression name)
+ *  18. no job `name:` holds `${{`, in ci.yml either (13 IN-03, 19.1 WR-03:
+ *      rules 2 and 5 see only a literal CI OK, so a name built from parts, say
+ *      `${{ format('CI {0}', 'OK') }}`, would slip past them and post a CI OK
+ *      check run; no workflow needs an expression name)
  *
  * Phase 19.1 retired numbers 12 to 15 and 17; before it, 11 was another rule.
  *
@@ -65,6 +69,18 @@
  * job key may be quoted, and a job `name:` is read whole: a block scalar
  * (`name: >-` with the text below, from raw lines) or a value continued over
  * lines (15 WR-02).
+ *
+ * Limits: this guard catches mistakes, not somebody who hides a job on purpose
+ * (that person could edit the guard too). Valid YAML it does not see through,
+ * accepted in Phase 19.1 (19.1-SECURITY.md, AR-19.1-03):
+ *   - text after a ` #` in a quoted value with an escaped quote (`'it''s # x'`)
+ *     or one continued from the line above; it is dropped as a comment
+ *   - a name, event or scope with an escape (`"CI\x20OK"`), split over lines
+ *     inside quotes with a `\`, or after a lone CR
+ *   - a job written as a flow map (`s: { name: CI OK }`), an explicit key
+ *     (`? name`) and an alias as a job name (`name: *x`)
+ *   - a token scope whose `write` is an alias, follows an anchor or stands on
+ *     the next line
  */
 
 import fs from 'fs';
@@ -75,7 +91,8 @@ const CI_FILE = `${WORKFLOW_DIR}/ci.yml`;
 const CI_OK_ID = 'ci-ok';
 const CI_OK_NAME = 'CI OK';
 const CI_OK_JQ = 'scripts/ci/ci-ok.jq';
-const CHECKS_WRITE = /(^|[\s{,])['"]?checks['"]?\s*:\s*['"]?write\b/;
+/** Rule 6: the scopes that can report a required check, each as [scope, pattern]. */
+const REPORTING_SCOPES = ['checks', 'statuses'].map((scope) => [scope, new RegExp(`(^|[\\s{,])['"]?${scope}['"]?\\s*:\\s*['"]?write\\b`)]);
 const WRITE_ALL = /(^|[\s{,])['"]?permissions['"]?\s*:\s*['"]?write-all\b/;
 /** Rule 11: the event name as a whole word, on any line (readTriggers misses block lists and flow lists over lines). */
 const PULL_REQUEST_TARGET = /(^|[^A-Za-z0-9_-])pull_request_target(?![A-Za-z0-9_-])/;
@@ -159,9 +176,9 @@ function normalizeIf(value) {
  * Returns [{ id, keyIndent, lines, at, raw }] for every job under the top-level
  * `jobs:` key, or null when there is no `jobs:` key. `lines` are the job's body
  * lines and `at` their file line indexes; `raw` is the file's raw lines (comments
- * kept) when given; `keyIndent` is the indentation of its own keys.
+ * kept); `keyIndent` is the indentation of its own keys.
  */
-function readJobs(lines, raw = null) {
+function readJobs(lines, raw) {
   const start = lines.findIndex((l) => /^jobs:\s*$/.test(l));
   if (start === -1) return null;
   const jobs = [];
@@ -274,15 +291,12 @@ const jobName = (job) => {
   if (!entry) return null;
   const block = BLOCK_SCALAR.exec(entry.value);
   if (!block) return unquote([entry.value, ...continuation(job, entry.index)].join(' '));
-  let text = continuation(job, entry.index);
-  if (job.raw) {
-    text = [];
-    for (let i = job.at[entry.index] + 1; i < job.raw.length; i++) {
-      const line = job.raw[i];
-      if (line.trim() === '') continue;
-      if (indentOf(line) <= job.keyIndent) break;
-      text.push(line.trim());
-    }
+  const text = [];
+  for (let i = job.at[entry.index] + 1; i < job.raw.length; i++) {
+    const line = job.raw[i];
+    if (line.trim() === '') continue;
+    if (indentOf(line) <= job.keyIndent) break;
+    text.push(line.trim());
   }
   return text.join(block[1] === '>' ? ' ' : '\n');
 };
@@ -494,54 +508,28 @@ function readWorkflows() {
       fail(rel, 'cannot be read');
       return [];
     }
-    return [{ file, rel, lines, jobs: readJobs(lines, readRawLines(rel)) ?? [] }];
+    const jobs = readJobs(lines, readRawLines(rel)) ?? [];
+    // Fails closed (19.1 WR-02): "no jobs" would pass rules 5, 7 and 18 unread. Rule 2 says it for ci.yml.
+    if (jobs.length === 0 && file !== 'ci.yml') fail(rel, 'has no jobs the guard can read under a top-level "jobs:" key');
+    return [{ file, rel, lines, jobs }];
   });
 }
 
-/** 5. Jobs outside ci.yml whose name includes CI OK, as [{ rel, job }]. */
-function findCiOkOutsideCi(workflows) {
-  const found = [];
-  for (const { file, rel, jobs } of workflows) {
-    if (file === 'ci.yml') continue;
-    for (const job of jobs) {
-      if ((jobName(job) ?? '').includes(CI_OK_NAME)) found.push({ rel, job: job.id });
-    }
+for (const { file, rel, lines, jobs } of readWorkflows()) {
+  for (const job of jobs) {
+    const name = jobName(job) ?? '';
+    // 5. CI OK is emitted by ci.yml only
+    if (file !== 'ci.yml' && name.includes(CI_OK_NAME)) fail(rel, `a job named CI OK outside ci.yml: ${rel} (job ${job.id})`);
+    // 18. no expression job name, in ci.yml either
+    if (name.includes('${{')) fail(rel, `expression job name: ${rel} (job ${job.id})`);
   }
-  return found;
-}
 
-/**
- * 18. Jobs outside ci.yml whose `name:` holds `${{`, as [{ rel, job }] (13 IN-03:
- * rule 5 sees only a literal CI OK, so a name built from parts slips past it).
- */
-function findExpressionNamesOutsideCi(workflows) {
-  const found = [];
-  for (const { file, rel, jobs } of workflows) {
-    if (file === 'ci.yml') continue;
-    for (const job of jobs) {
-      if ((jobName(job) ?? '').includes('${{')) found.push({ rel, job: job.id });
-    }
-  }
-  return found;
-}
-
-const workflows = readWorkflows();
-
-// 5. CI OK is emitted by ci.yml only
-for (const { rel, job } of findCiOkOutsideCi(workflows)) {
-  fail(rel, `a job named CI OK outside ci.yml: ${rel} (job ${job})`);
-}
-
-// 18. no expression job name outside ci.yml
-for (const { rel, job } of findExpressionNamesOutsideCi(workflows)) {
-  fail(rel, `expression job name outside ci.yml: ${rel} (job ${job})`);
-}
-
-for (const { rel, lines, jobs } of workflows) {
-  // 6. no checks: write, directly or through write-all
-  // 11. no pull_request_target, in any `on:` form
+  // 6. no checks: write or statuses: write, directly or through write-all
+  // 11. no pull_request_target
   lines.forEach((line, i) => {
-    if (CHECKS_WRITE.test(line)) fail(rel, `line ${i + 1} grants checks: write`);
+    for (const [scope, pattern] of REPORTING_SCOPES) {
+      if (pattern.test(line)) fail(rel, `line ${i + 1} grants ${scope}: write`);
+    }
     if (WRITE_ALL.test(line)) fail(rel, `line ${i + 1} grants checks: write (permissions: write-all)`);
     if (PULL_REQUEST_TARGET.test(line)) {
       fail(rel, `line ${i + 1} uses pull_request_target; no workflow may, because it runs with the base repository's token on pull requests from anyone`);
