@@ -116,8 +116,10 @@ function resolve(fromFile: string, spec: string): string | null {
 }
 
 /** True when the first statement (after comments) is the client directive. */
-export const isClientModule = (text: string) =>
-  /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*['"]use client['"]/.test(text);
+export const isClientModule = (text: string) => {
+  const stripped = stripComments(text);
+  return /^[ \t\r\n]*['"]use client['"]/.test(stripped);
+};
 
 /** Every source file under `dir` (recursive, repo-relative, forward slashes). */
 function sourceFiles(dir: string): string[] {
