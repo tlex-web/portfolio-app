@@ -5,11 +5,11 @@ milestone_name: Survey Expansion
 current_phase: "19.1"
 current_phase_name: "Close gap: GUARD-08 — remove the skip relay"
 status: verifying
-stopped_at: Completed 19.1-02-PLAN.md
-last_updated: "2026-12-20T09:34:14.547Z"
+stopped_at: "Phase 19.1 executed, verification human_needed: 2 items in 19.1-UAT.md, next /gsd-verify-work 19.1"
+last_updated: "2026-12-20T09:47:22.431Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 19.1 execution started
-state_head: 2af0453acb58c3112dcbc2a4f5b553929bf605d5
+state_head: 1998bf6baa164941bff63c40de478dbd813c9865
 progress:
   total_phases: 8
   completed_phases: 7
@@ -567,6 +567,6 @@ Acknowledging records the item; it doesn't fix it. Still open from this table: t
 
 ## Session Continuity
 
-Last session: 2026-12-20T09:34:13.159Z
-Stopped at: Completed 19.1-02-PLAN.md
+Last session: 2026-12-20T09:47:21.038Z
+Stopped at: Phase 19.1 executed, verification human_needed: 2 items in 19.1-UAT.md, next /gsd-verify-work 19.1
 Resume file: None
