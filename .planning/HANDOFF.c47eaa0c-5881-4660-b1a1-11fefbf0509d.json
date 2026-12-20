@@ -1,0 +1,70 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-12-20T03:15:25.830Z",
+  "session_id": "c47eaa0c-5881-4660-b1a1-11fefbf0509d",
+  "role": null,
+  "role_id": null,
+  "phase": "19.1",
+  "phase_name": "Close gap: GUARD-08 — remove the skip relay",
+  "phase_dir": ".planning/phases/19.1-close-gap-guard-08-remove-the-skip-relay",
+  "plan": 2,
+  "task": 2,
+  "total_tasks": 2,
+  "status": "paused",
+  "completed_tasks": [
+    {
+      "id": 1,
+      "name": "A marked head is blocked: no CI OK, no relay run, BLOCKED",
+      "status": "done",
+      "commit": "46f7162"
+    }
+  ],
+  "remaining_tasks": [
+    {
+      "id": 2,
+      "name": "One commit without the marker frees it, the proof is closed unmerged, and GUARD-08 is complete",
+      "status": "not_started"
+    }
+  ],
+  "blockers": [],
+  "async_jobs": [],
+  "human_actions_pending": [
+    {
+      "action": "Leave draft pull request #168 and its branch ci/19.1-proof alone until Task 2 has run",
+      "context": "D-04 covers exactly one proof pull request; a retry would need a second one",
+      "blocking": false
+    },
+    {
+      "action": "Open a shared region link on www.tlui.de once production runs 1fd69a8",
+      "context": "18-UAT test 1 note; the region pages answered 404 at the pause because the deployment waits for CI OK on main (run 50573786368)",
+      "blocking": false
+    },
+    {
+      "action": "Decide how the closing commits of 19.1-02 reach main, and whether to delete ci/19.1-01 on origin",
+      "context": "Both are outside D-04",
+      "blocking": false
+    }
+  ],
+  "decisions": [
+    {
+      "decision": "Phases 14 to 19.1 went to main in one pull request (#167), merged by Tim",
+      "rationale": "One merge, conflicts only in the two package files",
+      "phase": "19.1"
+    },
+    {
+      "decision": "GUARD-08 stays Pending until both halves of the live proof are observed (Claude's default)",
+      "rationale": "D-03 asks for blocked, then recovered",
+      "phase": "19.1"
+    }
+  ],
+  "uncommitted_files": [
+    "?? .claude/",
+    "?? .planning/phases/19.1-close-gap-guard-08-remove-the-skip-relay/.continue-here.md",
+    "?? .planning/phases/19.1-close-gap-guard-08-remove-the-skip-relay/.gitkeep",
+    "?? .planning/state.json",
+    "?? .planning/ui-reviews/",
+    "?? graphify-out/"
+  ],
+  "next_action": "Check that #168 is open with exactly one commit and that 19.1-PROOF.md records BLOCKED, then run Task 2 of 19.1-02 through /gsd-execute-phase 19.1",
+  "context_notes": "The safe-resume gate will trip because 19.1-02 has a commit but no SUMMARY; that is the planned interruption. Dispatch a continuation executor for Task 2 that follows the plan's table for an interrupted run. Use MSYS_NO_PATHCONV=1 for the precondition command. Code review, verifier and phase completion have not run for Phase 19.1."
+}
