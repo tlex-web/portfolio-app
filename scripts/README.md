@@ -134,10 +134,10 @@ A pull request whose head commit carries a GitHub skip marker (`[skip ci]`, `[ci
 | triggers | `ci.yml` without `push` or `pull_request` in `on:` |
 | no path filter | a `paths:` or `paths-ignore:` key anywhere in `ci.yml`'s `on:` block (a workflow skipped by its trigger filter leaves `CI OK` pending) |
 | heavy-job set | the jobs whose `if:` reads `needs.changes.outputs.docs_only` differ from the ids in the one `IN(...)` call of `scripts/ci/ci-ok.jq`, or one of those jobs does not need `changes` |
-| `pull_request_target` | any workflow line outside a comment that names the event, in `ci.yml` too, in every block, flow, list or quoted `on:` form (such a workflow runs with the base repository's token on pull requests from anyone; Phase 19.1, D-01) |
+| `pull_request_target` | any workflow line outside a comment that names the event, in `ci.yml` too, whether `on:` is a block, a flow map, a list or quoted (such a workflow runs with the base repository's token on pull requests from anyone; Phase 19.1, D-01) |
 | timeouts | a job in `ci.yml` without a job-level `timeout-minutes`, or with one that is not a positive whole number (a hung step would run to GitHub's 360-minute default and hold `CI OK` pending) |
 
-The guard reads YAML line by line and catches mistakes, not somebody who hides a job on purpose. Escaped names, a job written as a flow map, an alias in a name or scope, and text after a `#` in some quoted values get past it. The header of `check-ci-gate.mjs` lists these limits, which Phase 19.1 accepted.
+The guard reads YAML line by line and catches mistakes, not somebody who hides a job on purpose. Some valid YAML gets past it, such as escaped names, a job written as a flow map, anchors, tags and aliases, and text after a `#` in some quoted values. The header of `check-ci-gate.mjs` gives examples. Phase 19.1 accepted these limits.
 
 ```bash
 npm run guard:ci

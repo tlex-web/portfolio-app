@@ -23,8 +23,8 @@
  *   4. the ci-ok job runs jq with `-f scripts/ci/ci-ok.jq`, and that file exists
  *   5. no workflow other than ci.yml has a job whose `name:` includes CI OK
  *      (a second CI OK that an `if:` skips would report Success), and every
- *      workflow has jobs this guard can read (19.1 WR-02: a `jobs:` key or map
- *      in another form would hide such a job)
+ *      workflow has jobs this guard can read (19.1 WR-02, WR-06: a `jobs:` key
+ *      or map in another form would hide such a job)
  *   6. no workflow line grants `checks: write` or `statuses: write`, directly
  *      or through `permissions: write-all` (such a job could post a forged
  *      CI OK check run or commit status; 19.1 WR-04)
@@ -71,16 +71,17 @@
  * lines (15 WR-02).
  *
  * Limits: this guard catches mistakes, not somebody who hides a job on purpose
- * (that person could edit the guard too). Valid YAML it does not see through,
- * accepted in Phase 19.1 (19.1-SECURITY.md, AR-19.1-03):
- *   - text after a ` #` in a quoted value with an escaped quote (`'it''s # x'`)
- *     or one continued from the line above; it is dropped as a comment
+ * (that person could edit the guard too). Some valid YAML gets past it, which
+ * Phase 19.1 accepted (19.1-SECURITY.md, AR-19.1-03). Examples, not a full list:
+ *   - text after a ` #` in some quoted values (`'it''s # x'`, `"k":"x # y"`, one
+ *     continued from the line above); it is dropped as a comment
  *   - a name, event or scope with an escape (`"CI\x20OK"`), split over lines
  *     inside quotes with a `\`, or after a lone CR
- *   - a job written as a flow map (`s: { name: CI OK }`), an explicit key
- *     (`? name`) and an alias as a job name (`name: *x`)
- *   - a token scope whose `write` is an alias, follows an anchor or stands on
- *     the next line
+ *   - a job written as a flow map (`s: { name: CI OK }`) or with an explicit key
+ *     (`? name`)
+ *   - an anchor, a tag or an alias on a job's keys or a token scope, or an alias
+ *     as a job name (`name: *x`)
+ *   - a token scope whose `write` stands on the next line
  */
 
 import fs from 'fs';
@@ -174,9 +175,10 @@ function normalizeIf(value) {
 
 /**
  * Returns [{ id, keyIndent, lines, at, raw }] for every job under the top-level
- * `jobs:` key, or null when there is no `jobs:` key. `lines` are the job's body
- * lines and `at` their file line indexes; `raw` is the file's raw lines (comments
- * kept); `keyIndent` is the indentation of its own keys.
+ * `jobs:` key, or null when there is no `jobs:` key or a line in the place of a
+ * job key is not one (the id may be quoted). `lines` are the job's body lines and
+ * `at` their file line indexes; `raw` is the file's raw lines (comments kept);
+ * `keyIndent` is the indentation of its own keys.
  */
 function readJobs(lines, raw) {
   const start = lines.findIndex((l) => /^jobs:\s*$/.test(l));
@@ -192,8 +194,9 @@ function readJobs(lines, raw) {
     if (jobIndent === null) jobIndent = indent;
     if (indent < jobIndent) break;
     if (indent === jobIndent) {
-      const m = /^\s*([A-Za-z0-9_-]+)\s*:/.exec(line);
-      current = { id: m ? m[1] : line.trim(), keyIndent: null, lines: [], at: [], raw };
+      const m = /^\s*(['"]?)([A-Za-z0-9_-]+)\1\s*:/.exec(line);
+      if (!m) return null; // a flow map, an anchor or a tag in the place of a job key (19.1 WR-06)
+      current = { id: m[2], keyIndent: null, lines: [], at: [], raw };
       jobs.push(current);
       continue;
     }

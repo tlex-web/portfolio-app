@@ -707,6 +707,28 @@ const CI_GATE_PARSER_CASES = [
     [UNREADABLE_JOBS, 'ci-gate: 1 failure(s)'],
   ),
   ciGateCase(
+    'rule 5: a job named CI OK in a flow map on the line after jobs: fails as unreadable (19.1 WR-06)',
+    () =>
+      tempExtraWorkflow(
+        'other.yml',
+        'name: Other\n\non: push\n\npermissions: {}\n\njobs:\n  { shadow: { name: CI OK, runs-on: ubuntu-latest, steps: [{ run: echo hi }] } }\n',
+      ),
+    1,
+    [UNREADABLE_JOBS, 'ci-gate: 1 failure(s)'],
+  ),
+  ciGateCase(
+    'rule 5: a job named CI OK below an anchor on the line after jobs: fails as unreadable (19.1 WR-06)',
+    () => tempExtraWorkflow('other.yml', namedJobWorkflow('CI OK').replace(/^jobs:\n/m, 'jobs:\n    &j\n')),
+    1,
+    [UNREADABLE_JOBS, 'ci-gate: 1 failure(s)'],
+  ),
+  ciGateCase(
+    'a quoted job id in another workflow passes rule 5 (19.1 WR-06)',
+    () => tempExtraWorkflow('other.yml', namedJobWorkflow('Format check').replace('  shadow:', '  "shadow":')),
+    0,
+    ['ci-gate: OK'],
+  ),
+  ciGateCase(
     'rule 18: an expression job name in ci.yml itself fails (19.1 WR-03)',
     () => tempCiEdit((text) => text.replace(/^ {4}name: Build Application(?=\r?$)/m, () => "    name: ${{ format('CI {0}', 'OK') }}")),
     1,
