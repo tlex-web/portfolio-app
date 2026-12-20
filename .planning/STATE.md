@@ -6,10 +6,10 @@ current_phase: "19.1"
 current_phase_name: "Close gap: GUARD-08 — remove the skip relay"
 status: executing
 stopped_at: Phase 19.1 planned (2 plans)
-last_updated: "2026-12-19T23:46:42.503Z"
+last_updated: "2026-12-19T23:50:20.590Z"
 last_activity: 2026-12-20
-last_activity_desc: Phase 19.1 planned, 2 plans in 2 waves
-state_head: aeb56ae048ebc324b85fe079a4c327a276413104
+last_activity_desc: Phase 19.1 execution started
+state_head: 6ec5056867746e85f16db01318b33fd4a5fad327
 progress:
   total_phases: 8
   completed_phases: 7
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-19)
 
 ## Current Position
 
-Phase: 19.1 (Close gap: GUARD-08 — remove the skip relay) — READY TO EXECUTE
-Plan: Not started
-Status: Ready to execute
-Last activity: 2026-12-20 — Phase 19.1 planned, 2 plans in 2 waves
+Phase: 19.1 (Close gap: GUARD-08 — remove the skip relay) — EXECUTING
+Plan: 1 of 2
+Status: Executing Phase 19.1
+Last activity: 2026-12-20 — Phase 19.1 execution started
 
 Progress: [█████████░] 88%
 
@@ -498,7 +498,7 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-- [Phase 13] Carried, not blocking: the relay's ~40-minute long-mirror wait has not been seen live (watch the first code-changing `[ci skip]` PR); Dependabot PR #140 should close on its next run; the `@firefox-43967` tags and `FIREFOX_INVERT` come out after the Playwright release with the fixing Firefox roll (owners in `13-repo-safety-test-debt/deferred-items.md`).
+- [Phase 13] Carried, not blocking: Dependabot PR #140 should close on its next run; the `@firefox-43967` tags and `FIREFOX_INVERT` come out after the Playwright release with the fixing Firefox roll (owners in `13-repo-safety-test-debt/deferred-items.md`).
 - [Phase 13] The UAT, verification and transition commits after `98f2186` are local on `gsd/phase-13-repo-safety-test-debt`, whose remote branch was deleted by the #147 merge. They reach `main` only through a new PR, which needs Tim's ask.
 - [Phase 14] The phase branch `gsd/phase-14-ui-fixes-terminal-controls` has no upstream; its commits (plans, UAT, verification, transition) reach `main` only through `/gsd-ship 14`, which needs Tim's ask.
 - [Phase 15] The phase branch `gsd/phase-15-region-plate-data-model` is local only and stacked on the Phase 14 tip; `ci/15-16` holds the plan tip `0b06608`. Its commits reach `main` only through `/gsd-ship 15` after Phase 14 ships, which needs Tim's ask.

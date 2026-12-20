@@ -10,7 +10,7 @@ Requirements for milestone v2.1 Survey Expansion. Each maps to exactly one roadm
 ### Repo Safety
 
 - [x] **GUARD-07**: A pull request with a failing CI job cannot merge into `main`: one aggregate required check depends on every CI job, and a ruleset on `main` requires it (Tim applies the setting; verified with `gh api` and a deliberately red test PR)
-- [x] **GUARD-08**: Skipped CI cannot slip past the gate: a `[ci skip]` commit or a path-filtered workflow neither leaves a PR's required check pending forever nor reaches production unchecked
+- [ ] **GUARD-08**: Skipped CI cannot slip past the gate: a docs-only pull request still gets a final `CI OK`, a pull request whose head commit carries a skip marker stays blocked until a commit without it is pushed, and nothing unchecked reaches production
 - [x] **GUARD-09**: The contact form's rate limiter is confirmed active in production (the expected Upstash variables are set, and the sixth rapid honeypot submission gets a 429), and production never silently allows every request when the limiter is unconfigured or unreachable
 - [x] **GUARD-10**: Tests, e2e specs and Playwright configs are type-checked by `npm run type-check` with zero errors (from ledger row 07 IN-08, decided at the 13-06 triage; needs Jest type declarations: `@types/jest`, which Tim vets first, or `@jest/globals` imports)
 - [x] **DEPS-06**: Playwright is upgraded to 1.65 together with its container image tag in its own commit, re-baselined alone before any intended visual change (closes Dependabot PR #140)
@@ -119,7 +119,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | GUARD-07 | Phase 13 | Complete |
-| GUARD-08 | Phase 13 | Complete |
+| GUARD-08 | Phase 19.1 | Pending |
 | GUARD-09 | Phase 13 | Complete |
 | GUARD-10 | Phase 15 | Complete |
 | DEPS-06 | Phase 13 | Complete |
@@ -163,8 +163,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 - Mapped to phases: 39
 - Unmapped: 0 ✓
 
-**Per phase:** Phase 13: 8 · Phase 14: 6 · Phase 15: 5 · Phase 16: 3 · Phase 17: 4 · Phase 18: 10 · Phase 19: 3
+**Per phase:** Phase 13: 7 · Phase 14: 6 · Phase 15: 5 · Phase 16: 3 · Phase 17: 4 · Phase 18: 10 · Phase 19: 3 · Phase 19.1: 1
 
 ---
 *Requirements defined: 2026-11-12*
-*Last updated: 2026-11-15 after the Phase 16 discussion (DATA-11, DATA-13 and DATA-F1 amended: Saalfelden on BEV ALS DTM)*
+*Last updated: 2026-12-20 in Phase 19.1 (GUARD-08 reworded for the gate without the skip relay, and Pending until the live proof in 19.1-02)*
