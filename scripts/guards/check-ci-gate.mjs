@@ -28,8 +28,8 @@
  *   7. every job's token scope is explicit: the workflow has a top-level
  *      `permissions:` block or the job has its own (the repository default
  *      token may include checks: write)
- *   8. ci.yml's `on:` block declares `push`, `pull_request` and
- *      `workflow_dispatch` (the skip-marker relay, D-06, dispatches ci.yml)
+ *   8. ci.yml's `on:` block declares `push` and `pull_request` (without either,
+ *      pushes or pull requests would get no CI OK)
  *   9. no `paths:` or `paths-ignore:` key appears anywhere in ci.yml's `on:`
  *      block (D-08: a workflow skipped by its trigger filter never reports)
  *  10. the job ids whose `if:` reads `needs.changes.outputs.docs_only` equal,
@@ -79,8 +79,8 @@ const CHECKS_WRITE = /(^|[\s{,])['"]?checks['"]?\s*:\s*['"]?write\b/;
 const WRITE_ALL = /(^|[\s{,])['"]?permissions['"]?\s*:\s*['"]?write-all\b/;
 /** Rule 11: the event name as a whole word, on any line (readTriggers misses block lists and flow lists over lines). */
 const PULL_REQUEST_TARGET = /(^|[^A-Za-z0-9_-])pull_request_target(?![A-Za-z0-9_-])/;
-/** Rule 8: the relay (D-06) dispatches ci.yml, so workflow_dispatch must stay. */
-const REQUIRED_TRIGGERS = ['push', 'pull_request', 'workflow_dispatch'];
+/** Rule 8: the events that must start ci.yml. */
+const REQUIRED_TRIGGERS = ['push', 'pull_request'];
 /** Rule 9: a `paths:` or `paths-ignore:` key anywhere in the `on:` block. */
 const PATHS_FILTER = /(^|[\s{,])['"]?(paths|paths-ignore)['"]?\s*:/;
 /** Rule 10: the classifier job and the output the heavy jobs' `if:` reads. */
@@ -459,7 +459,7 @@ if (ciLines === null) {
     checkTimeouts(CI_FILE, jobs);
   }
 
-  // 8. push, pull_request and workflow_dispatch triggers
+  // 8. push and pull_request triggers
   // 9. no workflow-level paths or paths-ignore filter
   const on = readOnBlock(ciLines);
   if (!on) {

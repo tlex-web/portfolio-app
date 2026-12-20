@@ -301,11 +301,8 @@ const manyDocs = (n) => filesOf(...Array.from({ length: n }, (_, i) => `.plannin
 const WORKFLOW_SHELL_CASES = [
   // changes / Classify the diff (G2)
   {
-    name: 'workflow-shell changes: workflow_dispatch compares main...HEAD whatever BASE the event carried',
-    fn: () =>
-      changesCase(filesOf('README.md'), 'true', { env: { EVENT: 'workflow_dispatch', BASE: '' }, calls: [`gh api repos/${REPO_SLUG}/compare/main...${HEAD_SHA}`] }) ??
-      changesCase(filesOf('README.md'), 'true', { env: { EVENT: 'workflow_dispatch', BASE: BASE_SHA }, calls: [`gh api repos/${REPO_SLUG}/compare/main...${HEAD_SHA}`] }) ??
-      changesCase(filesOf('README.md'), 'true', { calls: [`gh api repos/${REPO_SLUG}/compare/${BASE_SHA}...${HEAD_SHA}`] }),
+    name: 'workflow-shell changes: a pull_request compares its base with HEAD',
+    fn: () => changesCase(filesOf('README.md'), 'true', { calls: [`gh api repos/${REPO_SLUG}/compare/${BASE_SHA}...${HEAD_SHA}`] }),
   },
   {
     name: 'workflow-shell changes: a push to a branch other than main compares main...HEAD, not the previous tip (13 WR-01)',
@@ -565,7 +562,7 @@ function tempCrlfRoot(edit) {
   ciGateTempRoots.push(root);
   return root;
 }
-const ALL_THREE_FLOW = 'on: [push, pull_request, workflow_dispatch]\n\n';
+const BOTH_TRIGGERS_FLOW = 'on: [push, pull_request]\n\n';
 const ciGateCase = (name, makeRoot, expectExit, expectOutput) => ({
   name: `ci-gate: ${name}`,
   guard: CI_GATE,
@@ -585,31 +582,37 @@ const CI_GATE_PARSER_CASES = [
     'ci-gate: 1 failure(s)',
   ]),
   ciGateCase("a quoted timeout-minutes: '15' passes rule 16", () => tempCiEdit((text) => text.replace(BUILD_TIMEOUT, "$1    timeout-minutes: '15'$2")), 0, ['ci-gate: OK']),
-  ciGateCase('ci.yml on: in flow-list form with all three triggers passes', () => tempOnForm(ALL_THREE_FLOW), 0, ['ci-gate: OK']),
-  ciGateCase('ci.yml on: in flow-list form without workflow_dispatch fails rule 8', () => tempOnForm('on: [push, pull_request]\n\n'), 1, [
-    'ci.yml has no workflow_dispatch trigger',
+  ciGateCase('ci.yml on: in flow-list form with both triggers passes', () => tempOnForm(BOTH_TRIGGERS_FLOW), 0, ['ci-gate: OK']),
+  ciGateCase('ci.yml on: in flow-list form without pull_request fails rule 8', () => tempOnForm('on: [push]\n\n'), 1, [
+    'ci.yml has no pull_request trigger',
+    'ci-gate: 1 failure(s)',
+  ]),
+  ciGateCase('ci.yml on: in flow-list form without push fails rule 8', () => tempOnForm('on: [pull_request]\n\n'), 1, [
+    'ci.yml has no push trigger',
     'ci-gate: 1 failure(s)',
   ]),
   ciGateCase(
     'ci.yml on: in flow-map form carrying a paths: filter fails rule 9',
-    () => tempOnForm('on: { push: {}, pull_request: { paths: [app] }, workflow_dispatch: {} }\n\n'),
+    () => tempOnForm('on: { push: {}, pull_request: { paths: [app] } }\n\n'),
     1,
     ['workflow-level paths filter in .github/workflows/ci.yml', 'declares paths:'],
   ),
-  ciGateCase('ci.yml on: in flow-map form with all three triggers and no filter passes', () => tempOnForm('on: { push: {}, pull_request: {}, workflow_dispatch: {} }\n\n'), 0, ['ci-gate: OK']),
-  ciGateCase('ci.yml scalar on: push fails rule 8 for the two missing triggers', () => tempOnForm('on: push\n\n'), 1, [
+  ciGateCase('ci.yml on: in flow-map form with both triggers and no filter passes', () => tempOnForm('on: { push: {}, pull_request: {} }\n\n'), 0, ['ci-gate: OK']),
+  ciGateCase('ci.yml scalar on: push fails rule 8', () => tempOnForm('on: push\n\n'), 1, [
     'ci.yml has no pull_request trigger',
-    'ci.yml has no workflow_dispatch trigger',
-    'ci-gate: 2 failure(s)',
+    'ci-gate: 1 failure(s)',
   ]),
-  ciGateCase('ci.yml with a quoted "on": key is read like on: and passes with all three triggers', () => tempOnForm('"on":\n  push:\n  pull_request:\n  workflow_dispatch:\n\n'), 0, ['ci-gate: OK']),
-  ciGateCase('ci.yml with a quoted "on": key and no workflow_dispatch still fails rule 8', () => tempOnForm('"on":\n  push:\n  pull_request:\n\n'), 1, ['ci.yml has no workflow_dispatch trigger']),
+  ciGateCase('ci.yml with a quoted "on": key is read like on: and passes with both triggers', () => tempOnForm('"on":\n  push:\n  pull_request:\n\n'), 0, ['ci-gate: OK']),
+  ciGateCase('ci.yml with a quoted "on": key and no pull_request fails rule 8', () => tempOnForm('"on":\n  push:\n\n'), 1, [
+    'ci.yml has no pull_request trigger',
+    'ci-gate: 1 failure(s)',
+  ]),
   ciGateCase('a CRLF copy of the good fixture still passes', () => tempCrlfRoot(), 0, ['ci-gate: OK']),
   ciGateCase(
-    'a CRLF copy without workflow_dispatch still fails',
-    () => tempCrlfRoot((text) => text.replace(/^ {2}workflow_dispatch:\n/m, '')),
+    'a CRLF copy without pull_request fails rule 8',
+    () => tempCrlfRoot((text) => text.replace(/^ {2}pull_request:\n {4}branches: \[main\]\n/m, '')),
     1,
-    ['ci.yml has no workflow_dispatch trigger'],
+    ['ci.yml has no pull_request trigger', 'ci-gate: 1 failure(s)'],
   ),
   ciGateCase(
     'rule 18: an expression job name in another workflow fails (13 IN-03)',
@@ -2916,10 +2919,6 @@ const cases = [
     fn: () => ciOkCase('pull_request', needsOf({ 'dependency-review': 'skipped' }), 1),
   },
   {
-    name: 'ci-ok.jq: workflow_dispatch with dependency-review skipped passes',
-    fn: () => ciOkCase('workflow_dispatch', needsOf({ 'dependency-review': 'skipped' }), 0),
-  },
-  {
     name: 'ci-ok.jq: e2e-tests failure fails',
     fn: () => ciOkCase('push', needsOf({ 'dependency-review': 'skipped', 'e2e-tests': 'failure' }), 1),
   },
@@ -3057,7 +3056,7 @@ const cases = [
     expectOutput: ['unknown argument --docs'],
   },
   {
-    name: 'ci-gate: good fixture passes (needs in block form, out of job order; changes, one heavy job, dispatch)',
+    name: 'ci-gate: good fixture passes (needs in block form, out of job order; changes, one heavy job)',
     guard: CI_GATE,
     args: ['--root', cig('good')],
     expectExit: 0,
@@ -3109,7 +3108,7 @@ const cases = [
     guard: CI_GATE,
     args: ['--root', cig('bad-checks-write')],
     expectExit: 1,
-    expectOutput: ['ci.yml: line 20 grants checks: write', 'ci-gate: 2 failure(s)'],
+    expectOutput: ['ci.yml: line 19 grants checks: write', 'ci-gate: 2 failure(s)'],
   },
   {
     name: 'ci-gate: a paths filter under pull_request fails',
@@ -3128,13 +3127,6 @@ const cases = [
     },
     expectExit: 1,
     expectOutput: ['workflow-level paths filter in .github/workflows/ci.yml', 'paths-ignore'],
-  },
-  {
-    name: 'ci-gate: ci.yml without workflow_dispatch fails',
-    guard: CI_GATE,
-    args: ['--root', cig('bad-no-dispatch')],
-    expectExit: 1,
-    expectOutput: ['ci.yml has no workflow_dispatch trigger'],
   },
   {
     name: 'ci-gate: a docs-only job missing from the ci-ok.jq heavy list fails',
