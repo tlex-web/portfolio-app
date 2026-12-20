@@ -5,16 +5,16 @@ milestone_name: Survey Expansion
 current_phase: "19.1"
 current_phase_name: "Close gap: GUARD-08 — remove the skip relay"
 status: executing
-stopped_at: Phase 19.1 planned (2 plans)
-last_updated: "2026-12-19T23:50:20.590Z"
+stopped_at: Completed 19.1-01-PLAN.md
+last_updated: "2026-12-20T00:34:09.082Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 19.1 execution started
-state_head: 6ec5056867746e85f16db01318b33fd4a5fad327
+state_head: 90e5bd2cab4be86058ca09a4c5226e51f7b33380
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 119
-  completed_plans: 117
+  completed_plans: 118
   percent: 88
 ---
 
@@ -30,8 +30,8 @@ See: .planning/PROJECT.md (updated 2026-12-19)
 ## Current Position
 
 Phase: 19.1 (Close gap: GUARD-08 — remove the skip relay) — EXECUTING
-Plan: 1 of 2
-Status: Executing Phase 19.1
+Plan: 2 of 2
+Status: Ready to execute
 Last activity: 2026-12-20 — Phase 19.1 execution started
 
 Progress: [█████████░] 88%
@@ -177,6 +177,7 @@ Progress: [█████████░] 88%
 | Phase 19 P06 | 19min | 2 tasks | 2 files |
 | Phase 19 P07 | 1h55m | 3 tasks | 7 files |
 | Phase 19 P08 | 37min | 2 tasks | 1 files |
+| Phase 19.1 P01 | 41 min | 3 tasks | 24 files |
 
 ## Accumulated Context
 
@@ -491,6 +492,9 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-08: Saalfelden's LCP is 2088 ms with the loop's poster and was 3860 ms with the cover (container, median of 5, runs 50537751831 and 50501247882); the LCP element is the 1088 px AVIF poster
 - [Phase 19]: 19-08: Zermatt reads 1280 ms against the 1300 ms limit; HOME-08 reads 437,947 B and 3,112 ms against 468,770 B and 4,692 ms
 - [Phase 19]: 19-08: client JS ends the phase at 1,832,008 B, 9 B under the cap of base + 4,096 B
+- [Phase 19.1]: 19.1-01: the relay is removed, pull_request_target is banned in every workflow (D-01), and ci.yml has no manual start (D-02); CI run 50557884845 green on ci/19.1-01
+- [Phase 19.1]: 19.1-01: the ban takes guard rule number 11; 12 to 15 and 17 are retired, 16 and 18 keep their numbers (Claude's choice)
+- [Phase 19.1]: 19.1-01: GUARD-08 reads Pending under Phase 19.1 until the live proof in 19.1-02 (Claude's default, which Tim can change)
 
 ### Pending Todos
 
@@ -561,6 +565,6 @@ Acknowledging records the item; it doesn't fix it. Still open from this table: t
 
 ## Session Continuity
 
-Last session: 2026-12-19T22:39:00.641Z
-Stopped at: Phase 19.1 planned (2 plans)
-Resume file: .planning/phases/19.1-close-gap-guard-08-remove-the-skip-relay/19.1-01-PLAN.md
+Last session: 2026-12-20T00:34:07.728Z
+Stopped at: Completed 19.1-01-PLAN.md
+Resume file: None
