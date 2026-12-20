@@ -5,10 +5,10 @@ on:
     branches: [main, develop, 'ci/**']
   pull_request:
     branches: [main, develop]
-  # No paths or paths-ignore filter on any trigger (check-ci-gate.mjs rules 8
-  # and 9). A head commit with a GitHub skip marker starts no run, so CI OK
-  # stays pending and the pull request stays blocked until a commit without
-  # one is pushed (GUARD-08).
+  # Both triggers are required (check-ci-gate.mjs rule 8), and neither may have
+  # a paths or paths-ignore filter (rule 9). A head commit with a GitHub skip
+  # marker starts no run, so CI OK stays pending and the pull request stays
+  # blocked until a commit without one is pushed (GUARD-08).
 
 permissions:
   contents: read

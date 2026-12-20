@@ -54,7 +54,7 @@ Full details: [milestones/v2.0-ROADMAP.md](milestones/v2.0-ROADMAP.md)
 - [x] **Phase 17: Region Routes, SEO & Structured Data** - Region pages on their own path, the photo URL contract held, region metadata, JSON-LD and the saved-pages catalog (completed 2026-11-24)
 - [x] **Phase 18: Immersive Survey Layout** - The Alps overview on `/photos`, immersive region pages with map collar and altimeter rail, a region-scoped lightbox, Share, LV95 and data credits (completed 2026-11-26)
 - [x] **Phase 19: Drone Loops** - One silent, same-origin drone loop near a region page header, within a measured byte budget (completed 2026-12-19)
-- [ ] **Phase 19.1: Close gap: GUARD-08 — remove the skip relay**
+- [x] **Phase 19.1: Close gap: GUARD-08 — remove the skip relay** (completed 2026-12-20)
 
 ## Phase Details
 
@@ -519,14 +519,14 @@ Plans:
   2. `ci-skip-relay.yml` is gone, together with its rules in `check-ci-gate.mjs`, its selftest cases and fixtures, and its rows in `scripts/README.md`. No comment in `ci.yml` or the guards still describes the relay as live.
   3. `npm run guard:ci` protects `CI OK` at least as strictly as before: any job outside `ci.yml` that could report `CI OK` fails with no exception, and the remaining rules and the guard selftest pass.
   4. Once the removal is on `main`, a new PR shows no `CI skip relay` run, and a proof PR whose head says `[ci skip]` gets no `CI OK` and is blocked from merging. The proof PR is closed unmerged.
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 
 Plans:
 **Wave 1**
 - [x] 19.1-01-PLAN.md — Remove the relay with its rules, cases and fixtures, ban `pull_request_target`, drop `ci.yml`'s manual start, reopen GUARD-08 with its real text, green CI on `ci/19.1-01`
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 19.1-02-PLAN.md — Waits until the removal is on `main`, then the live proof on a draft pull request: a marked head is blocked, a commit without the marker frees it; closed unmerged, then GUARD-08 closes
+- [x] 19.1-02-PLAN.md — Waits until the removal is on `main`, then the live proof on a draft pull request: a marked head is blocked, a commit without the marker frees it; closed unmerged, then GUARD-08 closes
 
 ## Progress
 
@@ -551,4 +551,4 @@ Plans:
 | 17. Region Routes, SEO & Structured Data | v2.1 | 16/16 | Complete    | 2026-11-24 |
 | 18. Immersive Survey Layout | v2.1 | 29/29 | Complete    | 2026-11-26 |
 | 19. Drone Loops | v2.1 | 8/8 | Complete    | 2026-12-19 |
-| 19.1. Close gap: GUARD-08 — remove the skip relay | v2.1 | 1/2 | In Progress | - |
+| 19.1. Close gap: GUARD-08 — remove the skip relay | v2.1 | 2/2 | Complete    | 2026-12-20 |
