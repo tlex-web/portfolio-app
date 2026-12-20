@@ -4,17 +4,17 @@ milestone: v2.1
 milestone_name: Survey Expansion
 current_phase: "19.1"
 current_phase_name: "Close gap: GUARD-08 — remove the skip relay"
-status: executing
-stopped_at: "Paused at 19.1-02 task 2/2: push the unmarked commit to draft PR #168 and finish the live proof"
-last_updated: "2026-12-20T03:15:27.462Z"
+status: verifying
+stopped_at: Completed 19.1-02-PLAN.md
+last_updated: "2026-12-20T09:34:14.547Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 19.1 execution started
-state_head: 46f7162efc93e535edfd6bd6c1f749d89d70c93a
+state_head: 2af0453acb58c3112dcbc2a4f5b553929bf605d5
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 119
-  completed_plans: 118
+  completed_plans: 119
   percent: 88
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-19)
 
 Phase: 19.1 (Close gap: GUARD-08 — remove the skip relay) — EXECUTING
 Plan: 2 of 2
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-20 — Phase 19.1 execution started
 
 Progress: [█████████░] 88%
@@ -178,6 +178,7 @@ Progress: [█████████░] 88%
 | Phase 19 P07 | 1h55m | 3 tasks | 7 files |
 | Phase 19 P08 | 37min | 2 tasks | 1 files |
 | Phase 19.1 P01 | 41 min | 3 tasks | 24 files |
+| Phase 19.1 P02 | 11min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -495,6 +496,7 @@ Recent decisions affecting current work:
 - [Phase 19.1]: 19.1-01: the relay is removed, pull_request_target is banned in every workflow (D-01), and ci.yml has no manual start (D-02); CI run 50557884845 green on ci/19.1-01
 - [Phase 19.1]: 19.1-01: the ban takes guard rule number 11; 12 to 15 and 17 are retired, 16 and 18 keep their numbers (Claude's choice)
 - [Phase 19.1]: 19.1-01: GUARD-08 reads Pending under Phase 19.1 until the live proof in 19.1-02 (Claude's default, which Tim can change)
+- [Phase 19.1]: 19.1-02: GUARD-08 is complete on live evidence: on pull request #168 the marked head read BLOCKED without a CI OK, and one commit without the marker made it CLEAN
 
 ### Pending Todos
 
@@ -565,6 +567,6 @@ Acknowledging records the item; it doesn't fix it. Still open from this table: t
 
 ## Session Continuity
 
-Last session: 2026-12-20T03:15:26.075Z
-Stopped at: Paused at 19.1-02 task 2/2: push the unmarked commit to draft PR #168 and finish the live proof
+Last session: 2026-12-20T09:34:13.159Z
+Stopped at: Completed 19.1-02-PLAN.md
 Resume file: None
