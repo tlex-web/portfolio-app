@@ -257,13 +257,10 @@ async function docsOnlyTailwindSources(css) {
   return { scanned: DOCS_ONLY_FILES.filter((f) => files.includes(f)) };
 }
 
-// Workflow shell: the run blocks of the real workflows, run under stub gh/sleep (GUARD-08, 13-VALIDATION G1/G2).
-// GUARD_SELFTEST_WORKFLOW_DIR points the cases at a mutated copy of the two workflows, to prove they can fail.
+// Workflow shell: the `changes` job's run block of the real ci.yml, run under a stub gh (GUARD-08, 13-VALIDATION G2).
+// GUARD_SELFTEST_WORKFLOW_DIR points the cases at a mutated copy of ci.yml, to prove they can fail.
 const WORKFLOW_DIR = process.env.GUARD_SELFTEST_WORKFLOW_DIR ?? path.join(repoRoot, '.github', 'workflows');
-const RELAY_YML = path.join(WORKFLOW_DIR, 'ci-skip-relay.yml');
 const CI_YML = path.join(WORKFLOW_DIR, 'ci.yml');
-const detectBlock = () => extractRunBlock(RELAY_YML, { id: 'detect' });
-const relayBlock = () => extractRunBlock(RELAY_YML, { name: 'Dispatch ci.yml and mirror its conclusion' });
 const classifyBlock = () => extractRunBlock(CI_YML, { name: 'Classify the diff' });
 const REPO_SLUG = 'octo/site';
 const HEAD_SHA = '1234567890abcdef1234567890abcdef12345678';
@@ -272,27 +269,6 @@ const tail = (r) => `(exit ${r.status}; stdout ${JSON.stringify(r.stdout.trim())
 /** `${problemsOf(problems)} ${tail(r)}` when there are problems, else null. */
 const withTail = (problems, r) => (problems.length === 0 ? null : `${problems.join('; ')} ${tail(r)}`);
 
-/** The detect step on a head commit `msg`; null when GITHUB_OUTPUT gets exactly skipped=<expected>. */
-function detectCase(msg, expected, { runs = '[]' } = {}) {
-  const r = runStep(detectBlock(), { env: { GH_TOKEN: 'dummy', REPO: REPO_SLUG, SHA: HEAD_SHA, STUB_MSG: msg, STUB_RUNS: runs } });
-  const problems = [];
-  if (r.status !== 0) problems.push(`expected exit 0, got ${r.status}`);
-  if (r.output !== `skipped=${expected}\n`) problems.push(`GITHUB_OUTPUT is ${JSON.stringify(r.output)}, expected skipped=${expected}`);
-  if (!r.calls.some((c) => c.startsWith(`gh api -X GET repos/${REPO_SLUG}/actions/runs `) && c.includes(`head_sha=${HEAD_SHA}`) && c.includes('event=pull_request'))) {
-    problems.push('the runs API was not queried for this SHA and event pull_request');
-  }
-  return withTail(problems, r);
-}
-/** The detect step on a head without a usable marker: skipped=false and no wait, no runs query. */
-function detectNoMarkerCase(msg) {
-  const r = runStep(detectBlock(), { env: { GH_TOKEN: 'dummy', REPO: REPO_SLUG, SHA: HEAD_SHA, STUB_MSG: msg, STUB_RUNS: '[]' } });
-  const problems = [];
-  if (r.status !== 0) problems.push(`expected exit 0, got ${r.status}`);
-  if (r.output !== 'skipped=false\n') problems.push(`GITHUB_OUTPUT is ${JSON.stringify(r.output)}, expected skipped=false`);
-  if (r.calls.some((c) => c.startsWith('sleep') || c.includes('/actions/runs'))) problems.push('the step waited or queried runs for a message with no marker');
-  const error = withTail(problems, r);
-  return error && `message ${JSON.stringify(msg)}: ${error}`;
-}
 /** First non-null result of fn over each item (stops at the first problem). */
 const firstProblem = (items, fn) => {
   for (const item of items) {
@@ -301,34 +277,6 @@ const firstProblem = (items, fn) => {
   }
   return null;
 };
-
-const RELAY_RUN = { id: 4242, head_sha: HEAD_SHA, created_at: '2999-01-01T00:00:00Z' };
-const relayEnv = (over = {}) => ({
-  GH_TOKEN: 'dummy',
-  REPO: REPO_SLUG,
-  HEAD_REPO: REPO_SLUG,
-  REF: 'feature/ship-note',
-  SHA: HEAD_SHA,
-  STUB_DISPATCH_RUNS: JSON.stringify([RELAY_RUN]),
-  ...over,
-});
-const runRelay = (over) => runStep(relayBlock(), { env: relayEnv(over) });
-const dispatchCalls = (r) => r.calls.filter((c) => c.startsWith('gh workflow run'));
-const pollCalls = (r) => r.calls.filter((c) => c.includes('/actions/workflows/ci.yml/runs'));
-/** A fixed runner clock for the lookup cases (13 WR-04): 2030-01-01T00:00:10Z as epoch seconds. */
-const RELAY_NOW = Date.UTC(2030, 0, 1, 0, 0, 10) / 1000;
-/** GitHub's created_at for an instant `offset` seconds from RELAY_NOW (second resolution, as the API gives it). */
-const stampAt = (offset) => new Date((RELAY_NOW + offset) * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
-/** The relay under RELAY_NOW with these dispatched runs; null when it mirrors run `id` and its poll filter holds no SHA. */
-function relayMirrors(runs, id) {
-  const r = runRelay({ STUB_NOW: String(RELAY_NOW), STUB_DISPATCH_RUNS: JSON.stringify(runs), STUB_CONCLUSION: 'success' });
-  const problems = [];
-  if (r.status !== 0) problems.push(`expected exit 0, got ${r.status}`);
-  if (!r.calls.includes(`gh run watch ${id} --repo ${REPO_SLUG} --exit-status --interval 60`)) problems.push(`run ${id} was not watched`);
-  if (!r.stdout.includes(`Mirroring CI run ${id} on ${HEAD_SHA}`)) problems.push(`no mirroring line for run ${id}`);
-  if (pollCalls(r).some((c) => c.includes(HEAD_SHA))) problems.push('the head SHA was interpolated into the poll (jq must read it from env)');
-  return withTail(problems, r);
-}
 
 /**
  * The classify step with a canned compare body (and, when given, a separate one for a
@@ -351,184 +299,6 @@ const filesOf = (...names) => ({ files: names.map((filename) => (typeof filename
 const manyDocs = (n) => filesOf(...Array.from({ length: n }, (_, i) => `.planning/phases/note-${i}.md`));
 
 const WORKFLOW_SHELL_CASES = [
-  // detect (G1)
-  ...[
-    ['[skip ci]', 'Ship note [skip ci]'],
-    ['[ci skip]', 'Ship note [ci skip]'],
-    ['[no ci]', 'Ship note [no ci]'],
-    ['[skip actions]', 'Ship note [skip actions]'],
-    ['[actions skip]', 'Ship note [actions skip]'],
-  ].map(([marker, msg]) => ({
-    name: `workflow-shell detect: ${marker} with no pull_request CI run gives skipped=true`,
-    fn: () => detectCase(msg, 'true'),
-  })),
-  {
-    name: 'workflow-shell detect: a marker in another letter case, or in the body, still gives skipped=true',
-    fn: () => firstProblem(['Ship note [SKIP CI]', 'subject\n\nbody text [Actions Skip] more'], (msg) => detectCase(msg, 'true')),
-  },
-  {
-    name: 'workflow-shell detect: the skip-checks: true and skip-checks:true trailers give skipped=true, CRLF and letter case included',
-    fn: () =>
-      firstProblem(['Ship note\n\nskip-checks: true', 'Ship note\n\nskip-checks:true', 'Ship note\r\n\r\nSkip-Checks: TRUE\r\n'], (msg) => detectCase(msg, 'true')),
-  },
-  {
-    name: 'workflow-shell detect: no marker gives skipped=false without waiting or querying runs',
-    fn: () => firstProblem(['Ship note', 'fix: skip the CI step\n\nbody mentions skipping CI'], detectNoMarkerCase),
-  },
-  {
-    name: 'workflow-shell detect: near misses (skip ci unbracketed, [skip-ci], [skipci], inline or false skip-checks) give skipped=false',
-    fn: () =>
-      firstProblem(
-        ['Ship note skip ci', 'Ship note [skip-ci]', 'Ship note [ skip ci ]', 'note: skip-checks: true', 'skip-checks: true please', 'skip-checks: false'],
-        detectNoMarkerCase,
-      ),
-  },
-  {
-    name: 'workflow-shell detect: a marker with a pull_request CI run already on the SHA gives skipped=false',
-    fn: () => detectCase('Ship note [skip ci]', 'false', { runs: '[{"name":"CI","id":7}]' }),
-  },
-  {
-    name: 'workflow-shell detect: a run of another workflow does not count, so the marker still gives skipped=true',
-    fn: () => detectCase('Ship note [skip ci]', 'true', { runs: '[{"name":"CodeQL","id":8}]' }),
-  },
-  {
-    name: 'workflow-shell detect: a failing runs API fails the step and writes no skipped= line',
-    fn: () => {
-      const r = runStep(detectBlock(), { env: { GH_TOKEN: 'dummy', REPO: REPO_SLUG, SHA: HEAD_SHA, STUB_MSG: 'Ship note [skip ci]', STUB_RUNS_FAIL: '1' } });
-      const problems = [];
-      if (r.status === 0) problems.push('expected a non-zero exit');
-      if (r.output.includes('skipped=')) problems.push(`GITHUB_OUTPUT holds ${JSON.stringify(r.output)}`);
-      if (!r.calls.some((c) => c.includes('/actions/runs '))) problems.push('the runs API was never called');
-      return withTail(problems, r);
-    },
-  },
-  // relay (G1)
-  {
-    name: 'workflow-shell relay: a fork head exits 1 with the fork error and never calls gh',
-    fn: () => {
-      const r = runRelay({ HEAD_REPO: 'mallory/site' });
-      const problems = [];
-      if (r.status !== 1) problems.push(`expected exit 1, got ${r.status}`);
-      if (!r.stdout.includes('::error::This fork PR head carries a CI skip marker')) problems.push('no fork ::error:: message');
-      if (r.calls.length !== 0) problems.push(`gh or sleep was called: ${JSON.stringify(r.calls)}`);
-      return withTail(problems, r);
-    },
-  },
-  {
-    name: 'workflow-shell relay: a same-repo head dispatches ci.yml on its ref with these exact arguments and mirrors a success',
-    fn: () => {
-      const r = runRelay({ STUB_CONCLUSION: 'success' });
-      const problems = [];
-      if (r.status !== 0) problems.push(`expected exit 0, got ${r.status}`);
-      if (JSON.stringify(dispatchCalls(r)) !== JSON.stringify([`gh workflow run ci.yml --repo ${REPO_SLUG} --ref feature/ship-note`])) problems.push(`dispatch calls: ${JSON.stringify(dispatchCalls(r))}`);
-      if (!r.calls.includes(`gh run watch 4242 --repo ${REPO_SLUG} --exit-status --interval 60`)) problems.push('the dispatched run was not watched');
-      if (!r.calls.includes(`gh api repos/${REPO_SLUG}/actions/runs/4242 --jq .conclusion`)) problems.push('the conclusion was not read');
-      if (!r.stdout.includes(`Mirroring CI run 4242 on ${HEAD_SHA}`)) problems.push('no mirroring line');
-      return withTail(problems, r);
-    },
-  },
-  {
-    name: 'workflow-shell relay: a failed CI run exits 1, whether gh run watch or the conclusion check catches it',
-    fn: () =>
-      firstProblem(['0', '1'], (watch) => {
-        const r = runRelay({ STUB_CONCLUSION: 'failure', STUB_WATCH_EXIT: watch });
-        return r.status === 1 ? null : `watch exit ${watch}: expected exit 1, got ${r.status} ${tail(r)}`;
-      }),
-  },
-  {
-    name: 'workflow-shell relay: a cancelled CI run exits 1 with the concluded message, even when gh run watch exits 0',
-    fn: () =>
-      firstProblem(['0', '1'], (watch) => {
-        const r = runRelay({ STUB_CONCLUSION: 'cancelled', STUB_WATCH_EXIT: watch });
-        const problems = [];
-        if (r.status !== 1) problems.push(`expected exit 1, got ${r.status}`);
-        if (watch === '0' && !r.stdout.includes('concluded cancelled')) problems.push('no "concluded cancelled" message');
-        const error = withTail(problems, r);
-        return error && `watch exit ${watch}: ${error}`;
-      }),
-  },
-  {
-    name: 'workflow-shell relay: only a dispatched run on another SHA (the branch moved) exits 1 after 30 polls and is not watched',
-    fn: () => {
-      const r = runRelay({ STUB_DISPATCH_RUNS: JSON.stringify([{ ...RELAY_RUN, head_sha: 'f'.repeat(40) }]) });
-      const problems = [];
-      if (r.status !== 1) problems.push(`expected exit 1, got ${r.status}`);
-      if (!r.stdout.includes(`::error::The dispatched CI run 4242 tested ${'f'.repeat(40)}, not this PR head ${HEAD_SHA} (the branch moved).`)) problems.push('no branch-moved message');
-      if (pollCalls(r).length !== 30) problems.push(`${pollCalls(r).length} polls, expected 30 (this SHA's run may still appear)`);
-      if (r.calls.some((c) => c.startsWith('gh run watch'))) problems.push('the wrong run was watched');
-      return withTail(problems, r);
-    },
-  },
-  {
-    name: 'workflow-shell relay: a run GitHub stamps 1 s, or up to 10 s, before the runner clock (clock skew) is still mirrored (13 WR-04)',
-    fn: () => firstProblem([-1, -10], (offset) => relayMirrors([{ ...RELAY_RUN, created_at: stampAt(offset) }], 4242)),
-  },
-  {
-    name: 'workflow-shell relay: a run stamped at or after the runner clock (runner behind GitHub) is mirrored',
-    fn: () => firstProblem([0, 5], (offset) => relayMirrors([{ ...RELAY_RUN, created_at: stampAt(offset) }], 4242)),
-  },
-  {
-    name: 'workflow-shell relay: a run stamped 11 s before the runner clock is outside the window, so it exits 1 after 30 polls',
-    fn: () => {
-      const r = runRelay({ STUB_NOW: String(RELAY_NOW), STUB_DISPATCH_RUNS: JSON.stringify([{ ...RELAY_RUN, created_at: stampAt(-11) }]) });
-      const problems = [];
-      if (r.status !== 1) problems.push(`expected exit 1, got ${r.status}`);
-      if (!r.stdout.includes('::error::The dispatched CI run did not appear within 5 minutes.')) problems.push('no 5-minute message');
-      if (pollCalls(r).length !== 30) problems.push(`${pollCalls(r).length} polls, expected 30`);
-      if (r.calls.some((c) => c.startsWith('gh run watch'))) problems.push('a run was watched');
-      return withTail(problems, r);
-    },
-  },
-  {
-    name: "workflow-shell relay: a run on another SHA in the window never hides this SHA's run, in either order (13 WR-04)",
-    fn: () =>
-      firstProblem(
-        [
-          [{ id: 4241, head_sha: 'f'.repeat(40), created_at: stampAt(1) }, { ...RELAY_RUN, created_at: stampAt(3) }],
-          [{ ...RELAY_RUN, created_at: stampAt(1) }, { id: 4241, head_sha: 'f'.repeat(40), created_at: stampAt(3) }],
-        ],
-        (runs) => relayMirrors(runs, 4242),
-      ),
-  },
-  {
-    name: 'workflow-shell relay: of two runs on this SHA in the window, the newest is mirrored',
-    fn: () => relayMirrors([{ ...RELAY_RUN, id: 4241, created_at: stampAt(1) }, { ...RELAY_RUN, created_at: stampAt(3) }], 4242),
-  },
-  {
-    name: 'workflow-shell relay: no dispatched run within 30 polls exits 1 with the 5-minute message',
-    fn: () => {
-      const r = runRelay({ STUB_DISPATCH_RUNS: '[]' });
-      const polls = r.calls.filter((c) => c.includes('/actions/workflows/ci.yml/runs')).length;
-      const sleeps = r.calls.filter((c) => c === 'sleep 10').length;
-      const problems = [];
-      if (r.status !== 1) problems.push(`expected exit 1, got ${r.status}`);
-      if (!r.stdout.includes('::error::The dispatched CI run did not appear within 5 minutes.')) problems.push('no 5-minute message');
-      if (polls !== 30 || sleeps !== 30) problems.push(`${polls} polls and ${sleeps} sleeps, expected 30 and 30`);
-      if (r.calls.some((c) => c.startsWith('gh run watch'))) problems.push('a run was watched');
-      return withTail(problems, r);
-    },
-  },
-  {
-    name: 'workflow-shell relay: a run created before the dispatch is ignored, so it exits 1 after 30 polls',
-    fn: () => {
-      const r = runRelay({ STUB_DISPATCH_RUNS: JSON.stringify([{ ...RELAY_RUN, created_at: '2000-01-01T00:00:00Z' }]) });
-      return r.status === 1 && r.stdout.includes('did not appear within 5 minutes') ? null : `expected the stale run to be ignored ${tail(r)}`;
-    },
-  },
-  {
-    name: 'workflow-shell relay: a hostile head ref reaches gh only as one literal argument and creates no file',
-    fn: () =>
-      firstProblem(['x"; touch PWNED; echo "', '$(touch PWNED)', '`touch PWNED`'], (ref) => {
-        const r = runRelay({ REF: ref, STUB_CONCLUSION: 'success' });
-        const problems = [];
-        if (r.status !== 0) problems.push(`expected exit 0, got ${r.status}`);
-        if (r.cwdFiles.includes('PWNED')) problems.push('PWNED was created: the ref was executed');
-        if (JSON.stringify(dispatchCalls(r)) !== JSON.stringify([`gh workflow run ci.yml --repo ${REPO_SLUG} --ref ${ref}`])) problems.push(`dispatch calls: ${JSON.stringify(dispatchCalls(r))}`);
-        if (!r.calls.some((c) => c.includes(`branch=${ref} `))) problems.push('the poll did not carry the ref as one literal field');
-        const error = withTail(problems, r);
-        return error && `ref ${JSON.stringify(ref)}: ${error}`;
-      }),
-  },
   // changes / Classify the diff (G2)
   {
     name: 'workflow-shell changes: workflow_dispatch compares main...HEAD whatever BASE the event carried',
@@ -696,15 +466,15 @@ let parityNestedFloorRoot = null;
 let parityUnflooredLineRoot = null;
 
 /**
- * Copies the ci-gate good fixture into a fresh temp dir and rewrites one of its
- * workflows (ci.yml unless `file` names another) with `edit(text)`. Nested one
- * level down so the cleanup loop's path.dirname removes the mkdtemp directory.
+ * Copies the ci-gate good fixture into a fresh temp dir and rewrites its ci.yml
+ * with `edit(text)`. Nested one level down so the cleanup loop's path.dirname
+ * removes the mkdtemp directory.
  */
-function tempCiGateRoot(edit, file = 'ci.yml') {
+function tempCiGateRoot(edit) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guard-selftest-'));
   const root = path.join(dir, 'root');
   fs.cpSync(cig('good'), root, { recursive: true });
-  const workflow = path.join(root, '.github', 'workflows', file);
+  const workflow = path.join(root, '.github', 'workflows', 'ci.yml');
   const before = fs.readFileSync(workflow, 'utf-8');
   const after = edit(before);
   if (after === before) throw new Error('tempCiGateRoot: the edit changed nothing');
@@ -712,30 +482,19 @@ function tempCiGateRoot(edit, file = 'ci.yml') {
   return root;
 }
 let ciGateRenamedRoot = null;
-let ciGateRelayLiteralRoot = null;
-let ciGateRelayNoNeedsRoot = null;
-let ciGateRelayPrCheckoutRoot = null;
-let ciGateRelayTopPermsRoot = null;
-let ciGateRelayWriteScopeRoot = null;
 let ciGateNoChangesNeedRoot = null;
 let ciGateUnconditionedRoot = null;
 let ciGatePathsIgnoreRoot = null;
 
 // check-ci-gate.mjs parser edge cases (GUARD-07, GUARD-08, 13-VALIDATION G3): flow, scalar and quoted
-// `on:` forms, CRLF workflows, the relay rules 11, 12, 14 and 15 on shapes the fixtures do not hold, and
-// rule 16 (a timeout-minutes on every job; 13 WR-05).
+// `on:` forms, CRLF workflows, rule 16 (a timeout-minutes on every job; 13 WR-05) and job names outside
+// ci.yml (rules 5 and 18) on shapes the fixtures do not hold.
 const ciGateTempRoots = [];
 /** The top-level `on:` block of a workflow, up to the `permissions:` key that follows it. */
 const ON_BLOCK = /^on:\r?\n(?:[ \t].*\r?\n|\r?\n)*?(?=permissions:)/m;
 /** A temp copy of the good fixture whose ci.yml `on:` block is replaced by `replacement`. */
-const tempOnForm = (replacement, file = 'ci.yml') => {
-  const root = tempCiGateRoot((text) => text.replace(ON_BLOCK, () => replacement), file);
-  ciGateTempRoots.push(root);
-  return root;
-};
-/** A temp copy of the good fixture with `edit` applied to ci-skip-relay.yml. */
-const tempRelayEdit = (edit) => {
-  const root = tempCiGateRoot(edit, 'ci-skip-relay.yml');
+const tempOnForm = (replacement) => {
+  const root = tempCiGateRoot((text) => text.replace(ON_BLOCK, () => replacement));
   ciGateTempRoots.push(root);
   return root;
 };
@@ -757,6 +516,28 @@ const tempExtraWorkflow = (file, text) => {
 /** A workflow with one job, scoped and timed, whose name is `name` under the key `key` (rules 5 and 18). */
 const namedJobWorkflow = (name, key = 'name') =>
   `name: Other\n\non:\n  push:\n\njobs:\n  shadow:\n    ${key}: ${name}\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions:\n      contents: read\n    steps:\n      - run: echo hi\n`;
+/** A workflow with one scoped and timed job, whose `on:` block is the text `on` (rule 11). */
+const labelsWorkflow = (on) =>
+  `name: Labels\n\n${on}\n\njobs:\n  labels:\n    name: Labels\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions:\n      contents: read\n    steps:\n      - run: echo hi\n`;
+/** `on:` forms that name pull_request_target (rule 11), as [form, text]. readTriggers does not see it in the last three. */
+const TARGET_ON_FORMS = [
+  ['a block map', 'on:\n  pull_request_target:\n    types: [opened]'],
+  ['a flow list', 'on: [push, pull_request_target]'],
+  ['a flow map', 'on: { push: {}, pull_request_target: { types: [opened] } }'],
+  ['a block map under a quoted "on": key', '"on":\n  pull_request_target:'],
+  ['a quoted event name', "on:\n  'pull_request_target':"],
+  ['a block list', 'on:\n  - push\n  - pull_request_target'],
+  ['a block list at column 0', 'on:\n- push\n- pull_request_target'],
+  ['a flow list over several lines', 'on: [\n  push,\n  pull_request_target\n]'],
+];
+/** A rule 11 case: the workflow `text`, saved as `file`, fails only for the line that names the event. */
+const targetCase = (form, text, file = 'other.yml') => {
+  const line = text.split('\n').findIndex((l) => l.includes('pull_request_target')) + 1;
+  return ciGateCase(`rule 11: pull_request_target in another workflow as ${form} fails`, () => tempExtraWorkflow(file, text), 1, [
+    `${file}: line ${line} uses pull_request_target`,
+    'ci-gate: 1 failure(s)',
+  ]);
+};
 /** The good fixture's build-job `timeout-minutes: 5` line (group 1: the job's lines before it; group 2: the line ending). */
 const BUILD_TIMEOUT = /^( {2}build:\r?\n(?: {4}.*\r?\n)*?) {4}timeout-minutes: 5(\r?\n)/m;
 /**
@@ -785,12 +566,6 @@ function tempCrlfRoot(edit) {
   return root;
 }
 const ALL_THREE_FLOW = 'on: [push, pull_request, workflow_dispatch]\n\n';
-const RELAY_ON_TARGET = 'on:\n  pull_request_target:\n    branches: [main]\n\n';
-/** The relay job's `steps:` line (group 1), just before its first step. */
-const RELAY_STEPS = /^( {4}steps:\r?\n)(?= {6}- name: Nothing to relay)/m;
-/** A relay action step (rule 17) whose `with:` input `script:` is `script`. */
-const relayActionStep = (script) =>
-  `      - name: Comment on the PR\n        uses: actions/github-script@v7\n        with:\n          script: ${script}\n`;
 const ciGateCase = (name, makeRoot, expectExit, expectOutput) => ({
   name: `ci-gate: ${name}`,
   guard: CI_GATE,
@@ -803,10 +578,6 @@ const ciGateCase = (name, makeRoot, expectExit, expectOutput) => ({
 const CI_GATE_PARSER_CASES = [
   ciGateCase('a ci.yml job without timeout-minutes fails rule 16 (13 WR-05)', () => tempCiEdit((text) => text.replace(BUILD_TIMEOUT, '$1')), 1, [
     "ci.yml: job build has no timeout-minutes (it would run to GitHub's 360-minute default",
-    'ci-gate: 1 failure(s)',
-  ]),
-  ciGateCase('a relay job without timeout-minutes fails rule 16 (13 WR-05)', () => tempRelayEdit((text) => text.replace(/^ {4}timeout-minutes: 100\r?\n/m, '')), 1, [
-    'ci-skip-relay.yml: job relay has no timeout-minutes',
     'ci-gate: 1 failure(s)',
   ]),
   ciGateCase('a ci.yml timeout-minutes of 0 fails rule 16', () => tempCiEdit((text) => text.replace(BUILD_TIMEOUT, '$1    timeout-minutes: 0$2')), 1, [
@@ -841,63 +612,14 @@ const CI_GATE_PARSER_CASES = [
     ['ci.yml has no workflow_dispatch trigger'],
   ),
   ciGateCase(
-    'relay with ${{ }} inside a shell comment of a run block fails rule 12',
-    () => tempRelayEdit((text) => text.replace(/^( {10})now=\$\(date/m, '$1# the actor is ${{ github.actor }}\n$1now=$(date')),
-    1,
-    ['ci-skip-relay.yml: expression inside a run block', 'ci-gate: 1 failure(s)'],
-  ),
-  ciGateCase(
-    'relay running git clone in a run block fails rule 11',
-    () => tempRelayEdit((text) => text.replace(/^( {10})now=\$\(date/m, '$1git clone "https://github.com/$HEAD_REPO.git" pr\n$1now=$(date')),
-    1,
-    ['ci-skip-relay.yml: relay checks out code', 'git clone', 'ci-gate: 1 failure(s)'],
-  ),
-  ciGateCase(
-    'relay with actions: write on the detect job fails rule 15',
-    () => tempRelayEdit((text) => text.replace(/^( {6})actions: read$/m, '$1actions: write')),
-    1,
-    ['relay grants actions: write in job detect', 'ci-gate: 1 failure(s)'],
-  ),
-  ciGateCase(
-    'relay with an extra workflow_dispatch: trigger fails rule 14',
-    () => tempRelayEdit((text) => text.replace(ON_BLOCK, () => `${RELAY_ON_TARGET.trimEnd()}\n  workflow_dispatch:\n\n`)),
-    1,
-    ['relay may trigger only on pull_request_target (on: declares pull_request_target, workflow_dispatch)'],
-  ),
-  ciGateCase(
-    'relay with a flow-form on: [pull_request_target, push] fails rule 14',
-    () => tempRelayEdit((text) => text.replace(ON_BLOCK, () => 'on: [pull_request_target, push]\n\n')),
-    1,
-    ['relay may trigger only on pull_request_target (on: declares pull_request_target, push)'],
-  ),
-  ciGateCase(
-    'rule 17: a relay action step with an expression in with: fails (13 IN-02)',
-    () => tempRelayEdit((text) => text.replace(RELAY_STEPS, `$1${relayActionStep('${{ github.event.pull_request.title }}')}`)),
-    1,
-    ['ci-skip-relay.yml: expression in an action input (line 111: script)', 'never through with:', 'ci-gate: 1 failure(s)'],
-  ),
-  ciGateCase(
-    'rule 17: a relay action step with literal with: values passes',
-    () => tempRelayEdit((text) => text.replace(RELAY_STEPS, `$1${relayActionStep("console.log('ok')")}`)),
-    0,
-    ['ci-gate: OK'],
-  ),
-  ciGateCase(
-    'a relay with: block scalar holding ${{ on a "#" line fails rule 17 (raw lines)',
-    () => tempRelayEdit((text) => text.replace(RELAY_STEPS, `$1${relayActionStep('|\n            # ${{ github.event.pull_request.title }}\n            core.info(1)')}`)),
-    1,
-    ['ci-skip-relay.yml: expression in an action input (line 112: script)', 'ci-gate: 1 failure(s)'],
-  ),
-  ciGateCase(
     'rule 18: an expression job name in another workflow fails (13 IN-03)',
     () => tempExtraWorkflow('other.yml', namedJobWorkflow("${{ format('CI {0}', 'OK') }}")),
     1,
     [
-      "other.yml: expression job name outside ci.yml: .github/workflows/other.yml (job shadow); only the relay's needs-based CI OK name expression is allowed",
+      'other.yml: expression job name outside ci.yml: .github/workflows/other.yml (job shadow)',
       'ci-gate: 1 failure(s)',
     ],
   ),
-  ciGateCase("rule 18: the relay's needs-based name expression passes", () => cig('good'), 0, ['ci-gate: OK']),
   ciGateCase(
     'a literal job name in another workflow passes rule 18',
     () => tempExtraWorkflow('other.yml', namedJobWorkflow('Format check')),
@@ -910,7 +632,7 @@ const CI_GATE_PARSER_CASES = [
     () => tempExtraWorkflow('other.yml', namedJobWorkflow(">-\n      ${{ format('CI {0}', 'OK') }}")),
     1,
     [
-      "other.yml: expression job name outside ci.yml: .github/workflows/other.yml (job shadow); only the relay's needs-based CI OK name expression is allowed",
+      'other.yml: expression job name outside ci.yml: .github/workflows/other.yml (job shadow)',
       'ci-gate: 1 failure(s)',
     ],
   ),
@@ -961,6 +683,37 @@ const CI_GATE_PARSER_CASES = [
     () => tempExtraWorkflow('other.yml', namedJobWorkflow('Format check', '"name"')),
     0,
     ['ci-gate: OK'],
+  ),
+  // Phase 19.1 (D-01): no workflow may use pull_request_target, whatever form its on: takes.
+  ...TARGET_ON_FORMS.map(([form, on]) => targetCase(form, labelsWorkflow(on))),
+  targetCase('a block map in a CRLF file', labelsWorkflow('on:\n  pull_request_target:').replace(/\n/g, '\r\n')),
+  targetCase('a scalar in a .yaml file', labelsWorkflow('on: pull_request_target'), 'other.yaml'),
+  ciGateCase(
+    'rule 11: pull_request_target beside push and pull_request in ci.yml fails',
+    () => tempCiEdit((text) => text.replace(/^ {2}pull_request:(\r?\n)/m, '  pull_request_target:$1$&')),
+    1,
+    ['ci.yml: line 10 uses pull_request_target', 'ci-gate: 1 failure(s)'],
+  ),
+  ciGateCase(
+    'rule 11: the event name only in a comment passes',
+    () => tempExtraWorkflow('other.yml', labelsWorkflow('# never pull_request_target\non:\n  pull_request: # not pull_request_target')),
+    0,
+    ['ci-gate: OK'],
+  ),
+  // Started on push, so the rule 11 ban does not hide what rules 5 and 18 say.
+  ciGateCase(
+    "rules 5 and 18: the removed relay's file name, job id and name expression get no exception",
+    () =>
+      tempExtraWorkflow(
+        'ci-skip-relay.yml',
+        `name: CI skip relay\n\non:\n  push:\n\npermissions: {}\n\njobs:\n  detect:\n    name: Detect\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    outputs:\n      skipped: 'true'\n    steps:\n      - run: echo hi\n\n  relay:\n    name: \${{ needs.detect.outputs.skipped == 'true' && 'CI OK' || 'CI skip relay' }}\n    needs: detect\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - run: echo hi\n`,
+      ),
+    1,
+    [
+      'ci-skip-relay.yml: a job named CI OK outside ci.yml: .github/workflows/ci-skip-relay.yml (job relay)',
+      'ci-skip-relay.yml: expression job name outside ci.yml: .github/workflows/ci-skip-relay.yml (job relay)',
+      'ci-gate: 2 failure(s)',
+    ],
   ),
 ];
 
@@ -3304,7 +3057,7 @@ const cases = [
     expectOutput: ['unknown argument --docs'],
   },
   {
-    name: 'ci-gate: good fixture passes (needs in block form, out of job order; changes, one heavy job, dispatch; the skip-marker relay)',
+    name: 'ci-gate: good fixture passes (needs in block form, out of job order; changes, one heavy job, dispatch)',
     guard: CI_GATE,
     args: ['--root', cig('good')],
     expectExit: 0,
@@ -3350,104 +3103,6 @@ const cases = [
     args: ['--root', cig('bad-duplicate-ci-ok')],
     expectExit: 1,
     expectOutput: ['a job named CI OK outside ci.yml: .github/workflows/other.yml (job shadow)'],
-  },
-  {
-    name: 'ci-gate: the relay job with a literal name: CI OK fails',
-    guard: CI_GATE,
-    args: [],
-    setup: () => {
-      ciGateRelayLiteralRoot = tempCiGateRoot(
-        (text) => text.replace(/^ {4}name: \$\{\{ needs\.detect\.outputs\.skipped == 'true' && 'CI OK' \|\| 'CI skip relay' \}\}(?=\r?$)/m, '    name: CI OK'),
-        'ci-skip-relay.yml',
-      );
-      return ['--root', ciGateRelayLiteralRoot];
-    },
-    expectExit: 1,
-    expectOutput: [
-      'a job named CI OK outside ci.yml: .github/workflows/ci-skip-relay.yml (job relay); the relay may carry CI OK only inside one ${{ }} name expression',
-      'ci-gate: 1 failure(s)',
-    ],
-  },
-  {
-    name: 'ci-gate: the relay name expression on a job without needs fails',
-    guard: CI_GATE,
-    args: [],
-    setup: () => {
-      ciGateRelayNoNeedsRoot = tempCiGateRoot((text) => text.replace(/^ {4}needs: detect\r?\n/m, ''), 'ci-skip-relay.yml');
-      return ['--root', ciGateRelayNoNeedsRoot];
-    },
-    expectExit: 1,
-    expectOutput: ['a job named CI OK outside ci.yml: .github/workflows/ci-skip-relay.yml (job relay); the relay may carry CI OK only'],
-  },
-  {
-    name: 'ci-gate: relay with a checkout step fails',
-    guard: CI_GATE,
-    args: ['--root', cig('bad-relay-checkout')],
-    expectExit: 1,
-    expectOutput: ['ci-skip-relay.yml: relay checks out code', 'ci-gate: 2 failure(s)'],
-  },
-  {
-    name: 'ci-gate: relay running gh pr checkout fails',
-    guard: CI_GATE,
-    args: [],
-    setup: () => {
-      ciGateRelayPrCheckoutRoot = tempCiGateRoot(
-        (text) => text.replace(/^( {10})now=\$\(date/m, '$1gh pr checkout "$REF"\n$1now=$(date'),
-        'ci-skip-relay.yml',
-      );
-      return ['--root', ciGateRelayPrCheckoutRoot];
-    },
-    expectExit: 1,
-    expectOutput: ['ci-skip-relay.yml: relay checks out code', 'ci-gate: 1 failure(s)'],
-  },
-  {
-    name: 'ci-gate: relay with an expression inside a run block fails',
-    guard: CI_GATE,
-    args: ['--root', cig('bad-relay-interpolation')],
-    expectExit: 1,
-    expectOutput: ['ci-skip-relay.yml: expression inside a run block', 'ci-gate: 2 failure(s)'],
-  },
-  {
-    name: 'ci-gate: relay with a job-level if on its CI OK job fails',
-    guard: CI_GATE,
-    args: ['--root', cig('bad-relay-if')],
-    expectExit: 1,
-    expectOutput: ['ci-skip-relay.yml: job-level if on the CI OK relay job', 'ci-gate: 2 failure(s)'],
-  },
-  {
-    name: 'ci-gate: relay also triggering on pull_request fails',
-    guard: CI_GATE,
-    args: ['--root', cig('bad-relay-trigger')],
-    expectExit: 1,
-    expectOutput: ['ci-skip-relay.yml: relay may trigger only on pull_request_target', 'ci-gate: 2 failure(s)'],
-  },
-  {
-    name: 'ci-gate: relay without top-level permissions: {} fails',
-    guard: CI_GATE,
-    args: [],
-    setup: () => {
-      ciGateRelayTopPermsRoot = tempCiGateRoot(
-        (text) => text.replace(/^permissions: \{\}(\r?\n)/m, 'permissions:$1  contents: read$1'),
-        'ci-skip-relay.yml',
-      );
-      return ['--root', ciGateRelayTopPermsRoot];
-    },
-    expectExit: 1,
-    expectOutput: ['ci-skip-relay.yml: relay must set top-level permissions: {}', 'ci-gate: 1 failure(s)'],
-  },
-  {
-    name: 'ci-gate: relay granting a write scope other than actions: write fails',
-    guard: CI_GATE,
-    args: [],
-    setup: () => {
-      ciGateRelayWriteScopeRoot = tempCiGateRoot(
-        (text) => text.replace(/^( {6}actions: write\r?\n {6})contents: read/m, '$1contents: write'),
-        'ci-skip-relay.yml',
-      );
-      return ['--root', ciGateRelayWriteScopeRoot];
-    },
-    expectExit: 1,
-    expectOutput: ['ci-skip-relay.yml: line', 'relay grants contents: write', 'ci-gate: 1 failure(s)'],
   },
   {
     name: 'ci-gate: a job granting checks: write fails (the comment saying so does not)',
@@ -4544,7 +4199,7 @@ function report(index, c, problems, output) {
   }
 }
 
-for (const file of [lowerUpdateBaseline, raiseUpdateBaseline, raisePaletteRatchet, lowerPaletteRatchet, pngIgnoredRoot, pngStrayRoot, classnamesMovedRoot, classnamesMovedChangedRoot, classnamesUnchangedRoot, snapshotMergeRoot, parityGoodRoot, parityBadRoot, parityNestedFloorRoot, parityUnflooredLineRoot, ciGateRenamedRoot, ciGateRelayLiteralRoot, ciGateRelayNoNeedsRoot, ciGateRelayPrCheckoutRoot, ciGateRelayTopPermsRoot, ciGateRelayWriteScopeRoot, ciGateNoChangesNeedRoot, ciGateUnconditionedRoot, ciGatePathsIgnoreRoot, photoDataControlRoot, photoDataOffsetRoot, photoDataRomeRoot, photoDataHomeCauseRoot, photoDataGpsRoot, photoDataOffPlateRoot, photoDataAerialAltRoot, photoDataDjiGroundRoot, photoDataGroundSourceRoot, photoMapMissingRoot, photoMapOrphanRoot, photoMapDuplicateRoot, photoMapUnknownRegionRoot, photoMapUnknownPlateRoot, photoMapCountryRoot, photoMapMovedRoot, photoDeriveRoot, exifMappedRoot, exifUnmappedRoot, exifDuplicateRoot, terrainFixtureRoot, terrainLaeaRoot, terrainStripRoot, terrainStripBandRoot, terrainUnreadableRoot, terrainMissingRoot, terrainRemoveRoot, terrainDropCheckRoot, terrainDropWriteRoot, fetchOutRoot, ...ciGateTempRoots, ...telemetryTempRoots, ...privacyTempRoots]) {
+for (const file of [lowerUpdateBaseline, raiseUpdateBaseline, raisePaletteRatchet, lowerPaletteRatchet, pngIgnoredRoot, pngStrayRoot, classnamesMovedRoot, classnamesMovedChangedRoot, classnamesUnchangedRoot, snapshotMergeRoot, parityGoodRoot, parityBadRoot, parityNestedFloorRoot, parityUnflooredLineRoot, ciGateRenamedRoot, ciGateNoChangesNeedRoot, ciGateUnconditionedRoot, ciGatePathsIgnoreRoot, photoDataControlRoot, photoDataOffsetRoot, photoDataRomeRoot, photoDataHomeCauseRoot, photoDataGpsRoot, photoDataOffPlateRoot, photoDataAerialAltRoot, photoDataDjiGroundRoot, photoDataGroundSourceRoot, photoMapMissingRoot, photoMapOrphanRoot, photoMapDuplicateRoot, photoMapUnknownRegionRoot, photoMapUnknownPlateRoot, photoMapCountryRoot, photoMapMovedRoot, photoDeriveRoot, exifMappedRoot, exifUnmappedRoot, exifDuplicateRoot, terrainFixtureRoot, terrainLaeaRoot, terrainStripRoot, terrainStripBandRoot, terrainUnreadableRoot, terrainMissingRoot, terrainRemoveRoot, terrainDropCheckRoot, terrainDropWriteRoot, fetchOutRoot, ...ciGateTempRoots, ...telemetryTempRoots, ...privacyTempRoots]) {
   if (file) fs.rmSync(path.dirname(file), { recursive: true, force: true });
 }
 

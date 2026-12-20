@@ -118,6 +118,8 @@ It runs in `npm run lint` and CI, so it catches a committed original only after 
 
 The docs-only fast path (D-08, D-09): `scripts/ci/classify-changes.mjs` gets every changed file name, old names of renames included, from one compare API call. The diff is docs-only only when every path is under `.planning/` or is exactly `README.md`, `AGENTS.md`, `scripts/README.md`, `e2e/visual/README.md` or `.github/copilot-instructions.md`. There is no `*.md` rule, because the READMEs under `scripts/guards/__selftest__/` are fixtures. A pull request compares with its base, a dispatch and a push to any branch but `main` compare with `main` (the merge-base, so the whole branch counts, not just the latest push), and a push to `main` compares with the previous tip. No base commit (a new branch), a failed compare call, an empty list or a list of 300 or more files runs the full CI. None of those docs files may feed the stylesheet, since a docs-only diff skips build and visual regression: `app/globals.css` excludes each one from Tailwind's sources with `@source not`, and a selftest runs Tailwind's own scanner to keep the two lists in step. This guard keeps a job from escaping that aggregate. It reads the workflow YAML line by line, with comments stripped.
 
+A pull request whose head commit carries a GitHub skip marker (`[skip ci]`, `[ci skip]`, `[no ci]`, `[skip actions]`, `[actions skip]` or the trailer `skip-checks: true`) starts no CI, so `CI OK` stays pending and the pull request cannot merge. To unblock it, push a commit without the marker. Keep pull request titles free of markers too: this repository's merge commits carry the title, so a marker there would keep CI from running on `main`.
+
 | Rule | Fails on |
 |------|----------|
 | `ci.yml` | `.github/workflows/ci.yml` missing |
@@ -125,27 +127,22 @@ The docs-only fast path (D-08, D-09): `scripts/ci/classify-changes.mjs` gets eve
 | `if: always()` | `ci-ok` with any other job-level `if:`, or none (a job skipped by `if:` reports Success) |
 | needs set | `ci-ok.needs` missing a job id (`ci-ok needs is missing <id>`) or listing one that does not exist; the lists are compared as sets, so order never matters |
 | jq verdict | `ci-ok` not running `jq` with `-f scripts/ci/ci-ok.jq`, or that file missing |
-| unique name | a job named `CI OK` in any other workflow. The one exception (`CI_OK_ELSEWHERE_ALLOWED`) is job `relay` in `ci-skip-relay.yml`, and only while `CI OK` sits inside one `${{ }}` name expression that reads `needs.` on a job with `needs:`; a literal `name: CI OK` there still fails |
-| expression names | a job `name:` holding `${{` in any workflow but `ci.yml`, unless it is the relay's allowed needs-based `CI OK` expression (the unique-name rule sees only a literal `CI OK`, so a name built from parts would slip past it; 13 IN-03) |
+| unique name | a job named `CI OK` in any other workflow |
+| expression names | a job `name:` holding `${{` in any workflow but `ci.yml` (the unique-name rule sees only a literal `CI OK`, so a name built from parts would slip past it; 13 IN-03) |
 | `checks: write` | any workflow line granting it, directly or through `permissions: write-all` (such a job could post a forged `CI OK` check run) |
 | token scope | a job with no `permissions:` block in a workflow that sets none at the top (the repository default token may include `checks: write`) |
 | triggers | `ci.yml` without `push`, `pull_request` or `workflow_dispatch` in `on:` (the skip-marker relay dispatches `ci.yml`) |
 | no path filter | a `paths:` or `paths-ignore:` key anywhere in `ci.yml`'s `on:` block (a workflow skipped by its trigger filter leaves `CI OK` pending) |
 | heavy-job set | the jobs whose `if:` reads `needs.changes.outputs.docs_only` differ from the ids in the one `IN(...)` call of `scripts/ci/ci-ok.jq`, or one of those jobs does not need `changes` |
-| relay: no checkout | `ci-skip-relay.yml` with a checkout action, or a run block running `git clone`/`checkout`/`switch`/`fetch`/`pull`/`worktree`, `gh pr checkout` or `gh repo clone` |
-| relay: no expression in `run` | a `${{` on any line of a relay run block, shell comments included (event fields go through `env:`) |
-| relay: no expression in `with:` | a `${{` in a `with:` value of any non-checkout `uses:` step in the relay, block scalars and comment lines inside them included: GitHub substitutes an action input before the action runs, the same injection as a run block (13 IN-02) |
-| relay: no job-level `if:` | a job-level `if:` on the relay job whose name can be `CI OK` |
-| relay: one trigger | any relay trigger other than `pull_request_target` |
-| relay: token scope | relay top-level `permissions:` other than `{}`, or any write scope other than `actions: write` on the `CI OK` relay job |
-| timeouts | a job in `ci.yml` or `ci-skip-relay.yml` without a job-level `timeout-minutes`, or with one that is not a positive whole number (a hung step would run to GitHub's 360-minute default and hold `CI OK` pending) |
+| `pull_request_target` | any workflow line outside a comment that names the event, in any `on:` form and in `ci.yml` too (such a workflow runs with the base repository's token on pull requests from anyone; Phase 19.1, D-01) |
+| timeouts | a job in `ci.yml` without a job-level `timeout-minutes`, or with one that is not a positive whole number (a hung step would run to GitHub's 360-minute default and hold `CI OK` pending) |
 
 ```bash
 npm run guard:ci
 node scripts/guards/check-ci-gate.mjs --root <dir>
 ```
 
-A new `ci.yml` job must join `ci-ok.needs` in the same commit. A new heavy job also gets the docs-only `if:` and joins the `IN(...)` list. The selftest runs the `ci-ok.jq` and `classify` cases (the jq cases need `jq` on the PATH, as `ubuntu-latest` has) and at least one failing case per rule, from the fixtures under `scripts/guards/__selftest__/ci-gate/` (plus temp copies of `good/` for the rename, jq-verdict, `paths-ignore` and heavy-set variants). The `workflow-shell` cases run the real `run:` blocks of `ci-skip-relay.yml` (steps `detect` and "Dispatch ci.yml and mirror its conclusion") and of the `changes` job in `ci.yml` under stub `gh` and `sleep` (`scripts/guards/lib/workflow-shell.mjs`), with real `jq` and, for the classifier, real `node scripts/ci/classify-changes.mjs`. The relay's run lookup takes the newest dispatched run on the head SHA created from 10 seconds before the dispatch on; its cases fix the runner clock with `STUB_NOW`, which a stub `date` reads. They need bash and never skip: Git Bash on Windows (found through `git --exec-path`, never the WSL `bash` on the PATH) and `/bin/bash` elsewhere, and without one they fail naming the paths tried. `GUARD_SELFTEST_WORKFLOW_DIR` points them at a mutated copy of the two workflows, to see a case go red.
+A new `ci.yml` job must join `ci-ok.needs` in the same commit. A new heavy job also gets the docs-only `if:` and joins the `IN(...)` list. The selftest runs the `ci-ok.jq` and `classify` cases (the jq cases need `jq` on the PATH, as `ubuntu-latest` has) and at least one failing case per rule, from the fixtures under `scripts/guards/__selftest__/ci-gate/` (plus temp copies of `good/` for the rename, jq-verdict, `paths-ignore`, heavy-set and `pull_request_target` variants). The `workflow-shell` cases run the real `run:` block of the step "Classify the diff" (the `changes` job in `ci.yml`) under a stub `gh` (`scripts/guards/lib/workflow-shell.mjs`), with real `jq` and real `node scripts/ci/classify-changes.mjs`. They need bash and never skip: Git Bash on Windows (found through `git --exec-path`, never the WSL `bash` on the PATH) and `/bin/bash` elsewhere, and without one they fail naming the paths tried. `GUARD_SELFTEST_WORKFLOW_DIR` points them at a mutated copy of `ci.yml`, to see a case go red.
 
 ### Other guards
 
