@@ -98,6 +98,56 @@
 
 ---
 
+## Milestone: v2.1 — Survey Expansion
+
+**Shipped:** 2026-12-20
+**Phases:** 8 | **Plans:** 119
+
+### What Was Built
+- A merge gate on `main` (one `CI OK` over every job), a production gate behind it, and a rate limiter that is proven live and refuses when it can't be reached
+- The carried v2.0 bugs fixed, plus step buttons and a transcript for the terminal demo
+- A data model for many regions, with a terrain build for any number of plates and a ban on drone telemetry
+- Seven new photographs, the Ortler and Saalfelden regions, and an Alps overview map
+- Region pages with their own URLs, cards and structured data, and an immersive layout with map collars and an altimeter rail
+- The first drone loop, under its own byte cap
+
+### What Worked
+- **A neutral refactor first:** Phase 15 changed the data model without changing one PNG or terrain byte, so every later pixel change had a content or layout cause.
+- **Content, routes, layout, video, in that order:** Phase 18 designed against real photographs and final URLs.
+- **Measure, then fix the budget:** the overview contours, the loop's bitrate and the region path each came from a spike with numbers, and Tim chose from those.
+- **The milestone audit again found what the phases couldn't:** GitHub blocked the relay's event on 2026-12-02, weeks after Phase 13 had proven it live. The audit of 2026-12-19 caught it, and Phase 19.1 closed the gap in 2 plans.
+- **One CI job per browser engine:** E2E went from about 38 minutes to 20.
+- **Review early in each phase:** no phase needed a gap-closure wave (10 gap-closure plans in v2.0, none here).
+
+### What Was Inefficient
+- **Stacked branches, again:** Phases 14 to 19 reached `main` only on 2026-12-20, although v2.0's lesson 2 said to merge earlier. Until then the region pages answered 404 in production, and dependency updates on `main` had never been tested with the v2.1 code.
+- **Built, proven, removed:** the skip relay took parts of several Phase 13 plans plus guard rules and selftests, and all of it went in Phase 19.1.
+- **Fixed but still open on paper:** 10 of the 20 deferred items at the close were already done. Their status said so in a sentence, and the tool reads only a bare `status: resolved`.
+- **Phase 18 was too big:** 29 plans and 32 of the milestone's 61 hours of plan execution.
+- **STATE.md growth:** it reached 568 lines again.
+
+### Patterns Established
+- Each asset class has its own byte cap, and a test pins the cap in the script and in the guard to the same value
+- One URL helper per resource, with a source scan that fails on hand-built paths
+- Tests select photographs by name, not by index
+- Location precision is a required field and is applied when data is extracted, so nothing finer is ever committed
+- A retired test needs a named successor
+
+### Key Lessons
+1. **Don't build a gate on a platform side effect.** The relay depended on how GitHub treats skipped runs and one event type. "Blocked until a clean commit" needs no code and can't break silently.
+2. **Prove external behaviour again at the milestone's end.** A live proof in November said nothing about December.
+3. **Merge each phase when it's done.** This is the second milestone that paid for not doing it.
+4. **Close an item where the tool looks.** Write `status: resolved` in the commit that fixes it, and put the reason on the next line.
+5. **Tests shouldn't read planning files.** One Jest test quotes a Phase 16 note, so archiving the phase would have broken it. A docs-only pull request skips the unit tests, so the failure would have appeared first on `main`.
+
+### Cost Observations
+- Model mix: quality profile; exact percentages weren't recorded
+- Plan execution: about 61 hours across 119 plans, by the per-plan durations in `v2.1-STATE.md`
+- Sessions: not recorded
+- Notable: commits fall on 15 of the 39 calendar days; most of the work ran in two bursts in November (12 to 15 and 23 to 26)
+
+---
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -106,9 +156,11 @@
 |-----------|--------|-------|------------|
 | v1.0 | 6 | 24 | First milestone — established gap closure pattern |
 | v2.0 | 6 | 128 | Guardrails first; every phase judged against CI baselines, with a measuring milestone audit |
+| v2.1 | 8 | 119 | Work lands behind a required check; neutral refactor before content, content before layout |
 
 ### Top Lessons (Verified Across Milestones)
 
 1. Cross-phase integration testing catches wiring breaks that phase-level verification misses
-2. Gap closure plans are a normal part of the process, not rework (33% of plans in v1.0, 14% in v2.0)
-3. The milestone audit finds what phase verification can't: wiring breaks in v1.0, missing merge enforcement in v2.0
+2. Gap closure plans are a normal part of the process, not rework (33% of plans in v1.0, 14% in v2.0, 2% in v2.1, where the audit inserted Phase 19.1)
+3. The milestone audit finds what phase verification can't: wiring breaks in v1.0, missing merge enforcement in v2.0, a dead relay in v2.1
+4. Long-lived stacked branches cost review, security patches and deploy safety (v2.0 and v2.1)
