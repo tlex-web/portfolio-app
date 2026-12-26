@@ -2,7 +2,7 @@
 
 **Gathered:** 2026-12-26
 **Status:** Ready for planning
-**Mode:** `/gsd-discuss-phase 20 --auto`. Claude picked the recommended option for every gray area and put no question to Tim. A decision below is Tim's only where it says "Carried forward" and names its source, or "Decided by Tim" with a date (D-13 step 2 and D-36, added after research). Every input the roadmap reserves for Tim stays a checkpoint, listed under "Tim's checkpoints".
+**Mode:** `/gsd-discuss-phase 20 --auto`. Claude picked the recommended option for every gray area and put no question to Tim. A decision below is Tim's only where it says "Carried forward" and names its source, or "Decided by Tim" with a date (D-13 step 2 and D-36, added after research; D-20's amount, D-27, D-31 and D-34, answered during planning). Every input the roadmap reserves for Tim stays a checkpoint, listed under "Tim's checkpoints".
 
 <domain>
 ## Phase Boundary
@@ -37,6 +37,7 @@ Requirements: DEPS-07, DEPS-08, DEPS-09, PERF-03, PERF-04, SEO-05, CLEAN-05, CLE
 ### Playwright 1.66 (DEPS-08)
 - **D-06:** Target the newest 1.66.x patch at execution (1.66.1, released 2026-12-17, is the newest today). This phase does not take a 1.67.
 - **D-07:** One commit moves `package.json`, the lockfile and all four container strings: `.github/workflows/ci.yml:185` (e2e), `ci.yml:241` (visual-regression), `.github/workflows/visual-baselines.yml:32` (job container) and `visual-baselines.yml:71` (`PW_CONTAINER_TAG`). `scripts/guards/check-install-parity.mjs` check 4 must pass. If 1.66's aria-snapshot change (`[required]` on required controls, `<option>` names from `label`) or its cookie default-path change affects an assertion, the same commit updates the expectation. No test is deleted or skipped.
+  - Clarified by Claude after the plan check, 2026-12-26: this covers what the local checks before the bump commit show. A 1.66 effect that only the first full CI run shows gets its own commit after the bump, because the pushed bump commit is not rewritten. That commit needs the failure traced to a named 1.66 change first, moves no pixel, and lands before the re-baseline dispatch. A flake or a real defect is not a reason to edit an expectation.
 - **D-08:** The re-baseline is one declared `visual-baselines.yml` dispatch (suite `visual`, update mode `changed`) on a `ci/20-*` branch whose tip is the bump commit. It runs after the merge's CI is green and before any other change that can move pixels.
   - Zero changed PNGs: nothing to commit.
   - Any changed PNG: a per-slug exception packet (upstream cause, per-slug check) goes to Tim. He approves and commits the PNGs.
@@ -74,7 +75,7 @@ Requirements: DEPS-07, DEPS-08, DEPS-09, PERF-03, PERF-04, SEO-05, CLEAN-05, CLE
 - **D-18:** The check is a step in the existing `build` job of `ci.yml`, after the build. Going over the cap fails `CI OK` with no new job id, so `ci-ok.jq`, `check-ci-gate.mjs` and the selftest constants stay unchanged. Phase 21 moves the step into the build-and-smoke job. An npm script runs the same check locally.
 - **D-19:** The Linux CI build is the authority. The base comes from the CI log of the final Phase 20 code (after D-03 steps 1 to 6). A local Windows figure is information only. If the two differ, both and the difference are recorded (the research gap "Linux CI vs local Windows").
 - **D-36:** The client-JS script has a `--report-only` flag that prints everything and exits 0. It is used once, on the measuring push to a `ci/20-*` branch, because no base exists yet. The CI step the phase ships runs without it, so going over the cap fails `CI OK`. Decided by Tim, 2026-12-26 ("yes").
-- **D-20:** Allowance model: Phase 20 commits the base and the per-feature-phase amount Tim sets. Each feature phase (22 to 25) adds its own allowance line in its first plan, in a commit with no feature code. That way a raised cap never shares a commit with the code that uses it (Pitfall 19). The amount to recommend at the checkpoint is 4,096 B per feature phase, the v2.1 per-phase convention; Phase 23's index estimate of 1.5 to 3 KB fits inside it. Tim sets the base, the cap and the amount.
+- **D-20:** Allowance model: Phase 20 commits the base and the per-feature-phase amount Tim sets. Each feature phase (22 to 25) adds its own allowance line in its first plan, in a commit with no feature code. That way a raised cap never shares a commit with the code that uses it (Pitfall 19). The amount to recommend at the checkpoint is 4,096 B per feature phase, the v2.1 per-phase convention; Phase 23's index estimate of 1.5 to 3 KB fits inside it. Tim sets the base and the cap once they are measured. The amount is decided by Tim, 2026-12-26: asked "is 4,096 B per feature phase right?", he replied "yes to all".
 - **D-21:** If a dependency update pushes client JS over the cap (for example a monthly Dependabot batch), the fix is a base-reset commit that changes only the budget file. The commit records the bytes, the cause and the triggering commit, and never carries feature code. A base reset needs Tim's OK.
 - **D-22:** The base (bytes, commit, method) goes into the PROJECT.md Key Decisions table (Pitfall 19).
 
@@ -91,8 +92,8 @@ Requirements: DEPS-07, DEPS-08, DEPS-09, PERF-03, PERF-04, SEO-05, CLEAN-05, CLE
 
 ### Meta description (SEO-05)
 - **D-27:** `SITE_DESCRIPTION` in `lib/metadata.ts` stays the single source for the root default (`app/layout.tsx:38`) and Home (`app/(site)/page.tsx:7`). The new text says "across the Alps" without listing regions, so it doesn't age as regions are added, and keeps today's two-part shape.
-  - Draft for Tim: "Tim Lui is a developer and photographer. Landscape photographs from across the Alps and software projects."
-  - Tim approves the words exactly at a copy checkpoint, as in 17 D-14, 18 D-20 and 19 D-17.
+  - Approved text: "Tim Lui is a developer and photographer. Landscape photographs from across the Alps and software projects."
+  - Decided by Tim, 2026-12-26: asked whether this text is "right as written?", he replied "yes to all". No further copy checkpoint, unless the wording has to change.
   - Next copies the description into `og:description` and `twitter:description` (comment in `lib/metadata.ts:18-20`), so nothing else needs editing.
 - **D-28:** A Jest test pins the approved string word for word, so a later wording change shows up in a test diff. `e2e/seo.spec.ts:121-122` keeps its two checks: `/` equals the constant, and every other route differs from it.
 - **D-29:** The OG image `alt` (`app/opengraph-image.tsx:16`, mentions the Matterhorn) changes only if it describes the site rather than the picture. If it describes what the image shows, it stays. If it changes, it joins the same copy checkpoint.
@@ -110,32 +111,30 @@ Requirements: DEPS-07, DEPS-08, DEPS-09, PERF-03, PERF-04, SEO-05, CLEAN-05, CLE
   The outcome goes into PROJECT.md's tech debt list and the plan SUMMARY.
 
 ### Real-Safari Tab check (CLEAN-06)
-- **D-31:** Retirement is the option to recommend, but it needs Tim's literal reply and his reason. `.planning/WINDOWS.md` row 3 closes either way, with evidence or with his reason.
-  - Draft reason: Linux WebKit in CI has run the Tab and Shift+Tab leg of the E5 composite (`e2e/photos-sweep.spec.ts:379-386`) on every push since the 12-23 triage (run 41565046890). Its only tag, `@no-win-webkit`, drops it from Windows WebKit alone. The row stood in for a local WebKit run that the CSP blocked at the time. After Phase 21 the leg runs in the full suite's WebKit.
-  - Caveat to show Tim: macOS Safari by default skips links and buttons on Tab unless "Press Tab to highlight each item" is on. Playwright's WebKit does not model that, so only real Safari checks it.
-  - If Tim runs the check instead, he follows a short written script on macOS Safari or on an iPad with a keyboard.
+- **D-31:** Retired. Decided by Tim, 2026-12-26: asked "should I retire it, and what reason should I record?", he replied "yes to all", which gave no reason. Shown the text below and asked "May I record that as your reason for retiring the Safari Tab check?", he replied "yes". `.planning/WINDOWS.md` row 3 is waived with exactly this text:
+
+  > Linux WebKit in CI already runs the Tab and Shift+Tab steps on every push. The row only stood in for a local WebKit run that was blocked at the time. I accept that macOS Safari's default of skipping links and buttons on Tab stays untested.
+
+  - Supporting evidence, not part of his reason: Linux WebKit in CI has run the Tab and Shift+Tab leg of the E5 composite (`e2e/photos-sweep.spec.ts:379-386`) on every push since the 12-23 triage (run 41565046890). Its only tag, `@no-win-webkit`, drops it from Windows WebKit alone. The row stood in for a local WebKit run that the CSP blocked at the time. After Phase 21 the leg runs in the full suite's WebKit.
+  - Caveat, which his reason accepts: macOS Safari by default skips links and buttons on Tab unless "Press Tab to highlight each item" is on. Playwright's WebKit does not model that, so only real Safari checks it.
 
 ### Codebase maps (housekeeping, no requirement ID)
 - **D-32:** The five maps last changed on 2026-02-16 get a dated "historical: read the code, do not plan from this" banner: `.planning/codebase/ARCHITECTURE.md`, `CONCERNS.md`, `CONVENTIONS.md`, `STRUCTURE.md` and `TESTING.md`. `INTEGRATIONS.md` (2026-11-06) and `STACK.md` (2026-11-26) stay; `STACK.md`'s versions are corrected to the phase's final set where they are wrong. A full `/gsd-map-codebase` refresh is offered to Tim before Phase 22, not done here (Pitfall 28).
 
 ### Process
 - **D-33:** Branch `gsd/phase-20-toolchain-baselines` (the config's `phase_branch_template`) is cut locally in this worktree from the milestone tip that holds this CONTEXT, with no upstream, as for Phase 19.1, whose background session could work only in a linked worktree. The phase ships as its own pull request to `main` once Tim has merged #170 (still a draft on 2026-12-26). Tim merges it with a merge commit.
-- **D-34:** CI evidence needs pushes of `ci/20-*` branches and the declared dispatches: the re-baseline (D-08) and the perf measurement and gate proof (D-25). **No approval exists yet.** Before the first push, ask Tim. The option to offer as recommended is "ci/20-* plus declared dispatches", the shape Tim gave `ci/18-*` and `ci/19-*`:
-  - covered: plain pushes of new `ci/20-*` branches, fast-forward fix pushes, reading their runs, and each dispatch a plan declares, with download and compare;
-  - excluded: force pushes, pushing the phase branch or `main`, PNG commits, and any undeclared dispatch.
-
-  Until Tim replies, no executor pushes.
+- **D-34:** CI evidence needs pushes of `ci/20-*` branches and the declared dispatches: the re-baseline (D-08) and the perf measurement and gate proof (D-25). Decided by Tim, 2026-12-26. He was asked: "may I push new `ci/20-*` branches and run the three planned dispatches (one visual, two perf)? That excludes force pushes, pushes to the phase branch or `main`, and PNG commits." He replied "yes to all".
+  - Covered: plain pushes of new `ci/20-*` branches, reading their runs, and exactly three dispatches (one `visual`, two `perf`), with download and compare.
+  - Not covered: force pushes, pushing the phase branch or `main`, PNG commits, a fourth dispatch or a repeat of a failed one, and fast-forward pushes to an existing `ci/20-*` branch, which the question did not name. A CI fix therefore goes to a new branch name.
 - **D-35 [informational]:** At phase close, the last full CI run of the old pipeline (run id and SHA) is recorded in VERIFICATION as the known-good heavy baseline (ROADMAP "Phase close").
 
 ### Tim's checkpoints (inputs the roadmap reserves for him)
+Answered on 2026-12-26 and no longer open: the `ci/20-*` pushes and three dispatches (D-34), the meta description (D-27), the Safari retirement and its reason (D-31), the per-feature amount (D-20). Still open:
 - Merge #170 into `main` before this phase's pull request.
-- Approve the `ci/20-*` pushes and declared dispatches (D-34).
 - If the `main` merge is not zero-diff: the exception and its PNG set (D-04).
 - Any Playwright 1.66 re-baseline exception, and the PNG commits (D-08).
-- The client-JS base, cap and per-feature amount (D-20); later, any base reset (D-21).
+- The client-JS base and cap (D-20); later, any base reset (D-21).
 - The photo-page LCP budget (D-25).
-- The meta description wording, and the OG alt if it changes (D-27, D-29).
-- Run or retire the real-Safari check, with his reason (D-31).
 - Close #173 if Dependabot has not closed it by phase close (D-09).
 
 ### Carried forward (decided earlier, not re-asked)

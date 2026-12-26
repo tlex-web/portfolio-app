@@ -224,6 +224,25 @@ Research left two open questions without a matching decision. Claude asked: "Do 
 
 ---
 
+## Answers during planning (2026-12-26)
+
+Claude showed an outline of the phase with open questions. Tim replied "start", which approved the outline and answered none of them. Claude then asked four numbered questions.
+
+**User's choice:** "yes to all"
+
+| Question | Recorded as |
+|----------|-------------|
+| Push new `ci/20-*` branches and run the three planned dispatches (one visual, two perf); no force pushes, phase-branch or `main` pushes, or PNG commits | D-34 |
+| The description, right as written | D-27 |
+| Retire the Safari Tab check, and with what reason (no reason given) | D-31 |
+| 4,096 B of client JS per feature phase | D-20 |
+
+Claude then showed a drafted Safari reason and asked: "May I record that as your reason for retiring the Safari Tab check?"
+
+**User's choice:** "yes" (the text is in D-31)
+
+---
+
 ## Claude's Discretion
 
 - Script, budget-file and npm-script names and paths; the breakdown format

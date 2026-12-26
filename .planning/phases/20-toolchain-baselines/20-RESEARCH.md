@@ -9,6 +9,8 @@
 
 CONTEXT.md was gathered in `--auto` mode. Every D-NN is Claude's recommended default, not Tim's reply, except items marked "Carried forward". They are the locked plan basis. Every item under "Tim's checkpoints" stays a human checkpoint.
 
+> **Superseded copy:** this section was copied before Tim answered the planning questions on 2026-12-26. Where it differs from `20-CONTEXT.md` (D-07, D-20, D-27, D-31, D-34 and the checkpoint list), 20-CONTEXT.md is right.
+
 ### Locked Decisions (copied verbatim from 20-CONTEXT.md `<decisions>`)
 
 ### Merge route and order of work
