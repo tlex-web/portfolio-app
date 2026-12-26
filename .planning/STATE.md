@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 20
 current_phase_name: Toolchain & Baselines
 status: executing
-stopped_at: Phase 20 context gathered
-last_updated: "2026-12-26T21:39:50.724Z"
+stopped_at: Completed 20-01-PLAN.md
+last_updated: "2026-12-26T22:08:44.275Z"
 last_activity: 2026-12-26
 last_activity_desc: Phase 20 execution started
-state_head: 6d1a6f06b32cce993fa69a426e4e6ca722e8b5ae
+state_head: 20d78f757cfdf0d4a04663d5263962dbc533720b
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 10
-  completed_plans: 0
-  percent: 0
+  completed_plans: 1
+  percent: 2
 ---
 
 # Project State
@@ -30,17 +30,22 @@ See: .planning/PROJECT.md (updated 2026-12-26)
 ## Current Position
 
 Phase: 20 (Toolchain & Baselines) — EXECUTING
-Plan: 1 of 10
-Status: Executing Phase 20
+Plan: 2 of 10
+Status: In progress
 Last activity: 2026-12-26 — Phase 20 execution started
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [░░░░░░░░░░] 2%
 
 ## Performance Metrics
 
-**v2.2:** 0 plans so far, 6 phases planned (20-25).
+**v2.2:** 6 phases planned (20-25); the finished plans are in the table below.
 **v2.1:** 119 plans in 8 phases, about 61 hours of plan execution, 32 of them in Phase 18. The per-plan table is in `.planning/milestones/v2.1-STATE.md`.
 **v2.0:** 128 plans in 6 phases, about 70 hours. The per-plan table is in `.planning/milestones/v2.0-STATE.md`.
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 20 P01 | 28 min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -54,6 +59,8 @@ Recent decisions affecting current work:
 - [Roadmap]: DEPS-09 moved from the research's Phase 21 to Phase 20, since it changes dependencies and "Upgrade first" puts those under the full CI.
 - [Phase 21]: Merges into `main` before any feature phase starts, because the full-suite workflow can only be started once it is on the default branch. The phase closes after its merge, once the Vercel hold and the first full-suite run have been observed on `main`.
 - [Phases 22-25]: Each closes with one green full-suite run recorded with run id and SHA (CI-04). Phases 22-25 need a UI-SPEC made with ui-ux-pro-max; Phases 21, 24 and 25 need research during planning.
+- [Phase 20]: 20-01: origin/main e171382 merged as 78c8a82 with no conflicts; no version is held back, so @types/three is 0.187.0 and the old 0.183.1 pin is gone (D-05)
+- [Phase 20]: 20-01: motion 15.0.3 is zero-diff under Visual Regression (ci/20-01 run 52012990645), so D-04 needed no decision and 20-02 can start
 
 ### Pending Todos
 
@@ -122,9 +129,9 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-26T18:44:09.068Z
-Stopped at: Phase 20 context gathered
-Resume file: .planning/phases/20-toolchain-baselines/20-CONTEXT.md
+Last session: 2026-12-26T22:08:44.239Z
+Stopped at: Completed 20-01-PLAN.md
+Resume file: None
 
 ## Operator Next Steps
 

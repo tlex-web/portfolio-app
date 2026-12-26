@@ -90,11 +90,11 @@ Full details: [milestones/v2.1-ROADMAP.md](milestones/v2.1-ROADMAP.md)
   3. `npm audit` lists no development-only advisory that has an update or override available, and each one left is recorded with a reason.
   4. A committed script measures client JS against a new base and cap with a per-feature allowance, and a build over the cap fails CI. The photo page has an LCP budget (median of five runs on the on-demand perf profile) that the full suite enforces.
   5. The Home and default meta descriptions describe the Alps-wide album, not only "the Matterhorn region". The R3F `THREE.Clock` warning is gone after the upgrades or kept with a recorded reason, and the real-Safari Tab check in `WINDOWS.md` is run, or retired with Tim's recorded reason.
-**Plans**: 10 plans in 10 waves (serial: one worktree, one lockfile, and D-03's fixed order)
+**Plans**: 1/10 plans executed in 10 waves (serial: one worktree, one lockfile, and D-03's fixed order)
 
 Plans:
 **Wave 1**
-- [ ] 20-01-PLAN.md — Merge `origin/main` and prove it alone: guards, Jest, full three-engine CI and Visual Regression on `ci/20-01`; Tim decides only if a pixel moves
+- [x] 20-01-PLAN.md — Merge `origin/main` and prove it alone: guards, Jest, full three-engine CI and Visual Regression on `ci/20-01`; Tim decides only if a pixel moves
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 20-02-PLAN.md — Read the development-only advisories fresh, one package check with Tim over the whole lockfile difference, then the Playwright 1.66 bump in one commit
@@ -267,7 +267,7 @@ Plans:
 | 18. Immersive Survey Layout | v2.1 | 29/29 | Complete | 2026-11-26 |
 | 19. Drone Loops | v2.1 | 8/8 | Complete | 2026-12-19 |
 | 19.1. Close gap: GUARD-08 — remove the skip relay | v2.1 | 2/2 | Complete | 2026-12-20 |
-| 20. Toolchain & Baselines | v2.2 | 0/10 | Not started | - |
+| 20. Toolchain & Baselines | v2.2 | 1/10 | In Progress | - |
 | 21. Slim CI & CI Policy | v2.2 | 0/TBD | Not started | - |
 | 22. Region Page Refinements | v2.2 | 0/TBD | Not started | - |
 | 23. Lightbox, Enquiry & Rights | v2.2 | 0/TBD | Not started | - |
