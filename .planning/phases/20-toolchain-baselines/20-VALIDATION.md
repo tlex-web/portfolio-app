@@ -50,8 +50,8 @@ created: "2026-12-26"
 | TBD | TBD | TBD | DEPS-09 | T-20 supply chain | No production package moves | audit | `npm audit --json` total 0, or each remaining id in 20-ADVISORIES.md; `npm audit --omit=dev` total 0 | ❌ W0 | ⬜ pending |
 | TBD | TBD | TBD | DEPS-09 | T-20 supply chain | Production tree identical | npm | `npm ls --omit=dev --all` before and after, `diff` empty | ✅ | ⬜ pending |
 | TBD | TBD | TBD | DEPS-09 | — | N/A | unit | `npm test -- --coverage --json --outputFile=jest-results.json && npm run guard:tests`; coverage file count unchanged | ✅ | ⬜ pending |
-| TBD | TBD | TBD | PERF-03 | — | N/A | selftest | `npm run guard:selftest` with client-JS cases: under, exactly at cap, 1 B over, missing directory | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | PERF-03 | — | N/A | CI | The step in the `build` job prints the sum line; over-cap behaviour proven by the selftest | ❌ W0 | ⬜ pending |
+| TBD | TBD | TBD | PERF-03 | — | N/A | selftest | `npm run guard:selftest` with client-JS cases: under, exactly at cap, 1 B over, missing directory, and `--report-only` over the cap (exit 0, D-36) | ❌ W0 | ⬜ pending |
+| TBD | TBD | TBD | PERF-03 | — | N/A | CI | The step in the `build` job prints the sum line and runs without `--report-only` (D-36); over-cap behaviour proven by the selftest | ❌ W0 | ⬜ pending |
 | TBD | TBD | TBD | PERF-04 | — | N/A | dispatch (declared, ×2) | `gh workflow run visual-baselines.yml --ref ci/20-… -f suite=perf`; log line and `photo-baseline` artifact; second run green with the committed budget | ❌ W0 | ⬜ pending |
 | TBD | TBD | TBD | PERF-04 | — | N/A | e2e list | `npx playwright test --project=perf --list` and `npm run type-check` | ✅ | ⬜ pending |
 | TBD | TBD | TBD | SEO-05 | — | N/A | unit | `npx jest lib/__tests__/metadata.test.ts` | ✅ | ⬜ pending |
