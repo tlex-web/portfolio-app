@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v2.2
 milestone_name: Survey Refinements
 status: planning
-last_updated: "2026-12-26T17:59:05.892Z"
+last_updated: "2026-12-26T18:25:20.000Z"
 last_activity: 2026-12-26
 progress:
-  total_phases: 0
+  total_phases: 6
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -20,17 +20,20 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-26)
 
 **Core value:** A portfolio that is visually memorable and distinctive (not another generic Tailwind site) while being stable and well-maintained under the hood.
-**Current focus:** v2.2 Survey Refinements, defining requirements
+**Current focus:** Phase 20 — Toolchain & Baselines
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-12-26 — Milestone v2.2 started
+Phase: 20 of 25 (Toolchain & Baselines)
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-26 — v2.2 roadmap created (Phases 20-25, 35/35 requirements mapped)
+
+Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
+**v2.2:** 0 plans so far, 6 phases planned (20-25).
 **v2.1:** 119 plans in 8 phases, about 61 hours of plan execution, 32 of them in Phase 18. The per-plan table is in `.planning/milestones/v2.1-STATE.md`.
 **v2.0:** 128 plans in 6 phases, about 70 hours. The per-plan table is in `.planning/milestones/v2.0-STATE.md`.
 
@@ -39,20 +42,29 @@ Last activity: 2026-12-26 — Milestone v2.2 started
 ### Decisions
 
 Key decisions are in the PROJECT.md Key Decisions table. The full per-plan logs are in `.planning/milestones/v2.1-STATE.md` and `.planning/milestones/v2.0-STATE.md`.
+Recent decisions affecting current work:
+
+- [Roadmap]: 6 phases (20-25), one at a time: toolchain under the full CI → slim CI merged alone → region page → lightbox, enquiry and rights → overview → drone loops (not before 2027-01-19). Each phase ships through its own pull request that Tim merges with a merge commit.
+- [Roadmap]: Tim, 2026-12-26: "Upgrade first" (DEPS-07, DEPS-08, PERF-03 and PERF-04 run under today's full three-engine CI); the full suite is "Manual only"; VIDEO-F2 is "Keep, last phase"; the Pause fix (VIDEO-04) goes with the region-page work in Phase 22.
+- [Roadmap]: DEPS-09 moved from the research's Phase 21 to Phase 20, since it changes dependencies and "Upgrade first" puts those under the full CI.
+- [Phase 21]: Merges into `main` before any feature phase starts, because the full-suite workflow can only be started once it is on the default branch. The phase closes after its merge, once the Vercel hold and the first full-suite run have been observed on `main`.
+- [Phases 22-25]: Each closes with one green full-suite run recorded with run id and SHA (CI-04). Phases 22-25 need a UI-SPEC made with ui-ux-pro-max; Phases 21, 24 and 25 need research during planning.
 
 ### Pending Todos
 
-- [2026-12-19] [ui] Keep the drone loop's Pause button on the first screen on low windows — [todo file](todos/pending/2026-12-19-keep-the-drone-loop-s-pause-button-on-the-first-screen-on-lo.md)
+- [2026-12-19] [ui] Keep the drone loop's Pause button on the first screen on low windows — [todo file](todos/pending/2026-12-19-keep-the-drone-loop-s-pause-button-on-the-first-screen-on-lo.md) (VIDEO-04, Phase 22)
 
 ### Blockers/Concerns
 
-None blocks the next milestone. Carried from v2.1:
+- [Milestone] Tim merges the v2.1 close PR #170 (draft) into `main` before the first v2.2 pull request (Phase 20's).
 
-- [Phase 19] Client JS is 9 B under the phase cap (1,832,008 of 1,832,017 B), so the next phase that adds client code needs a new base and cap.
-- [Phase 19] Redo the drone-loop transfer projection from 2027-01-19, 30 days after the region pages went live. Today it rests on 0 recorded `/photos` views, so only the figure of 14,925 plays to 50 GB is meaningful. Also open: whether Vercel Analytics records `/photos` visits at all, and whether Firefox asks for the film again on each pass (`19-TRANSFER.md`).
-- [Phase 13] Dependabot PR #165 (Playwright 1.66) is red until the container tag moves with it. Check there whether its Firefox fixes microsoft/playwright#43967, so that the `@firefox-43967` tags can go.
+Carried from v2.1, with the phase that closes each:
+
+- [Phase 19] Client JS is 9 B under the phase cap (1,832,008 of 1,832,017 B), so the next phase that adds client code needs a new base and cap. (PERF-03, Phase 20)
+- [Phase 19] Redo the drone-loop transfer projection from 2027-01-19, 30 days after the region pages went live. Today it rests on 0 recorded `/photos` views, so only the figure of 14,925 plays to 50 GB is meaningful. Also open: whether Vercel Analytics records `/photos` visits at all, and whether Firefox asks for the film again on each pass (`19-TRANSFER.md`). (VIDEO-05, Phase 25)
+- [Phase 13] Dependabot PR #165 (Playwright 1.66) is red until the container tag moves with it. Check there whether its Firefox fixes microsoft/playwright#43967, so that the `@firefox-43967` tags can go. (DEPS-08, Phase 20)
 - [Phase 16] WR-05's BEV scale assertion has not run against a live tile yet; it runs on the next `terrain:fetch:bev`.
-- [Milestone] No commit on `main` has had a failed `CI OK` since the production gate exists, so a red one being held back has not been observed. A pending one was held for 22 minutes on 2026-12-20.
+- [Milestone] No commit on `main` has had a failed `CI OK` since the production gate exists, so a red one being held back has not been observed. A pending one was held for 22 minutes on 2026-12-20. (CI-02 in Phase 21 observes the hold on its own merge commit.)
 
 ### Quick Tasks Completed
 
@@ -106,9 +118,11 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 ## Session Continuity
 
 Last session: 2026-12-26
-Stopped at: Milestone v2.2 started, defining requirements
+Stopped at: v2.2 roadmap created (Phases 20-25); Phase 20 ready to plan
 Resume file: None
 
 ## Operator Next Steps
 
-- Finish /gsd-new-milestone: requirements, then the roadmap from Phase 20
+- Tim: review and approve the v2.2 roadmap
+- Tim: merge the v2.1 close PR #170 into `main` before the Phase 20 pull request
+- Plan Phase 20 (`/gsd-plan-phase 20`, or `/gsd-discuss-phase 20` first)

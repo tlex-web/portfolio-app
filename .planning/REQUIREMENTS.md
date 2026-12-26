@@ -110,12 +110,49 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| CI-01 | Phase 21 | Pending |
+| CI-02 | Phase 21 | Pending |
+| CI-03 | Phase 21 | Pending |
+| CI-04 | Phase 21 | Pending |
+| CI-05 | Phase 21 | Pending |
+| CI-06 | Phase 21 | Pending |
+| CI-07 | Phase 21 | Pending |
+| CI-08 | Phase 21 | Pending |
+| GUARD-11 | Phase 21 | Pending |
+| GUARD-12 | Phase 21 | Pending |
+| DEPS-07 | Phase 20 | Pending |
+| DEPS-08 | Phase 20 | Pending |
+| DEPS-09 | Phase 20 | Pending |
+| PERF-03 | Phase 20 | Pending |
+| PERF-04 | Phase 20 | Pending |
+| CLEAN-02 | Phase 21 | Pending |
+| CLEAN-03 | Phase 21 | Pending |
+| CLEAN-04 | Phase 23 | Pending |
+| CLEAN-05 | Phase 20 | Pending |
+| CLEAN-06 | Phase 20 | Pending |
+| DATA-16 | Phase 24 | Pending |
+| SEO-05 | Phase 20 | Pending |
+| VIDEO-04 | Phase 22 | Pending |
+| REGION-08 | Phase 22 | Pending |
+| REGION-09 | Phase 22 | Pending |
+| PHOTO-09 | Phase 22 | Pending |
+| LBOX-10 | Phase 23 | Pending |
+| PHOTO-10 | Phase 23 | Pending |
+| SEO-06 | Phase 23 | Pending |
+| SEO-07 | Phase 23 | Pending |
+| REGION-10 | Phase 24 | Pending |
+| REGION-11 | Phase 24 | Pending |
+| VIDEO-05 | Phase 25 | Pending |
+| VIDEO-06 | Phase 25 | Pending |
+| VIDEO-07 | Phase 25 | Pending |
 
 **Coverage:**
 - v2.2 requirements: 35 total
-- Mapped to phases: 0
-- Unmapped: 35 ⚠️
+- Mapped to phases: 35
+- Unmapped: 0 ✓
+
+**Per phase:** Phase 20: 8 · Phase 21: 12 · Phase 22: 4 · Phase 23: 5 · Phase 24: 3 · Phase 25: 3
 
 ---
 *Requirements defined: 2026-12-26*
-*Last updated: 2026-12-26 after initial definition*
+*Last updated: 2026-12-26 after roadmap creation (Phases 20-25)*
