@@ -240,7 +240,7 @@ Jest count +1 (ratchet only rises). OG alt `app/opengraph-image.tsx:16` stays (D
     "wkt-parser@^1.5.5": "1.5.6"
   }
 ```
-Add `"glob@^13.0.6"`, `"glob@^10.4.1"`, `"minimatch@^10.2.2"`, `"parse5@^7.2.1"`, `"parse5@^7.0.0"` per RESEARCH table (state the D-13 wording gap in the plan).
+Add `"glob@^13.0.6"`, `"glob@^10.4.1"`, `"minimatch@^10.2.2"`, `"parse5@^7.2.1"`, `"parse5@^7.0.0"` per RESEARCH table (the range-keyed form is D-13 step 2 as decided on 2026-12-26).
 
 ---
 

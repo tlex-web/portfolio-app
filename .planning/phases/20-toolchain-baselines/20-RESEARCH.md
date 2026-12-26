@@ -49,10 +49,10 @@ CONTEXT.md was gathered in `--auto` mode. Every D-NN is Claude's recommended def
 - **D-12:** Scope: every advisory that `npm audit` attributes only to development dependencies, at any severity including low. The list is read fresh after the `main` merge, because Phase 13's count (25: 3 low, 22 moderate) is stale and `main`'s development group bump has moved several packages.
 - **D-13:** Fixes are tried in this order:
   1. An in-range update of the direct development dependency.
-  2. A scoped override nested under its parent (the 12-06 fflate pattern).
+  2. A range-keyed override, the form `package.json` already uses (`"fflate@^0.8.0": "0.8.3"`, from 12-06). Decided by Tim, 2026-12-26 ("yes").
   3. A major bump of a development tool, only if lint, type-check, unit tests, the build and the three-engine E2E stay green.
 
-  No `npm audit fix --force` and no global override.
+  No `npm audit fix --force`, and no override keyed on a bare package name, which would hit every version in the tree.
 - **D-14:** The production tree does not change. `npm audit --omit=dev` stays at 0, and `npm ls --omit=dev --all` is identical before and after. An override that would also move a production package is out, and is recorded as such.
 - **D-15:** Every advisory left is recorded in one phase file (name at Claude's discretion, e.g. `20-ADVISORIES.md`) with its id, package, dependency path, severity, the reason no fix applies and a re-check trigger. A STATE.md line points to the file, so Phase 21's audit gate (CI-06) starts from it.
 
@@ -66,6 +66,7 @@ CONTEXT.md was gathered in `--auto` mode. Every D-NN is Claude's recommended def
   The cap is the base plus the sum of the allowance lines. Over the cap, the script exits non-zero and its message names the overage in bytes. Paths and names are Claude's discretion.
 - **D-18:** The check is a step in the existing `build` job of `ci.yml`, after the build. Going over the cap fails `CI OK` with no new job id, so `ci-ok.jq`, `check-ci-gate.mjs` and the selftest constants stay unchanged. Phase 21 moves the step into the build-and-smoke job. An npm script runs the same check locally.
 - **D-19:** The Linux CI build is the authority. The base comes from the CI log of the final Phase 20 code (after D-03 steps 1 to 6). A local Windows figure is information only. If the two differ, both and the difference are recorded (the research gap "Linux CI vs local Windows").
+- **D-36:** The client-JS script has a `--report-only` flag that prints everything and exits 0. It is used once, on the measuring push to a `ci/20-*` branch, because no base exists yet. The CI step the phase ships runs without it, so going over the cap fails `CI OK`. Decided by Tim, 2026-12-26 ("yes").
 - **D-20:** Allowance model: Phase 20 commits the base and the per-feature-phase amount Tim sets. Each feature phase (22 to 25) adds its own allowance line in its first plan, in a commit with no feature code. That way a raised cap never shares a commit with the code that uses it (Pitfall 19). The amount to recommend at the checkpoint is 4,096 B per feature phase, the v2.1 per-phase convention; Phase 23's index estimate of 1.5 to 3 KB fits inside it. Tim sets the base, the cap and the amount.
 - **D-21:** If a dependency update pushes client JS over the cap (for example a monthly Dependabot batch), the fix is a base-reset commit that changes only the budget file. The commit records the bytes, the cause and the triggering commit, and never carries feature code. A base reset needs Tim's OK.
 - **D-22:** The base (bytes, commit, method) goes into the PROJECT.md Key Decisions table (Pitfall 19).
@@ -242,7 +243,7 @@ Lockfile simulation (temp copy outside the repo, bundled npm 11.21.3, `--package
 
 | Instead of | Could Use | Tradeoff |
 |------------|-----------|----------|
-| Range-keyed overrides (`"glob@^13.0.6": "14.0.9"`) | Parent-nested (`"test-exclude": { "glob": "14.0.9" }`) | CONTEXT D-13 says "nested under its parent", but the 12-06 precedent in `package.json:122-125` is range-keyed (`"fflate@^0.8.0": "0.8.3"`, `"wkt-parser@^1.5.5": "1.5.6"`). Range-keyed also scopes to the matching copies only. Both meet D-14 if the production tree diff is empty. Recommend range-keyed, the form the repo already uses, and note the wording gap in the plan |
+| Range-keyed overrides (`"glob@^13.0.6": "14.0.9"`) | Parent-nested (`"test-exclude": { "glob": "14.0.9" }`) | CONTEXT D-13 first said "nested under its parent" and was changed to range-keyed on 2026-12-26 (Tim), because the 12-06 precedent in `package.json:122-125` is range-keyed (`"fflate@^0.8.0": "0.8.3"`, `"wkt-parser@^1.5.5": "1.5.6"`). Range-keyed also scopes to the matching copies only. Both meet D-14 if the production tree diff is empty. Recommend range-keyed, the form the repo already uses, and note the wording gap in the plan |
 | Overriding glob/minimatch/parse5 | Recording them as "no fix in range" (D-15) | Lower risk, but leaves 2 high (parse5) and 20 moderate. DEPS-09 says "fixed where an update **or override** exists", and overrides do exist, so recording them without trying contradicts the requirement unless Jest fails |
 | Overriding jsdom 26 → 27.x under jest-environment-jsdom | parse5-only override | A larger jump (jsdom major); try only if the parse5-only override breaks Jest |
 | `npm audit fix` | — | Suggests *downgrading* jest to 30.4.2 and jest-environment-jsdom to 30.4.1 (`isSemVerMajor: true`) because the advisory ranges are attributed to every jest 30.5 package. Misleading; D-13 already forbids `--force` [VERIFIED: audit.json fixAvailable] |
@@ -606,8 +607,8 @@ The other 23 audit entries (every jest-* package, babel-jest, `@jest/*`, test-ex
 
 1. **Does the client-JS base land above the HOME-08 transfer headroom?** No: HOME-08 measures *transferred gzip* bytes of Home's scripts, and PERF-03 measures raw bytes of all chunks. They are independent gates. The first is at 437,947 / 468,770 B. Nothing to resolve. Note it only so the planner does not conflate them.
 2. **Merge order relative to #170.** What we know: #170 is still a draft. What's unclear: whether Tim merges it before Phase 20 executes. Recommendation: make the first plan's merge task check `gh pr view 170 --json state` and merge `origin/main` whatever it is at that point. D-02's checks catch the rest.
-3. **Override form wording (D-13 "nested under its parent").** Recommendation: use the range-keyed form the repo already uses, and say so in the plan, so the plan-checker doesn't flag a deviation.
-4. **Report-only mode for the first client-JS measurement.** Recommendation: a `--report-only` flag (exit 0, print everything), used once on the measuring push. The committed CI step never uses it.
+3. **Override form wording (D-13 "nested under its parent").** Recommendation: use the range-keyed form the repo already uses, and say so in the plan, so the plan-checker doesn't flag a deviation. **Answered by D-13** (Tim, 2026-12-26): range-keyed.
+4. **Report-only mode for the first client-JS measurement.** Recommendation: a `--report-only` flag (exit 0, print everything), used once on the measuring push. The committed CI step never uses it. **Answered by D-36** (Tim, 2026-12-26): yes.
 
 ## Environment Availability
 

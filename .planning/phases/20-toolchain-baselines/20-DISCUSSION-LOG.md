@@ -211,6 +211,19 @@ Draft: "Tim Lui is a developer and photographer. Landscape photographs from acro
 
 [auto] CI pushes — Q: "Which push approval to ask Tim for?" → Selected: "Offer 'ci/20-* plus declared dispatches'; no push until he replies" (recommended default; nothing is approved yet)
 
+## Follow-up decisions after research (2026-12-26)
+
+Research left two open questions without a matching decision. Claude asked: "Do you want me to record both recommendations as your decisions in `20-CONTEXT.md` (changing D-13 to the range-keyed form and adding one for `--report-only`), so the plan run doesn't stop on them?"
+
+**User's choice:** "yes"
+
+| Question | Decision | Recorded as |
+|----------|----------|-------------|
+| Override form | Range-keyed, as `package.json` already does | D-13 step 2 |
+| First client-JS measurement | A `--report-only` flag, used once, never in the shipped CI step | D-36 |
+
+---
+
 ## Claude's Discretion
 
 - Script, budget-file and npm-script names and paths; the breakdown format

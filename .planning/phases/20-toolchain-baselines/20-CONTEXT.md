@@ -2,7 +2,7 @@
 
 **Gathered:** 2026-12-26
 **Status:** Ready for planning
-**Mode:** `/gsd-discuss-phase 20 --auto`. Claude picked the recommended option for every gray area and put no question to Tim. A decision below is Tim's only where it says "Carried forward" and names its source. Every input the roadmap reserves for Tim stays a checkpoint, listed under "Tim's checkpoints".
+**Mode:** `/gsd-discuss-phase 20 --auto`. Claude picked the recommended option for every gray area and put no question to Tim. A decision below is Tim's only where it says "Carried forward" and names its source, or "Decided by Tim" with a date (D-13 step 2 and D-36, added after research). Every input the roadmap reserves for Tim stays a checkpoint, listed under "Tim's checkpoints".
 
 <domain>
 ## Phase Boundary
@@ -56,10 +56,10 @@ Requirements: DEPS-07, DEPS-08, DEPS-09, PERF-03, PERF-04, SEO-05, CLEAN-05, CLE
 - **D-12:** Scope: every advisory that `npm audit` attributes only to development dependencies, at any severity including low. The list is read fresh after the `main` merge, because Phase 13's count (25: 3 low, 22 moderate) is stale and `main`'s development group bump has moved several packages.
 - **D-13:** Fixes are tried in this order:
   1. An in-range update of the direct development dependency.
-  2. A scoped override nested under its parent (the 12-06 fflate pattern).
+  2. A range-keyed override, the form `package.json` already uses (`"fflate@^0.8.0": "0.8.3"`, from 12-06). Decided by Tim, 2026-12-26 ("yes").
   3. A major bump of a development tool, only if lint, type-check, unit tests, the build and the three-engine E2E stay green.
 
-  No `npm audit fix --force` and no global override.
+  No `npm audit fix --force`, and no override keyed on a bare package name, which would hit every version in the tree.
 - **D-14:** The production tree does not change. `npm audit --omit=dev` stays at 0, and `npm ls --omit=dev --all` is identical before and after. An override that would also move a production package is out, and is recorded as such.
 - **D-15:** Every advisory left is recorded in one phase file (name at Claude's discretion, e.g. `20-ADVISORIES.md`) with its id, package, dependency path, severity, the reason no fix applies and a re-check trigger. A STATE.md line points to the file, so Phase 21's audit gate (CI-06) starts from it.
 
@@ -73,6 +73,7 @@ Requirements: DEPS-07, DEPS-08, DEPS-09, PERF-03, PERF-04, SEO-05, CLEAN-05, CLE
   The cap is the base plus the sum of the allowance lines. Over the cap, the script exits non-zero and its message names the overage in bytes. Paths and names are Claude's discretion.
 - **D-18:** The check is a step in the existing `build` job of `ci.yml`, after the build. Going over the cap fails `CI OK` with no new job id, so `ci-ok.jq`, `check-ci-gate.mjs` and the selftest constants stay unchanged. Phase 21 moves the step into the build-and-smoke job. An npm script runs the same check locally.
 - **D-19:** The Linux CI build is the authority. The base comes from the CI log of the final Phase 20 code (after D-03 steps 1 to 6). A local Windows figure is information only. If the two differ, both and the difference are recorded (the research gap "Linux CI vs local Windows").
+- **D-36:** The client-JS script has a `--report-only` flag that prints everything and exits 0. It is used once, on the measuring push to a `ci/20-*` branch, because no base exists yet. The CI step the phase ships runs without it, so going over the cap fails `CI OK`. Decided by Tim, 2026-12-26 ("yes").
 - **D-20:** Allowance model: Phase 20 commits the base and the per-feature-phase amount Tim sets. Each feature phase (22 to 25) adds its own allowance line in its first plan, in a commit with no feature code. That way a raised cap never shares a commit with the code that uses it (Pitfall 19). The amount to recommend at the checkpoint is 4,096 B per feature phase, the v2.1 per-phase convention; Phase 23's index estimate of 1.5 to 3 KB fits inside it. Tim sets the base, the cap and the amount.
 - **D-21:** If a dependency update pushes client JS over the cap (for example a monthly Dependabot batch), the fix is a base-reset commit that changes only the budget file. The commit records the bytes, the cause and the triggering commit, and never carries feature code. A base reset needs Tim's OK.
 - **D-22:** The base (bytes, commit, method) goes into the PROJECT.md Key Decisions table (Pitfall 19).
