@@ -2,9 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v2.2
 milestone_name: Survey Refinements
+current_phase: 20
+current_phase_name: Toolchain & Baselines
 status: planning
-last_updated: "2026-12-26T18:25:20.000Z"
+stopped_at: Phase 20 context gathered
+last_updated: "2026-12-26T18:44:09.092Z"
 last_activity: 2026-12-26
+last_activity_desc: v2.2 roadmap created (Phases 20-25, 35/35 requirements mapped)
+state_head: bc8c8345f4b66c4e373de3890afb49479e89e945
 progress:
   total_phases: 6
   completed_phases: 0
@@ -117,12 +122,13 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-26
-Stopped at: v2.2 roadmap created (Phases 20-25); Phase 20 ready to plan
-Resume file: None
+Last session: 2026-12-26T18:44:09.068Z
+Stopped at: Phase 20 context gathered
+Resume file: .planning/phases/20-toolchain-baselines/20-CONTEXT.md
 
 ## Operator Next Steps
 
-- Tim: review and approve the v2.2 roadmap
 - Tim: merge the v2.1 close PR #170 into `main` before the Phase 20 pull request
-- Plan Phase 20 (`/gsd-plan-phase 20`, or `/gsd-discuss-phase 20` first)
+- Tim: answer the Phase 20 push question before the first CI run: "ci/20-* plus declared dispatches" (20-CONTEXT D-34). Not approved yet
+- Tim: the other Phase 20 checkpoints are listed in 20-CONTEXT "Tim's checkpoints"
+- Plan Phase 20 (`/gsd-plan-phase 20`); context is in `.planning/phases/20-toolchain-baselines/20-CONTEXT.md`
