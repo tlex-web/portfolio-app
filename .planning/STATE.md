@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 20
 current_phase_name: Toolchain & Baselines
 status: executing
-stopped_at: Completed 20-01-PLAN.md
-last_updated: "2026-12-26T22:08:44.275Z"
+stopped_at: Completed 20-02-PLAN.md
+last_updated: "2026-12-26T22:55:51.997Z"
 last_activity: 2026-12-26
 last_activity_desc: Phase 20 execution started
-state_head: 20d78f757cfdf0d4a04663d5263962dbc533720b
+state_head: 5e3c5122e843328399d840f5591a5ac0724c56ae
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 10
-  completed_plans: 1
-  percent: 2
+  completed_plans: 2
+  percent: 3
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-26)
 ## Current Position
 
 Phase: 20 (Toolchain & Baselines) — EXECUTING
-Plan: 2 of 10
+Plan: 3 of 10
 Status: In progress
 Last activity: 2026-12-26 — Phase 20 execution started
 
-Progress: [░░░░░░░░░░] 2%
+Progress: [░░░░░░░░░░] 3%
 
 ## Performance Metrics
 
@@ -46,6 +46,7 @@ Progress: [░░░░░░░░░░] 2%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 20 P01 | 28 min | 2 tasks | 2 files |
+| Phase 20 P02 | 45 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -61,6 +62,8 @@ Recent decisions affecting current work:
 - [Phases 22-25]: Each closes with one green full-suite run recorded with run id and SHA (CI-04). Phases 22-25 need a UI-SPEC made with ui-ux-pro-max; Phases 21, 24 and 25 need research during planning.
 - [Phase 20]: 20-01: origin/main e171382 merged as 78c8a82 with no conflicts; no version is held back, so @types/three is 0.187.0 and the old 0.183.1 pin is gone (D-05)
 - [Phase 20]: 20-01: motion 15.0.3 is zero-diff under Visual Regression (ci/20-01 run 52012990645), so D-04 needed no decision and 20-02 can start
+- [Phase 20]: 20-02: Tim approved all 21 versions of 20-ADVISORIES.md on 2026-12-26 ("yes") and refused none, so 20-05 may install its advisory fixes as listed
+- [Phase 20]: 20-02: Playwright is 1.66.1 in one commit (4d3d69e) with its four container tags and the floor; no test expectation had to change locally
 
 ### Pending Todos
 
@@ -129,8 +132,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-26T22:08:44.239Z
-Stopped at: Completed 20-01-PLAN.md
+Last session: 2026-12-26T22:55:51.960Z
+Stopped at: Completed 20-02-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
