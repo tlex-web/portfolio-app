@@ -4,16 +4,16 @@ milestone: v2.2
 milestone_name: Survey Refinements
 current_phase: 20
 current_phase_name: Toolchain & Baselines
-status: planning
+status: planned
 stopped_at: Phase 20 context gathered
-last_updated: "2026-12-26T18:44:09.092Z"
+last_updated: "2026-12-26T21:38:57.297Z"
 last_activity: 2026-12-26
 last_activity_desc: v2.2 roadmap created (Phases 20-25, 35/35 requirements mapped)
-state_head: bc8c8345f4b66c4e373de3890afb49479e89e945
+state_head: 08e5982404053df0f0ad820a01f1c78eee1ed52e
 progress:
   total_phases: 6
   completed_phases: 0
-  total_plans: 0
+  total_plans: 10
   completed_plans: 0
   percent: 0
 ---
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-12-26)
 
 ## Current Position
 
-Phase: 20 of 25 (Toolchain & Baselines)
+Phase: 20 (Toolchain & Baselines) — READY TO EXECUTE
 Plan: Not started
-Status: Ready to plan
+Status: Ready to execute
 Last activity: 2026-12-26 — v2.2 roadmap created (Phases 20-25, 35/35 requirements mapped)
 
 Progress: [░░░░░░░░░░] 0%
@@ -129,6 +129,6 @@ Resume file: .planning/phases/20-toolchain-baselines/20-CONTEXT.md
 ## Operator Next Steps
 
 - Tim: merge the v2.1 close PR #170 into `main` before the Phase 20 pull request
-- Tim: answer the Phase 20 push question before the first CI run: "ci/20-* plus declared dispatches" (20-CONTEXT D-34). Not approved yet
+- Answered by Tim on 2026-12-26 ("yes to all"): new `ci/20-*` branches and three dispatches (20-CONTEXT D-34), the meta description (D-27), 4,096 B per feature phase (D-20); and "yes" to the Safari reason (D-31)
 - Tim: the other Phase 20 checkpoints are listed in 20-CONTEXT "Tim's checkpoints"
 - Plan Phase 20 (`/gsd-plan-phase 20`); context is in `.planning/phases/20-toolchain-baselines/20-CONTEXT.md`

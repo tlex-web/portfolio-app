@@ -90,7 +90,38 @@ Full details: [milestones/v2.1-ROADMAP.md](milestones/v2.1-ROADMAP.md)
   3. `npm audit` lists no development-only advisory that has an update or override available, and each one left is recorded with a reason.
   4. A committed script measures client JS against a new base and cap with a per-feature allowance, and a build over the cap fails CI. The photo page has an LCP budget (median of five runs on the on-demand perf profile) that the full suite enforces.
   5. The Home and default meta descriptions describe the Alps-wide album, not only "the Matterhorn region". The R3F `THREE.Clock` warning is gone after the upgrades or kept with a recorded reason, and the real-Safari Tab check in `WINDOWS.md` is run, or retired with Tim's recorded reason.
-**Plans**: TBD
+**Plans**: 10 plans in 10 waves (serial: one worktree, one lockfile, and D-03's fixed order)
+
+Plans:
+**Wave 1**
+- [ ] 20-01-PLAN.md — Merge `origin/main` and prove it alone: guards, Jest, full three-engine CI and Visual Regression on `ci/20-01`; Tim decides only if a pixel moves
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 20-02-PLAN.md — Read the development-only advisories fresh, one package check with Tim over the whole lockfile difference, then the Playwright 1.66 bump in one commit
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 20-03-PLAN.md — The bump's own CI run, then the one `visual` dispatch, 70 baselines compared by hash; Tim decides and commits PNGs only if any changed
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 20-04-PLAN.md — The five `@firefox-43967` tests back in Firefox, proven in CI (707 to 712)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 20-05-PLAN.md — Advisories: in-range updates, then range-keyed overrides, production tree unchanged, the rest recorded in `20-ADVISORIES.md`
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 20-06-PLAN.md — `THREE.Clock` captured and recorded, the approved meta description with its test, the real-Safari row retired with Tim's reason
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 20-07-PLAN.md — The client-JS check with its selftest cases, report-only in CI, and a photo LCP recording with its artifact
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 20-08-PLAN.md — Measure on the final toolchain (`ci/20-08`, first `perf` dispatch); Tim sets the client-JS base and cap and the LCP budget
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 20-09-PLAN.md — Commit both budgets as gates, prove them in CI and with the second `perf` dispatch, record them in PROJECT.md
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 20-10-PLAN.md — Label the February codebase maps, take in `main` after #170, record the last full CI run, open the draft pull request and see its checks through
 **UI-SPEC**: Not needed. No UI change; the only possible pixel change is the Playwright 1.66 re-baseline.
 **Research**: Not needed (known upgrade and measurement procedures). Read at execution: the browser versions Playwright 1.66 actually installs (the research disagrees: Chromium 160 or 161), its aria-snapshot change for `[required]` and `<option>` names, and whether a Linux CI build and a local Windows build give the same client-JS sum.
 **Baselines**: Only the Playwright 1.66 re-baseline, as its own declared set; Tim commits the PNGs.
@@ -236,7 +267,7 @@ Full details: [milestones/v2.1-ROADMAP.md](milestones/v2.1-ROADMAP.md)
 | 18. Immersive Survey Layout | v2.1 | 29/29 | Complete | 2026-11-26 |
 | 19. Drone Loops | v2.1 | 8/8 | Complete | 2026-12-19 |
 | 19.1. Close gap: GUARD-08 — remove the skip relay | v2.1 | 2/2 | Complete | 2026-12-20 |
-| 20. Toolchain & Baselines | v2.2 | 0/TBD | Not started | - |
+| 20. Toolchain & Baselines | v2.2 | 0/10 | Not started | - |
 | 21. Slim CI & CI Policy | v2.2 | 0/TBD | Not started | - |
 | 22. Region Page Refinements | v2.2 | 0/TBD | Not started | - |
 | 23. Lightbox, Enquiry & Rights | v2.2 | 0/TBD | Not started | - |
