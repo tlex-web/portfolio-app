@@ -1,39 +1,33 @@
 ---
 gsd_state_version: "1.0"
-milestone: v2.1
-milestone_name: Survey Expansion
-status: Awaiting next milestone
-stopped_at: Milestone v2.1 archived
-last_updated: "2026-12-20T14:30:00.000Z"
-last_activity: 2026-12-20
-last_activity_desc: Milestone v2.1 completed and archived
-state_head: eea1dfc50d45c101d01f5c9f59f376b80fe81bec
+milestone: v2.2
+milestone_name: Survey Refinements
+status: planning
+last_updated: "2026-12-26T17:59:05.892Z"
+last_activity: 2026-12-26
 progress:
-  total_phases: 8
-  completed_phases: 8
-  total_plans: 119
-  completed_plans: 119
-  percent: 100
-current_phase: "19.1"
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-20)
+See: .planning/PROJECT.md (updated 2026-12-26)
 
 **Core value:** A portfolio that is visually memorable and distinctive (not another generic Tailwind site) while being stable and well-maintained under the hood.
-**Current focus:** Planning the next milestone
+**Current focus:** v2.2 Survey Refinements, defining requirements
 
 ## Current Position
 
-Phase: none. v2.1 is archived, and the next milestone starts at Phase 20.
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-20 — Milestone v2.1 completed and archived
-
-Progress: [██████████] 100% of v2.1
+Status: Defining requirements
+Last activity: 2026-12-26 — Milestone v2.2 started
 
 ## Performance Metrics
 
@@ -111,10 +105,10 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-20
-Stopped at: Milestone v2.1 archived
+Last session: 2026-12-26
+Stopped at: Milestone v2.2 started, defining requirements
 Resume file: None
 
 ## Operator Next Steps
 
-- Start the next milestone with /gsd-new-milestone
+- Finish /gsd-new-milestone: requirements, then the roadmap from Phase 20

@@ -14,12 +14,21 @@ A portfolio that is visually memorable and distinctive — not another generic T
 
 **On the site:** 3 regions, 11 photographs, 1 drone loop, 2 case studies and the roadmap. All 22 sitemap URLs answered 200 at the audit.
 
-## Next Milestone Goals
+## Current Milestone: v2.2 Survey Refinements
 
-Not defined yet. `/gsd-new-milestone` sets them and starts at Phase 20. Candidates, none of them decided:
-- The future requirements in `.planning/milestones/v2.1-REQUIREMENTS.md`: REGION-F1 to F5, DATA-F1, PHOTO-F1, PHOTO-F3, VIDEO-F1, VIDEO-F2, SEO-F1, PLAT-F3 and PLAT-F4
-- The open todo: the drone loop's Pause button on the first screen on low windows
-- The tech debt listed under Context
+Started 2026-12-26, numbered from Phase 20. The close of v2.1 (draft PR #170) had not merged into `main` yet, so the planning commits sit on `gsd/v2.2-survey-refinements`, cut from the close tip `d01bdcb`.
+
+**Goal:** Cut the CI pipeline down to what a portfolio site needs, close every item left open by v2.1, and ship the photo features the site can deliver without new content.
+
+**Target features:**
+- Slim CI: every pull request and push to `main` runs lint, type-check, unit tests, build, the security audit and a small Chromium smoke suite (routes load, no console or CSP errors, axe on key pages), about 8 to 10 job-minutes and 5 minutes of wall time instead of 62 and 21. `CI OK` stays the one required check and still gates production through Vercel Deployment Checks
+- Heavy suite on demand: the full Playwright suite in Chromium, Firefox and WebKit, the visual regression and the baseline workflow run only when started by hand (before upgrades or risky changes); no test is deleted
+- CI policy: Dependabot opens grouped version updates monthly (security updates stay immediate); the audit fails `CI OK` on high or critical advisories in production dependencies and when the audit call itself fails, dev-only findings warn; the leftover `ci/*` branches are deleted after Tim's explicit OK and the `ci/**` push trigger stays; the `CI OK` guard and its selftest follow the new shape
+- Photo features the site can build alone: REGION-F1 sticky mini plate, REGION-F2 grid toggle, REGION-F3 lightbox thumbnail index (shown past a photo threshold), REGION-F4 overview-pin-to-plate morph, REGION-F5 country borders on the overview (needs a borders dataset and its licence), PHOTO-F1 "Ask about this photo", PHOTO-F3 tag filters (shown only when a filter splits the set), SEO-F1 an image-rights page with the JSON-LD `license`, VIDEO-F2 drone loops in the sequence and clips in the lightbox
+- The open todo: the drone loop's Pause button stays on the first screen on low windows
+- All v2.1 tech debt listed under Context
+
+**Not in v2.2:** DATA-F1 new regions further east, VIDEO-F1 films with sound on an external host, PLAT-F3 blog and PLAT-F4 print ordering. They need photos, films, posts or a print provider from Tim and stay future requirements.
 
 <details>
 <summary>v2.1 goal and target features, as planned on 2026-11-12</summary>
@@ -117,7 +126,14 @@ Not defined yet. `/gsd-new-milestone` sets them and starts at Phase 20. Candidat
 
 ### Active
 
-None. v2.1 shipped all of its requirements, and the next milestone defines its own with `/gsd-new-milestone`.
+v2.2 Survey Refinements; the checkable list with IDs is `.planning/REQUIREMENTS.md`.
+
+- [ ] Per-PR and `main` CI cut to basics plus a Chromium smoke suite, about 5 minutes of wall time, with `CI OK` still the required check and production gate
+- [ ] Full three-engine Playwright, visual regression and baselines run on demand only
+- [ ] Dependabot monthly and grouped; the audit fails `CI OK` on production high or critical advisories and on audit errors; old `ci/*` branches removed
+- [ ] Region and photo features: sticky mini plate, grid toggle, thumbnail index, overview-to-plate morph, country borders, "Ask about this photo", tag filters, image-rights page, loops in the sequence and lightbox
+- [ ] The drone loop's Pause button on the first screen on low windows
+- [ ] Every v2.1 tech-debt item closed, fixed or retired with a reason
 
 ### Out of Scope
 
@@ -142,7 +158,8 @@ None. v2.1 shipped all of its requirements, and the next milestone defines its o
 Shipped v1.0 with 12,484 LOC TypeScript/CSS across 165 files.
 Shipped v2.0 with about 56,100 lines of TypeScript, CSS and scripts (generated data excluded) and 2,243 tests (Jest 1,694, Playwright 549). CI E2E runs Chromium, Firefox and WebKit with `--fail-on-flaky-tests`.
 Shipped v2.1 with about 90,000 lines (57,400 at v2.0 by the same count) and 3,780 tests (Jest 2,914, Playwright 866). CI runs E2E as one job per browser engine, and a full run takes about 21 minutes.
-Tech stack: Next 16.5, React 19.3, Tailwind v4 (CSS-first `@theme`), `motion` 14.14, Three.js with R3F 9.8, zod 4, Jest 30, Playwright 1.65, Node 24 with `npm ci` locally, in CI and on Vercel.
+Tech stack: Next 16.5, React 19.3, Tailwind v4 (CSS-first `@theme`), `motion` 15.0 (Dependabot PR #174 moved `main` from 14.14 to 15.0.3 on 2026-12-21, after the v2.1 close tip), Three.js with R3F 9.8, zod 4, Jest 30, Playwright 1.65, Node 24 with `npm ci` locally, in CI and on Vercel.
+CI at the v2.1 close: one full run cost about 62 job-minutes and 21 minutes of wall time, 50 of them in E2E across three engines (WebKit 20, Chromium 16, Firefox 15). In the 30 days to 2026-12-26 CI ran 37 times: 20 pushes, 11 Dependabot pull requests and 6 of Tim's. The repository is public.
 Deployed on Vercel, with Upstash Redis for rate limiting and Resend for email. The canonical host is `https://www.tlui.de`; tlui.de and the vercel.app host redirect to it at Vercel.
 Home performance at close (HOME-08, on-demand gate, local run): mobile LCP 3,216 ms against 4,692 ms, 439,840 B of JS against 468,770 B.
 
@@ -292,6 +309,10 @@ UI audit (2026-10-10, the starting point for v2.0):
 | The loop's poster is frame 0 of an out-and-back film and is its own responsive picture, not the video's `poster` attribute (2026-12-19, Phase 19 D-05, D-11) | Playing the stretch forth and back needs no cut or blend (a crossfade showed the castle twice), and a separate `<picture>` gets AVIF/WebP in three widths, which a `poster` attribute can't | ✓ Good — Saalfelden's LCP 2,088 ms against 3,860 ms with the cover photo (container, median of 5); the size difference explains only about 0.5 s of it |
 | Each clip id has its own byte cap; the global 1.5 MiB cap is never raised (2026-12-19, Phase 19 D-12) | A real loop at 1280 px needs 3.3 MB; a second literal in the served-asset guard, pinned equal by a test, stops a silent raise | ✓ Good — one exact file name gets the larger cap, every other MP4 keeps the old one |
 | Close v2.1 carrying its tech debt (2026-12-20) | All 39 requirements are met and the site is live. Tim chose to mark 10 finished items resolved, defer the 11 open ones and override the stale reports of Phases 13 to 19 | Override closeout. The debt is listed under Context |
+| v2.2 scope: every open item except the features that need new content (2026-12-26) | Tim: "Everything except big ones". New regions, films with sound, a blog and print ordering need photos, films, posts or a print provider | — Pending |
+| Slim CI: basics plus a Chromium smoke suite on every pull request and push to `main`; the full three-engine suite, visual regression and baselines run by hand only (2026-12-26) | "It is just a portfolio page and doesn't require an extensive pipeline." The repository is public, so the gain is speed, fewer runs and a shorter production hold, not saved minutes. Tim chose the recommended options for all three | — Pending |
+| Dependabot monthly and grouped; the audit fails `CI OK` on production high or critical advisories and on audit errors (2026-12-26) | 11 of 37 CI runs in 30 days were Dependabot pull requests; dev-only findings stay warnings | — Pending |
+| REGION-F3 and PHOTO-F3 ship now but show only when useful (2026-12-26) | The regions hold 7, 2 and 2 photos; the index appears past a threshold and a filter only when it splits the set, tested with injected data | — Pending |
 
 ## Evolution
 
@@ -311,4 +332,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-20 after v2.1 milestone*
+*Last updated: 2026-12-26 at the start of milestone v2.2*
