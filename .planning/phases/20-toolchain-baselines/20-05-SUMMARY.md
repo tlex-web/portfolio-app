@@ -38,7 +38,7 @@ key-files:
     - .planning/STATE.md
 
 key-decisions:
-  - "20-05: all seven development-only advisories are fixed (npm audit 30 to 0, production stays 0), three by updates in range and the rest by five range-keyed overrides; none had to be dropped (CI run 52032331565 on ci/20-05)"
+  - "20-05: all seven development-only advisories are fixed (npm audit 30 to 0, production stays 0), two by updates in range (ws, semver) and five by range-keyed overrides; none had to be dropped (CI run 52032331565 on ci/20-05)"
   - "20-05: jsdom 26 runs on parse5 8.1.1 on Node 24.24.0 in CI, with the same 2914 Jest tests and 174 covered files as before"
 
 requirements-completed: [DEPS-09]
