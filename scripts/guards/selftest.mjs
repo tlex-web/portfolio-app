@@ -2054,6 +2054,83 @@ function linesInOrder(output, fragments) {
   return from === lines.length ? null : `"${lines.at(-1)}" follows the verdict`;
 }
 
+// The CI wiring of that check: the cases above prove the script, these prove that CI runs it.
+const BUDGET_RUN = 'npm run budget:client-js';
+const BUDGET_SCRIPT = 'node scripts/ci/check-client-js.mjs';
+/** The key of a YAML line (quoted or not) as [, indent, name, value], or null. */
+const yamlKey = (line) => /^( *)["']?([\w-]+)["']?:(?: +(.*))?$/.exec(line);
+/** `lines` cut before every line that starts a block at the indent of the first one. */
+function yamlBlocks(lines) {
+  const indent = lines[0]?.search(/\S/);
+  const blocks = [];
+  for (const line of lines) {
+    if (line.search(/\S/) === indent) blocks.push([line]);
+    else blocks.at(-1)?.push(line);
+  }
+  return blocks;
+}
+/** The lines below the key `name` among `lines` at `indent`, with its inline value first. */
+function yamlBody(lines, indent, name) {
+  const at = lines.findIndex((l) => yamlKey(l)?.[2] === name && yamlKey(l)[1].length === indent);
+  if (at === -1) return null;
+  const body = [yamlKey(lines[at])[3] ?? ''];
+  for (const line of lines.slice(at + 1)) {
+    const depth = line.search(/\S/);
+    if (depth < indent || (depth === indent && !line.trimStart().startsWith('- '))) break;
+    body.push(line);
+  }
+  return body;
+}
+/**
+ * The problems with how ci.yml and package.json run the client-JS budget; [] when some job in
+ * ci-ok.needs runs exactly BUDGET_RUN, unconditionally, after its build. No job id is fixed, so
+ * the step may move. Comment lines are dropped first: a commented-out step is no step.
+ */
+function clientJsWiringProblems(workflow, pkg) {
+  const lines = workflow.split(/\r?\n/).map((l) => l.replace(/(^|\s)#.*$/, '').trimEnd()).filter(Boolean);
+  const jobs = yamlBlocks(yamlBody(lines, 0, 'jobs')?.slice(1) ?? []).map(([head, ...body]) => ({
+    id: yamlKey(head)?.[2],
+    body,
+    indent: body[0]?.search(/\S/),
+  }));
+  const ciOk = jobs.find((j) => j.id === 'ci-ok');
+  const needs = (ciOk && yamlBody(ciOk.body, ciOk.indent, 'needs'))?.join(' ').match(/[\w-]+/g) ?? [];
+  const problems = [];
+  if (pkg.scripts?.['budget:client-js'] !== BUDGET_SCRIPT) problems.push(`package.json budget:client-js is not "${BUDGET_SCRIPT}"`);
+  const found = [];
+  for (const job of jobs) {
+    let built = false;
+    for (const [first, ...rest] of yamlBlocks(yamlBody(job.body, job.indent, 'steps')?.slice(1) ?? [])) {
+      const step = [first.replace('- ', '  '), ...rest];
+      const indent = step[0].search(/\S/);
+      // A plain value may continue on deeper lines (`| tee x` on the next one), so read all of it.
+      const run = yamlBody(step, indent, 'run')
+        ?.map((l) => l.trim())
+        .filter((l) => !/^([|>][-+0-9]*)?$/.test(l))
+        .join('\n')
+        .replace(/^(["'])(.*)\1$/, '$2');
+      if (run === 'npm run build') built = true;
+      if (run !== BUDGET_RUN) continue;
+      const faults = [];
+      if (!built) faults.push('does not come after npm run build');
+      for (const key of ['if', 'continue-on-error']) {
+        if (yamlBody(step, indent, key)) faults.push(`has ${key}:`);
+      }
+      if (yamlBody(job.body, job.indent, 'continue-on-error')) faults.push('is in a job with continue-on-error:');
+      if (!needs.includes(job.id)) faults.push('is in a job that ci-ok does not need');
+      found.push(faults.map((fault) => `the budget step in ${job.id} ${fault}`));
+    }
+  }
+  if (found.length === 0) problems.push(`no step runs exactly "${BUDGET_RUN}"`);
+  else if (!found.some((faults) => faults.length === 0)) problems.push(...found.flat());
+  return problems;
+}
+/** The real ci.yml (with LF endings) and package.json. */
+const clientJsWiring = () => ({
+  workflow: fs.readFileSync(CI_YML, 'utf-8').replace(/\r\n/g, '\n'),
+  pkg: JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8')),
+});
+
 const cases = [
   {
     name: 'parity: good fixture passes',
@@ -2575,6 +2652,58 @@ const cases = [
     args: ['--budget', '--report-only'],
     expectExit: 2,
     expectOutput: ['--budget needs a value', 'usage:'],
+  },
+  {
+    name: 'client-js: ci.yml runs the budget check after the build, in a job CI OK needs (PERF-03)',
+    fn: () => {
+      const { workflow, pkg } = clientJsWiring();
+      const problems = [workflow, workflow.replace(/\n/g, '\r\n')].flatMap((text) => clientJsWiringProblems(text, pkg));
+      return problems.length ? problems.join('; ') : null;
+    },
+  },
+  {
+    name: 'client-js: a lost or weakened budget step is reported, a renamed job is not (PERF-03)',
+    fn: () => {
+      const { workflow, pkg } = clientJsWiring();
+      const line = /^( *(?:- )?)run: npm run budget:client-js$/m.exec(workflow);
+      if (!line) return 'no run line to mutate';
+      const [run, lead] = line;
+      const steps = [...workflow.matchAll(/^( *)- .*\n(?:\1 .*\n|\n)*/gm)];
+      const step = steps.find((s) => s.index <= line.index && line.index < s.index + s[0].length);
+      const build = steps.findLast((s) => s.index < step.index && /run: npm run build\n/.test(s[0]));
+      const jobs = [...workflow.slice(0, line.index).matchAll(/^  ([\w-]+):$/gm)];
+      const id = jobs.at(-1)[1];
+      const word = new RegExp(`(?<![\\w-])${id}(?![\\w-])`);
+      const addLine = (extra) => workflow.replace(run, () => `${run}\n${' '.repeat(lead.length)}${extra}`);
+      const editRun = (to) => workflow.replace(run, () => `${lead}${to}`);
+      const lost = {
+        'step deleted': workflow.replace(step[0], ''),
+        'step commented out': editRun(`# run: ${BUDGET_RUN}`),
+        'report-only': editRun(`run: ${BUDGET_RUN} -- --report-only`),
+        piped: editRun(`run: ${BUDGET_RUN} | tee report.txt`),
+        'piped on a continuation line': addLine('  | tee report.txt'),
+        'failure ignored': editRun(`run: ${BUDGET_RUN} || true`),
+        'continue-on-error on the step': addLine('continue-on-error: true'),
+        'if on the step': addLine('if: false'),
+        'continue-on-error on the job': workflow.replace(jobs.at(-1)[0], (head) => `${head}\n    continue-on-error: true`),
+        'step before the build': build && workflow.replace(step[0], '').replace(build[0], () => step[0] + build[0]),
+        'job not in ci-ok.needs': workflow.replace(/^  ci-ok:\n[\s\S]*/m, (ciOk) =>
+          ciOk.replace(/needs:[^\n]*/, (needs) => needs.replace(new RegExp(`${word.source},? *`), ''))),
+      };
+      // An edit that changes nothing would prove nothing, so it fails the case.
+      for (const [label, text] of Object.entries(lost)) {
+        if (!text || text === workflow) return `${label}: the mutation changed nothing`;
+        if (clientJsWiringProblems(text, pkg).length === 0) return `${label}: not reported`;
+      }
+      const script = { scripts: { ...pkg.scripts, 'budget:client-js': `${BUDGET_SCRIPT} --report-only` } };
+      if (clientJsWiringProblems(workflow, script).length === 0) return 'changed package script: not reported';
+      const renamed = workflow
+        .replace(jobs.at(-1)[0], '  moved-budget:')
+        .replace(/^ +needs:.*$/gm, (needs) => needs.replace(word, 'moved-budget'));
+      if (renamed === workflow) return 'renamed job: the mutation changed nothing';
+      const problems = clientJsWiringProblems(renamed, pkg);
+      return problems.length ? `renamed job: ${problems.join('; ')}` : null;
+    },
   },
   {
     name: 'palette: semantic utilities, (c), the prompt glyph and a white utility at its ratchet pass',

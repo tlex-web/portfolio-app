@@ -6,10 +6,10 @@ current_phase: 21
 current_phase_name: Slim CI & CI Policy
 status: planning
 stopped_at: "Phase 20 closed after Tim's \"pass\"; #175 waits for its checks and his merge, then discuss Phase 21"
-last_updated: "2026-12-27T10:04:27.110Z"
+last_updated: "2026-12-27T11:56:12.532Z"
 last_activity: 2026-12-27
-last_activity_desc: Phase 20 complete, transitioned to Phase 21
-state_head: 38766d3efa1312ae6719d50378635c25131dd91e
+last_activity_desc: "Completed quick task 261227-hp0: fix the service worker build hash on Vercel"
+state_head: e13a09a6627ea0b93ad5e83f299d77734bab0d56
 progress:
   total_phases: 6
   completed_phases: 1
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-12-27)
 Phase: 21 — Slim CI & CI Policy
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-27 — Phase 20 complete, transitioned to Phase 21
+Last activity: 2026-12-27 - Completed quick task 261227-hp0: fix the service worker build hash on Vercel
 
 Progress: [██░░░░░░░░] 17%
 
@@ -99,9 +99,11 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-- [Phase 20 review] Four warnings about the new budget gates, to fix with their move in Phase 21: the photo LCP gate passes on an error page (WR-01), nothing guards the client-JS step in ci.yml (WR-02), `perPhaseAllowanceBytes` is not enforced (WR-03), and the script is silent when started through a symlink (WR-04). `20-REVIEW.md` also lists what would break silently when the steps move.
+- [Phase 20 review] Three warnings about the new budget gates, to fix with their move in Phase 21: the photo LCP gate passes on an error page (WR-01), `perPhaseAllowanceBytes` is not enforced (WR-03, before Phase 22 adds the first allowance line), and the script is silent when started through a symlink (WR-04). They are the open gaps G4, G2 and G3 of `20-VALIDATION.md` and keep it at `nyquist_compliant: false`. WR-02 is closed by two selftest cases (`e225406`): moving the client-JS step is fine, losing or weakening it fails lint. `20-REVIEW.md` also lists what would break silently when the steps move.
+- [Phase 20] `20-VERIFICATION.md` reads `stale` since `e225406`, because it covers `scripts/guards/selftest.mjs`. That commit only adds tests, so the `passed` result of 2026-12-27 stands.
 - [Phase 20] The development-only npm advisories, fixed and left open, are listed in `.planning/phases/20-toolchain-baselines/20-ADVISORIES.md` (none left open on 2026-12-27). Phase 21's audit gate (CI-06) starts from that list.
-- [Production] The daily "Upstash keep-alive" run has failed since 2026-12-24 (last success 2026-12-23): the limiter's host name does not resolve (curl exit 6, run 51943189647). The production limiter fails closed (GUARD-09), so the contact form very likely answers every send with 503. Found on 2026-12-27 while closing Phase 20; no send was tested. Tim checks the database in the Upstash console.
+- [Production] Resolved on 2026-12-27: the contact form was down from 2026-12-24 (last good keep-alive 2026-12-23) until 11:41 UTC on 2026-12-27, because Upstash had removed the free database although the daily `PING` succeeded for six weeks. Tim created a new database and set its values in GitHub and Vercel; `npm run test:prod-form` passes 4 of 4 without sending an email. The daily job writes a key since #176 (`6da8aef`); run 52099645788 wrote to the new database. Still to watch: whether a daily write keeps it alive. Upstash sends warning emails after 15 and 22 days, so about 2027-01-26 is the first date that proves it.
+- [Production] The live service worker is not injected: `https://www.tlui.de/service-worker.js` still held `__BUILD_HASH__` and an empty precache list on 2026-12-27 (builds of `96a22b7` and `6da8aef`). Cause, proven with a probe adapter: Vercel copies `public/` in a Next deployment adapter, inside `next build`, and the injection ran in npm `postbuild`, after it. Fixed by quick task 261227-hp0 (`prebuild` instead). Close this only when `npm run test:prod-form -- service-worker.prod` passes on production after the merge. From that release on, each release reloads open tabs once (EDGE-02) and empties "Saved on this device" on `/offline`; both are the v2.0 design, but production has never done them.
 - [Phases 22-25] Home has 19,303 B of JS transfer left under the HOME-08 limit (449,467 of 468,770 B, perf run 52039294942), down from 30,823 B at the end of v2.1. All feature phases share this room. HOME-08 counts transferred bytes and runs only in the `perf` suite; the 4,096 B allowance per phase counts raw file bytes. The cause of the +11,520 B was not analysed (`20-08-SUMMARY.md`).
 
 Carried from v2.1, with the phase that closes each:
@@ -114,6 +116,7 @@ Carried from v2.1, with the phase that closes each:
 
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
+| 261227-hp0 | fix the service worker build hash on Vercel | 2026-12-27 | e13a09a | [261227-hp0-fix-the-service-worker-build-hash-on-ver](./quick/261227-hp0-fix-the-service-worker-build-hash-on-ver/) |
 
 The seven quick tasks of November 2026 are in `.planning/milestones/v2.1-quick/`.
 
@@ -167,7 +170,6 @@ Resume file: None
 
 ## Operator Next Steps
 
-- Tim: look at the Upstash database behind the contact form's limiter (see Blockers/Concerns)
-- Tim: Phase 20 is verified; once the checks of its last push are green, mark pull request #175 ready and merge it with a merge commit; it deploys to production
-- Then `/gsd-discuss-phase 21`, on a branch cut from `main` after that merge
-- After the Phase 20 pull request is merged, check that Dependabot has closed #173 (Playwright 1.66.1) by itself. If it is still open a day later, Tim closes it (20-CONTEXT D-09)
+- Tim: merge the service worker pull request (branch `fix/service-worker-build-hash`) with a merge commit; then run the production check named in Blockers/Concerns
+- Then `/gsd-discuss-phase 21`, on a branch cut from `main`: the service worker pull request also carries the Phase 20 commits that came after #175 (two selftest cases, `20-VALIDATION.md`, notes)
+- The Phase 20 pull request is merged: check that Dependabot has closed #173 (Playwright 1.66.1) by itself. If it is still open a day later, Tim closes it (20-CONTEXT D-09)

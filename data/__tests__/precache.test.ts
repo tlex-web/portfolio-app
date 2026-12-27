@@ -5,7 +5,7 @@
  *   lists the footer contour strip and the hero contour, so the service worker
  *   precaches both: /offline keeps its band (UI-SPEC "Contour band") and its
  *   edge-art sheet (EdgeArt's hero LOD) on a first offline visit (12-30 C2, D-12).
- * - The committed public/service-worker.js keeps both placeholders; postbuild
+ * - The committed public/service-worker.js keeps both placeholders; prebuild
  *   (scripts/inject-build-hash.mjs) replaces them, and /terrain/ is cache-first.
  * - proxy.ts skips images/ and terrain/, so static assets get no per-request
  *   CSP nonce; next.config.ts marks /terrain/* immutable, which is safe because
