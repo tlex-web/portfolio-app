@@ -158,7 +158,7 @@ v2.2 Survey Refinements; the checkable list with IDs is `.planning/REQUIREMENTS.
 Shipped v1.0 with 12,484 LOC TypeScript/CSS across 165 files.
 Shipped v2.0 with about 56,100 lines of TypeScript, CSS and scripts (generated data excluded) and 2,243 tests (Jest 1,694, Playwright 549). CI E2E runs Chromium, Firefox and WebKit with `--fail-on-flaky-tests`.
 Shipped v2.1 with about 90,000 lines (57,400 at v2.0 by the same count) and 3,780 tests (Jest 2,914, Playwright 866). CI runs E2E as one job per browser engine, and a full run takes about 21 minutes.
-Tech stack: Next 16.5, React 19.3, Tailwind v4 (CSS-first `@theme`), `motion` 15.0 (Dependabot PR #174 moved `main` from 14.14 to 15.0.3 on 2026-12-21, after the v2.1 close tip), Three.js with R3F 9.8, zod 4, Jest 30, Playwright 1.65, Node 24 with `npm ci` locally, in CI and on Vercel.
+Tech stack: Next 16.5, React 19.3, Tailwind v4 (CSS-first `@theme`), `motion` 15.0 (Dependabot PR #174 moved `main` from 14.14 to 15.0.3 on 2026-12-21, after the v2.1 close tip), Three.js with R3F 9.8, zod 4, Jest 30, Playwright 1.66, Node 24 with `npm ci` locally, in CI and on Vercel.
 CI at the v2.1 close: one full run cost about 62 job-minutes and 21 minutes of wall time, 50 of them in E2E across three engines (WebKit 20, Chromium 16, Firefox 15). In the 30 days to 2026-12-26 CI ran 37 times: 20 pushes, 11 Dependabot pull requests and 6 of Tim's. The repository is public.
 Deployed on Vercel, with Upstash Redis for rate limiting and Resend for email. The canonical host is `https://www.tlui.de`; tlui.de and the vercel.app host redirect to it at Vercel.
 Home performance at close (HOME-08, on-demand gate, local run): mobile LCP 3,216 ms against 4,692 ms, 439,840 B of JS against 468,770 B.
@@ -166,11 +166,9 @@ Home performance at close (HOME-08, on-demand gate, local run): mobile LCP 3,216
 Design system: the "topographic survey": tokens v2 (night-map OKLCH primitives and semantic tokens, a neutral gallery-black photo surface), Schibsted Grotesk for display, Inter for body text, JetBrains Mono for data, one Phosphor SVG icon family and shared motion tokens. `dark:` variants and stock palette classes fail lint, and `--color-*: initial` removes the stock palette at compile time.
 
 Known tech debt, from the v2.1 audit (full list in `.planning/milestones/v2.1-MILESTONE-AUDIT.md`):
-- For Tim to decide: fix the dev-only npm advisories or not (production has none), and whether the audit step should fail `CI OK`. The step also stays green when the audit call itself fails
+- The audit step can't fail `CI OK` yet, and it stays green when the audit call itself fails. Phase 21 settles both (CI-06)
 - The drone loop's Pause button is below the first screen on 1440 px wide windows up to 800 px high (todo)
 - Redo the drone-loop transfer projection from 2027-01-19; today it rests on 0 recorded `/photos` views
-- `@firefox-43967` keeps 5 tests off Firefox until Playwright ships the fixed browser. Dependabot PR #165 (Playwright 1.66) is red until the container tag moves with it
-- The Home and default meta description still says "Landscape photographs from the Matterhorn region"
 - `DIAGONAL_REGION_PLATES` is hard-coded for Zermatt and Ortler; a further region may need a row
 - The production limit probe doesn't print which request got the 429; some `check-ci-gate.mjs` failures have no selftest case
 - 11 CodeQL alerts (tests, the guard selftest and one offline script) and 4 moderate development-only Dependabot alerts are open

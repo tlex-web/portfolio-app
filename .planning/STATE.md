@@ -101,7 +101,6 @@ Recent decisions affecting current work:
 Carried from v2.1, with the phase that closes each:
 
 - [Phase 19] Redo the drone-loop transfer projection from 2027-01-19, 30 days after the region pages went live. Today it rests on 0 recorded `/photos` views, so only the figure of 14,925 plays to 50 GB is meaningful. Also open: whether Vercel Analytics records `/photos` visits at all, and whether Firefox asks for the film again on each pass (`19-TRANSFER.md`). (VIDEO-05, Phase 25)
-- [Phase 13] Dependabot PR #165 (Playwright 1.66) is red until the container tag moves with it. Check there whether its Firefox fixes microsoft/playwright#43967, so that the `@firefox-43967` tags can go. (DEPS-08, Phase 20)
 - [Phase 16] WR-05's BEV scale assertion has not run against a live tile yet; it runs on the next `terrain:fetch:bev`.
 - [Milestone] No commit on `main` has had a failed `CI OK` since the production gate exists, so a red one being held back has not been observed. A pending one was held for 22 minutes on 2026-12-20. (CI-02 in Phase 21 observes the hold on its own merge commit.)
 
@@ -163,6 +162,4 @@ Resume file: None
 ## Operator Next Steps
 
 - Tim: merge the v2.1 close PR #170 into `main` before the Phase 20 pull request
-- Answered by Tim on 2026-12-26 ("yes to all"): new `ci/20-*` branches and three dispatches (20-CONTEXT D-34), the meta description (D-27), 4,096 B per feature phase (D-20); and "yes" to the Safari reason (D-31)
-- Tim: the other Phase 20 checkpoints are listed in 20-CONTEXT "Tim's checkpoints"
-- Plan Phase 20 (`/gsd-plan-phase 20`); context is in `.planning/phases/20-toolchain-baselines/20-CONTEXT.md`
+- After the Phase 20 pull request is merged, check that Dependabot has closed #173 (Playwright 1.66.1) by itself. If it is still open a day later, Tim closes it (20-CONTEXT D-09)
