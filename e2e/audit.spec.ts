@@ -364,9 +364,6 @@ test.describe('Audit: interactive states (D-21)', () => {
   ];
 
   for (const { label, path, open, shown } of PHOTO_STATES) {
-    // No photo state carries @firefox-43967 since 18-22: the Map view was the only one, and its
-    // successor 'Alps overview' (no named role lookup on an aria-labelledby region) runs on
-    // Firefox too (18-22-SUMMARY.md).
     test(`state "${label}" ${path} @375/768/1440`, async ({ page, request, browserName }) => {
       test.setTimeout(120000);
       await installAuditProbes(page);
@@ -398,12 +395,7 @@ test.describe('Audit: interactive states (D-21)', () => {
     await waitForHydration(page.getByRole('button', { name: /Send Message/i }));
   }
 
-  // @firefox-43967: crashes Firefox 159 (https://github.com/microsoft/playwright/issues/43967).
-  test('state "contact error summary" /contact @1440 @firefox-43967', async ({
-    page,
-    request,
-    browserName,
-  }) => {
+  test('state "contact error summary" /contact @1440', async ({ page, request, browserName }) => {
     await installAuditProbes(page);
     const failures = collectFailures(page);
     await openContact(page);
@@ -425,8 +417,7 @@ test.describe('Audit: interactive states (D-21)', () => {
     );
   });
 
-  // @firefox-43967: crashes Firefox 159 (https://github.com/microsoft/playwright/issues/43967).
-  test('state "contact register signed" /contact @1440 (API mocked) @firefox-43967', async ({
+  test('state "contact register signed" /contact @1440 (API mocked)', async ({
     page,
     request,
     browserName,
