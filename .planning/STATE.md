@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 21
 current_phase_name: Slim CI & CI Policy
 status: executing
-stopped_at: "Phase 21 planned: 14 plans in 10 waves, checked; 21-02 waits for Tim's five answers"
-last_updated: "2026-12-27T17:07:23.502Z"
+stopped_at: "Executing Phase 21: 21-01, 21-02, 21-03, 21-05 and 21-06 done; 21-04 (proof on GitHub) next"
+last_updated: "2026-12-27T17:19:22.555Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 21 execution started
-state_head: 4eab6f43c0d096446f868e819ae901d6beabe9d6
+state_head: c2b58d0bb92feedf5f308729a08a388f3635ebea
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 24
-  completed_plans: 13
-  percent: 20
+  completed_plans: 15
+  percent: 23
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-27)
 ## Current Position
 
 Phase: 21 (Slim CI & CI Policy) — EXECUTING
-Plan: 4 of 14
+Plan: 6 of 14
 Status: In progress
 Last activity: 2026-12-27 — Phase 21 execution started
 
-Progress: [██░░░░░░░░] 20%
+Progress: [██░░░░░░░░] 23%
 
 ## Performance Metrics
 
@@ -58,6 +58,8 @@ Progress: [██░░░░░░░░] 20%
 | Phase 21 P01 | 17 min | 3 tasks | 10 files |
 | Phase 21 P03 | 10 min | 3 tasks | 13 files |
 | Phase 21 P05 | 8 min | 2 tasks | 7 files |
+| Phase 21 P06 | 9 min | 1 tasks | 9 files |
+| Phase 21 P02 | checkpoint | 1 tasks | 0 files |
 
 ## Accumulated Context
 
@@ -103,6 +105,9 @@ Recent decisions affecting current work:
 - [Phase 21]: 21-03: the baseline workflow only makes screenshots; the perf suite moved to "Full suite", and scripts/README.md lists when to run it
 - [Phase 21]: 21-05: the smoke suite is 25 existing tests with the details tag `@smoke`, run by the `smoke` project in Chromium; no title changed (877 keys, hash ac44aaf78ad43bcc), and it takes about 75 s on one worker locally. `ci.yml` doesn't run it yet (21-09)
 - [Phase 21]: 21-05: `PW_PREBUILT=1` together with `CI` lets Playwright start the app without building it again; the listing-only project `every-test` exists only with `PW_LIST_ALL`
+- [Phase 21]: 21-06: `scripts/guards/smoke-tests.json` pins the 25 smoke tests, and `guard:tests` fails when one leaves the `smoke` project or when a test runs in none of the six full-suite projects; renaming a pinned test needs a change of that list in the same commit
+- [Phase 21]: 21-02: Tim answered all five questions with "yes, all recommended" (2026-12-27): an exception list with entries of at most 30 days, dependency review at moderate, Dependabot cooldown 7 days, GitHub Actions updates monthly, and all three push groups
+- [Phase 21]: 21-02: the push permission covers new `ci/21-*` branches, the phase branch with its pull requests, and re-runs of that pull request's CI; it excludes force pushes, pushes to `main`, PNG commits, merging, re-runs on `main`, starting the full suite on `main` and deleting branches
 
 ### Pending Todos
 
@@ -175,9 +180,9 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T15:10:48.163Z
-Stopped at: Phase 21 planned: 14 plans in 10 waves, checked; 21-02 waits for Tim's five answers
-Resume file: .planning/phases/21-slim-ci-ci-policy/21-02-PLAN.md
+Last session: 2026-12-27T17:19:21.914Z
+Stopped at: Executing Phase 21: 21-01, 21-02, 21-03, 21-05 and 21-06 done; 21-04 (proof on GitHub) next
+Resume file: None
 
 ## Operator Next Steps
 
