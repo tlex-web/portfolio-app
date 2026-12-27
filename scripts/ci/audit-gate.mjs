@@ -63,8 +63,8 @@ import { withRetry } from '../terrain/fetch-retry.mjs';
 
 /**
  * The most days an exception may last. This is Tim's rule of 2026-12-27, not a technical limit: the
- * line "Advisory exceptions: 30 days at most" in
- * .planning/phases/21-slim-ci-ci-policy/21-02-SUMMARY.md. With 0 no exception is accepted at all.
+ * line "Advisory exceptions: 30 days at most" in 21-02-SUMMARY.md of Phase 21. With 0 no exception is
+ * accepted at all.
  */
 export const MAX_EXCEPTION_DAYS = 30;
 
