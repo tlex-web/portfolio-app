@@ -271,7 +271,7 @@ async function docsOnlyTailwindSources(css) {
 }
 
 // Workflow shell: the `changes` job's run block of the real ci.yml, run under a stub gh (GUARD-08, 13-VALIDATION G2).
-// GUARD_SELFTEST_WORKFLOW_DIR points the cases at a mutated copy of ci.yml, to prove they can fail.
+// GUARD_SELFTEST_WORKFLOW_DIR points the cases (and the ci-gate cases on full-suite.yml) at mutated copies, to prove they can fail.
 const WORKFLOW_DIR = process.env.GUARD_SELFTEST_WORKFLOW_DIR ?? path.join(repoRoot, '.github', 'workflows');
 const CI_YML = path.join(WORKFLOW_DIR, 'ci.yml');
 const classifyBlock = () => extractRunBlock(CI_YML, { name: 'Classify the diff' });
@@ -586,6 +586,23 @@ const ciGateCase = (name, makeRoot, expectExit, expectOutput) => ({
   expectExit,
   expectOutput,
 });
+/**
+ * The real full-suite.yml beside the good fixture, after `edit(text)` when given (D-24): rules 5, 6, 7,
+ * 11 and 18 hold for every workflow, and these cases prove it on the file that runs. An edit that
+ * changes nothing throws, so a reworded workflow can't leave a case that tests the intact file.
+ */
+const fullSuiteCase = (name, edit, expectExit, expectOutput) =>
+  ciGateCase(
+    `full-suite.yml ${name}`,
+    () => {
+      const text = fs.readFileSync(path.join(WORKFLOW_DIR, 'full-suite.yml'), 'utf-8');
+      const after = edit ? edit(text) : text;
+      if (edit && after === text) throw new Error(`full-suite.yml ${name}: the edit changed nothing`);
+      return tempExtraWorkflow('full-suite.yml', after);
+    },
+    expectExit,
+    expectOutput,
+  );
 
 const CI_GATE_PARSER_CASES = [
   ciGateCase('a ci.yml job without timeout-minutes fails rule 16 (13 WR-05)', () => tempCiEdit((text) => text.replace(BUILD_TIMEOUT, '$1')), 1, [
@@ -807,6 +824,43 @@ const CI_GATE_PARSER_CASES = [
       'ci-skip-relay.yml: expression job name: .github/workflows/ci-skip-relay.yml (job relay)',
       'ci-gate: 2 failure(s)',
     ],
+  ),
+  // Phase 21 (D-24): the manual full suite can't report the required check, and the guard says so on the real file.
+  fullSuiteCase('as committed passes', null, 0, ['ci-gate: OK']),
+  fullSuiteCase(
+    'with Visual Regression renamed to CI OK fails rule 5',
+    (text) => text.replace(/^ {4}name: Visual Regression(?=\r?$)/m, '    name: CI OK'),
+    1,
+    ['full-suite.yml: a job named CI OK outside ci.yml: .github/workflows/full-suite.yml (job visual-regression)', 'ci-gate: 1 failure(s)'],
+  ),
+  fullSuiteCase(
+    'with an expression in a job name fails rule 18',
+    (text) => text.replace(/^ {4}name: E2E Tests(?=\r?$)/m, () => '    name: E2E Tests (${{ matrix.project }})'),
+    1,
+    ['full-suite.yml: expression job name: .github/workflows/full-suite.yml (job e2e-tests)', 'ci-gate: 1 failure(s)'],
+  ),
+  fullSuiteCase(
+    'with checks: write at the top fails rule 6',
+    (text) => text.replace(/^permissions:(\r?\n) {2}contents: read(?=\r?$)/m, '$&$1  checks: write'),
+    1,
+    ['full-suite.yml: line ', ' grants checks: write', 'ci-gate: 1 failure(s)'],
+  ),
+  fullSuiteCase(
+    'without the top-level permissions fails rule 7 once per job',
+    (text) => text.replace(/^permissions:\r?\n {2}contents: read\r?\n/m, ''),
+    1,
+    [
+      'full-suite.yml: job e2e-tests has no permissions block',
+      'full-suite.yml: job visual-regression has no permissions block',
+      'full-suite.yml: job performance-budgets has no permissions block',
+      'ci-gate: 3 failure(s)',
+    ],
+  ),
+  fullSuiteCase(
+    'with pull_request_target beside its manual start fails rule 11',
+    (text) => text.replace(/^on:(\r?\n)/m, '$&  pull_request_target:$1'),
+    1,
+    ['full-suite.yml: line ', ' uses pull_request_target', 'ci-gate: 1 failure(s)'],
   ),
 ];
 

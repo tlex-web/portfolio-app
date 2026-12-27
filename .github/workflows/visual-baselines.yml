@@ -7,11 +7,6 @@ name: Update visual baselines
 on:
   workflow_dispatch:
     inputs:
-      suite:
-        description: 'Which suite to run'
-        type: choice
-        options: [visual, perf]
-        default: visual
       update_mode:
         description: 'Playwright --update-snapshots mode'
         type: choice
@@ -51,53 +46,21 @@ jobs:
       # Dark project only (since 07-14): the light project compares against the
       # dark PNGs, so updating it would overwrite them with light output.
       - name: Generate visual baselines
-        if: inputs.suite == 'visual'
         run: npx playwright test --project=visual-dark --update-snapshots="$UPDATE_MODE"
         env:
-          UPDATE_MODE: ${{ inputs.update_mode }}
+          # Without a value only changed pictures are rewritten, never all of them.
+          UPDATE_MODE: ${{ inputs.update_mode || 'changed' }}
           CI: '1'
-          RESEND_API_KEY: dummy_key_for_tests
-          FEEDBACK_RECIPIENT_EMAIL: test@example.com
-          FEEDBACK_FROM_EMAIL: noreply@example.com
-
-      # The suite writes two JSON files: test-results/home-baseline.json
-      # (HOME-08, plan 07-26) and test-results/photo-baseline.json (PERF-04,
-      # plan 20-07). The container tag below must equal the job image (the
-      # parity guard checks both strings against the lockfile).
-      - name: Record Home performance baseline
-        if: inputs.suite == 'perf'
-        run: npx playwright test --project=perf
-        env:
-          CI: '1'
-          PW_CONTAINER_TAG: mcr.microsoft.com/playwright:v1.66.1-noble
           RESEND_API_KEY: dummy_key_for_tests
           FEEDBACK_RECIPIENT_EMAIL: test@example.com
           FEEDBACK_FROM_EMAIL: noreply@example.com
 
       - name: Upload visual baselines
         uses: actions/upload-artifact@v7
-        if: always() && inputs.suite == 'visual'
+        if: always()
         with:
           name: visual-baselines
           path: e2e/visual/routes.spec.ts-snapshots/
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload Home performance baseline
-        uses: actions/upload-artifact@v7
-        if: always() && inputs.suite == 'perf'
-        with:
-          name: home-baseline
-          path: test-results/home-baseline.json
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload photo LCP baseline
-        uses: actions/upload-artifact@v7
-        if: always() && inputs.suite == 'perf'
-        with:
-          name: photo-baseline
-          path: test-results/photo-baseline.json
           if-no-files-found: error
           retention-days: 14
 

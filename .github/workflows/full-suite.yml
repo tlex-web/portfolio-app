@@ -1,0 +1,208 @@
+name: Full suite
+
+# The heavy checks: the E2E suite in Chromium, Firefox and WebKit, the visual
+# regression and the performance budgets. It starts by hand only and never
+# reports the required check, so it blocks no merge. Only a green run named
+# "Full suite (all)" is a phase-close record; a run with another part leaves
+# jobs out and ends green all the same.
+# When to run it, and what a record is: "Full suite (manual)" in
+# scripts/README.md.
+
+# GitHub's API returns the run name in place of the workflow name, so tools
+# find this workflow by its file path (scripts/ci/check-visual-run.mjs).
+run-name: Full suite (${{ inputs.part || 'all' }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      part:
+        description: 'Which part to run; only a green "all" run is a phase-close record'
+        type: choice
+        options: [all, e2e, visual, perf]
+        default: all
+
+permissions:
+  contents: read
+
+# Each job's `if:` names the two parts that leave it out, so "all" and an empty
+# value both run every job. No job needs another one: a red job hides none of
+# the others. The part is read only here and in the run name, never in a shell.
+jobs:
+  # One leg per Playwright engine since Phase 17 (D-25): the single job running
+  # all three engines took 27-40 minutes, and the region and photo routes would
+  # push it past 45. The legs run in parallel, so the wall-clock time is the
+  # slowest leg. The job name stays literal (check-ci-gate.mjs rule 18 forbids
+  # an expression in a job name); GitHub appends the matrix value itself, so
+  # the checks read "E2E Tests (chromium)", "E2E Tests (firefox)" and
+  # "E2E Tests (webkit)". fail-fast is off so a red leg does not cancel the
+  # others and one run shows every engine.
+  e2e-tests:
+    name: E2E Tests
+    runs-on: ubuntu-latest
+    if: inputs.part != 'visual' && inputs.part != 'perf'
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, firefox, webkit]
+    # The image carries the browsers and their system packages, so nothing comes from
+    # the Ubuntu mirrors: 'playwright install --with-deps' once spent 55 of this job's
+    # 60 minutes on them (run 42223932292). The tag must equal the lockfile
+    # @playwright/test version (enforced by scripts/guards/check-install-parity.mjs).
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --ipc=host
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify lockfile install
+        run: npm ls --depth=0
+
+      - name: Run Playwright tests
+        run: npx playwright test --project="$PW_PROJECT" --fail-on-flaky-tests
+        env:
+          # The matrix value reaches the shell through env only, never as an
+          # expression inside the run block (substituted before the shell runs).
+          PW_PROJECT: ${{ matrix.project }}
+          # The container runs as root and Actions points HOME at a directory the runner
+          # user owns; Firefox refuses to start as root with a HOME it does not own.
+          HOME: /root
+          RESEND_API_KEY: dummy_key_for_tests
+          FEEDBACK_RECIPIENT_EMAIL: test@example.com
+          FEEDBACK_FROM_EMAIL: noreply@example.com
+
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          # One artifact per leg: upload-artifact rejects a second artifact
+          # with the same name in one run.
+          name: playwright-report-${{ matrix.project }}
+          path: playwright-report/
+          retention-days: 30
+
+  # GUARD-02: compares every route against the committed -linux.png baselines
+  # (e2e/visual/README.md). The job name is what scripts/ci/check-visual-run.mjs
+  # looks up. The update mode stays "none" (never the missing or all modes): a
+  # missing or differing PNG must fail the run.
+  visual-regression:
+    name: Visual Regression
+    runs-on: ubuntu-latest
+    if: inputs.part != 'e2e' && inputs.part != 'perf'
+    timeout-minutes: 45
+    # The tag must equal the lockfile @playwright/test version
+    # (enforced by scripts/guards/check-install-parity.mjs).
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --ipc=host
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify lockfile install
+        run: npm ls --depth=0
+
+      - name: Compare visual snapshots
+        run: npx playwright test --project=visual-dark --project=visual-light --update-snapshots=none
+        env:
+          CI: '1'
+          RESEND_API_KEY: dummy_key_for_tests
+          FEEDBACK_RECIPIENT_EMAIL: test@example.com
+          FEEDBACK_FROM_EMAIL: noreply@example.com
+
+      - name: Upload visual diffs
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: visual-diff
+          path: test-results/
+          retention-days: 14
+
+  # Moved here from the "Update visual baselines" workflow (20 D-24). The
+  # figures hold only for this container.
+  performance-budgets:
+    name: Performance Budgets
+    runs-on: ubuntu-latest
+    if: inputs.part != 'e2e' && inputs.part != 'visual'
+    timeout-minutes: 45
+    # The tag must equal the lockfile @playwright/test version
+    # (enforced by scripts/guards/check-install-parity.mjs).
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --ipc=host
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify lockfile install
+        run: npm ls --depth=0
+
+      # The suite writes two JSON files: test-results/home-baseline.json
+      # (HOME-08) and test-results/photo-baseline.json (PERF-04, which fails
+      # over the LCP budget). No retries flag, because a budget that passes on a
+      # second try is no budget, and no PHOTO_LCP_RUNS, because the budget needs
+      # the default of five runs. The container tag below must equal the job
+      # image (the parity guard checks both strings against the lockfile).
+      - name: Run the performance budgets (HOME-08, PERF-04)
+        run: npx playwright test --project=perf
+        env:
+          CI: '1'
+          PW_CONTAINER_TAG: mcr.microsoft.com/playwright:v1.66.1-noble
+          RESEND_API_KEY: dummy_key_for_tests
+          FEEDBACK_RECIPIENT_EMAIL: test@example.com
+          FEEDBACK_FROM_EMAIL: noreply@example.com
+
+      # Both uploads run after a failed budget too: the JSON is the evidence.
+      - name: Upload Home performance baseline
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: home-baseline
+          path: test-results/home-baseline.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload photo LCP baseline
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: photo-baseline
+          path: test-results/photo-baseline.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-perf
+          path: playwright-report/
+          retention-days: 14
