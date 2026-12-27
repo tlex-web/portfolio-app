@@ -143,7 +143,42 @@ Plans:
   3. On this phase's own merge into `main`, Vercel holds production until the merge commit's own `CI OK` turns green and then promotes it. The hold and the release are observed and recorded, and `CI OK` is still the only required check.
   4. The full suite (every Playwright test in three engines, the visual regression and the budget specs) runs green from its own hand-started workflow on `main` and never reports `CI OK`. The guard enforces that shape: it rejects a `ci.yml` with any trigger besides `push` and `pull_request`, a `concurrency` setting that can cancel a run on `main`, and any other workflow reporting `CI OK`, and every failure message of `check-ci-gate.mjs` has a selftest case. The baseline workflow and the zero-diff tooling work against the full suite, a written list says when to run it, no test was deleted, and the ratchet still counts every test.
   5. The audit gate fails `CI OK` on a high or critical advisory in production dependencies and on a failed audit call (after retrying call errors only), and only warns on development findings; a fixture selftest proves each case. Dependabot opens grouped monthly pull requests for npm and GitHub Actions, with security updates still immediate, Playwright on its own and no `reviewers` key. The 11 CodeQL alerts are fixed or dismissed with a reason, the limit probe prints which request got the 429 and its `Retry-After`, and the leftover `ci/*` branches are deleted after Tim's OK at that point, with the `ci/**` trigger kept.
-**Plans**: TBD
+**Plans**: 14 plans in 10 waves (one plan at a time in one worktree; 21-02 asks Tim once, and 21-01, 21-03, 21-05, 21-06, 21-07 and 21-08 don't need his answers)
+
+Plans:
+**Wave 1**
+- [ ] 21-01-PLAN.md — The ratchet counts what CI counts and starts from 3,802 tests; the Phase 20 budget gates enforce the allowance, run through links and check what they measured
+- [ ] 21-02-PLAN.md — Tim settles the rule for an advisory without a fix, the dependency-review severity, the Dependabot cooldown and Actions cadence, and what this phase may push
+
+**Wave 2** *(blocked on Wave 1 completion; needs only 21-01)*
+- [ ] 21-03-PLAN.md — `full-suite.yml` started by hand, a baseline workflow for screenshots only, a run checker that skips partial runs, and the list of when to run the suite
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 21-04-PLAN.md — The full suite and the changed baseline workflow proven on GitHub through a throwaway push trigger, and the open rows of 20-VALIDATION closed
+- [ ] 21-05-PLAN.md — The 25 `@smoke` tests, the `smoke` project and the prebuilt switch
+
+**Wave 4** *(needs only 21-05)*
+- [ ] 21-06-PLAN.md — The pinned minimum smoke list and the check for a test that runs nowhere
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 21-07-PLAN.md — Guard rules for triggers and `concurrency`, a selftest case per message proven by a mutation run, and the title check for skip markers
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 21-08-PLAN.md — The code behind the 11 CodeQL alerts rewritten, and a limit probe that names the refused request
+
+**Wave 7** *(blocked on Wave 6 completion and on 21-04)*
+- [ ] 21-09-PLAN.md — A last green run of the old pipeline, then the cut of `ci.yml` in one commit with a watch on the smoke step, and the documentation with the steps for a stuck release
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 21-10-PLAN.md — The slim pipeline proven by a green push and by a deliberately red smoke test; the client-JS figure from the container
+- [ ] 21-11-PLAN.md — The audit gate with its expiring exception list, and the dependency-review severity
+- [ ] 21-12-PLAN.md — Monthly grouped Dependabot updates, and Tim's rules on record
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 21-13-PLAN.md — One draft pull request with every check green, and three timed runs
+
+**Wave 10** *(blocked on Wave 9 completion and on Tim's merge)*
+- [ ] 21-14-PLAN.md — On `main`: the Vercel hold, the alert list, Dependabot, the first full suite with Tim's OK, the closing pull request, and the `ci/*` branches deleted after his OK
 **UI-SPEC**: Not needed. No UI change.
 **Research**: Needed during planning: smoke membership, widths and runtime, and whether `--workers=2` is stable in the container; a service-worker smoke check needs its own override, because the smoke project blocks service workers; the guard rule design (triggers, skip markers, `concurrency`) and the `ci-ok.jq` and selftest constants that change with the job set; how to prove the push path on a `ci/21-*` branch before the merge.
 **Inputs from Tim**: The rule for an advisory with no fix (research leaning: an expiring exception list, 30 days or less, with a guard); the dependency-review severity (keep `moderate`, or match the audit at `high`); the Dependabot cooldown (7 days or the 3-day default) and the GitHub Actions cadence; an explicit OK at the time to delete the `ci/*` branches; any CodeQL dismissal; merging this phase's pull request on its own, then watching the Vercel hold.
@@ -268,7 +303,7 @@ Plans:
 | 19. Drone Loops | v2.1 | 8/8 | Complete | 2026-12-19 |
 | 19.1. Close gap: GUARD-08 — remove the skip relay | v2.1 | 2/2 | Complete | 2026-12-20 |
 | 20. Toolchain & Baselines | v2.2 | 10/10 | Complete    | 2026-12-27 |
-| 21. Slim CI & CI Policy | v2.2 | 0/TBD | Not started | - |
+| 21. Slim CI & CI Policy | v2.2 | 0/14 | Not started | - |
 | 22. Region Page Refinements | v2.2 | 0/TBD | Not started | - |
 | 23. Lightbox, Enquiry & Rights | v2.2 | 0/TBD | Not started | - |
 | 24. Overview Borders & Morph | v2.2 | 0/TBD | Not started | - |
