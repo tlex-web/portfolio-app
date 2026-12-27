@@ -7,6 +7,9 @@ files:
   - components/photos/region/HeaderSlot.tsx:41-73
   - components/photos/region/DroneLoop.tsx:200-243
   - lib/photos/image-sizes.ts (headerSlotSizes)
+audit_acknowledged:
+  milestone: v2.1
+  at: 2026-12-20
 ---
 
 ## Problem

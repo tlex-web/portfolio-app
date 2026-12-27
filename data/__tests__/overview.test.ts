@@ -121,7 +121,7 @@ describe('GLO-90 notice (D-21)', () => {
 
   it('both are the sentences the 16-02 spike note copied from the licence', () => {
     const spike = readText(
-      '.planning/phases/16-new-regions-alps-overview-data/16-OVERVIEW-SPIKE.md'
+      '.planning/milestones/v2.1-phases/16-new-regions-alps-overview-data/16-OVERVIEW-SPIKE.md'
     );
     expect(spike).toContain(`> "${GLO90_NOTICE}"`);
     expect(spike).toContain(`> "${GLO90_LIABILITY}"`);

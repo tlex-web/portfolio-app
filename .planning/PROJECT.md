@@ -2,7 +2,7 @@
 
 ## What This Is
 
-A personal portfolio web application built with Next.js and React that presents Tim Lui's landscape photography and engineering work as one Swiss "topographic survey" of the real Matterhorn terrain. Every page renders inside one dark, token-driven site shell behind CI guardrails for visual regressions, deleted tests and off-system styling. Home is a native-scroll ascent up real swissALTIRegio terrain, with a static contour poster wherever 3D is off or too slow. `/photos` is a light table with Map, Grid and Carousel views and deep-linkable `/photos/[slug]` pages that open in-site as a gallery-black lightbox. `/projects` shows box and coin-flip as route panels and case studies, `/roadmap` is a route log, and `/contact` is a summit-register form. Unknown URLs, errors and offline visits get designed pages. Everything supports reduced motion.
+A personal portfolio web application built with Next.js and React that presents Tim Lui's landscape photography and engineering work as one Swiss "topographic survey" of real Alpine terrain. Every page renders inside one dark, token-driven site shell behind CI guardrails for visual regressions, deleted tests and off-system styling. Home is a native-scroll ascent up real swissALTIRegio terrain, with a static contour poster wherever 3D is off or too slow. `/photos` opens on a contour overview of the Alps that leads to a page per region (Zermatt, Ortler and Saalfelden), where the photographs run large and uncropped in map collars along an altimeter rail. Every photo has a deep-linkable `/photos/[slug]` page that opens in-site as a gallery-black lightbox, and Saalfelden opens with a silent drone loop. `/projects` shows box and coin-flip as route panels and case studies, `/roadmap` is a route log, and `/contact` is a summit-register form. Unknown URLs, errors and offline visits get designed pages. Everything supports reduced motion.
 
 ## Core Value
 
@@ -10,11 +10,19 @@ A portfolio that is visually memorable and distinctive — not another generic T
 
 ## Current State
 
-**Shipped:** v2.0 Topographic Identity on 2026-11-05 (PR #109, merge commit `559bd72`, live on Vercel): 6 phases and 128 plans. The audit status is `tech_debt`: 67 of 67 active requirements satisfied and ENG-03 dropped by D-24 (`.planning/milestones/v2.0-MILESTONE-AUDIT.md`).
+**Shipped:** v2.1 Survey Expansion on 2026-12-20 (PRs #143, #147, #148, #167 and #169; `main` is `68b535f`, live on www.tlui.de): 8 phases and 119 plans. The audit status is `tech_debt`: 39 of 39 requirements satisfied (`.planning/milestones/v2.1-MILESTONE-AUDIT.md`).
 
-**Confirmed on production:** a real send from the contact form. `PROD_FORM_SEND=1 npm run test:prod-form` passed on `e19890d` on 2026-11-06, and the email arrived.
+**On the site:** 3 regions, 11 photographs, 1 drone loop, 2 case studies and the roadmap. All 22 sitemap URLs answered 200 at the audit.
 
-## Current Milestone: v2.1 Survey Expansion
+## Next Milestone Goals
+
+Not defined yet. `/gsd-new-milestone` sets them and starts at Phase 20. Candidates, none of them decided:
+- The future requirements in `.planning/milestones/v2.1-REQUIREMENTS.md`: REGION-F1 to F5, DATA-F1, PHOTO-F1, PHOTO-F3, VIDEO-F1, VIDEO-F2, SEO-F1, PLAT-F3 and PLAT-F4
+- The open todo: the drone loop's Pause button on the first screen on low windows
+- The tech debt listed under Context
+
+<details>
+<summary>v2.1 goal and target features, as planned on 2026-11-12</summary>
 
 **Goal:** Grow the topographic survey from one mountain to photo series from regions across the Alps, shown immersively without losing the survey identity, and close the v2.0 debt.
 
@@ -30,6 +38,8 @@ A portfolio that is visually memorable and distinctive — not another generic T
 **Unchanged:** Home stays the Matterhorn ascent with its four waypoints and links to the wider album. Existing `/photos/[slug]` links and their OG cards keep working through the series URL change.
 
 **Not in v2.1:** PHOTO-F1 "Ask about this photo", PHOTO-F3 tag filters, PLAT-F3 blog, PLAT-F4 print licensing.
+
+</details>
 
 <details>
 <summary>v2.0 goal and target features, as planned on 2026-10-10</summary>
@@ -103,16 +113,11 @@ A portfolio that is visually memorable and distinctive — not another generic T
 - ✓ Region routes, SEO and structured data: each region has its own page at `/photos/regions/<id>` (plain text stand-in until Phase 18 designs it, D-11) with its own title, description, canonical, sitemap entry and Open Graph card (the cover photo over the region plate's contours); the v2.0 `/photos/<slug>` URLs and cards are unchanged and all eleven published photos get the same deep-linkable page, with off-light-table photos linking back to their region; JSON-LD (Person and WebSite site-wide, ImageObject per photo, ImageGallery per region, the projects on their case studies) carries creator, copyright notice and credit text, no `license` and no coordinates finer than the page shows (approximate positions as GeoCircle); the offline page's saved-pages catalog lists region pages and the new photos (REGION-07, PHOTO-05, SEO-04, EDGE-03) — v2.1 Phase 17, 2026-11-24 (17-VERIFICATION 5/5; 17-UAT: deployed region card checked on the Vercel preview of `4d79f22`; the v2.0 four byte-identical except their JSON-LD)
 - ✓ Immersive survey layout: `/photos` opens on the Alps overview with one marker and plate label per region; each region page shows its photographs large, uncropped and in sequence inside map collars (neatline and ticks outside the image) along an altimeter rail; the lightbox steps only through the current region and ends on an end-of-series card linking the next region; Share uses the Web Share API where it exists and Copy link elsewhere, always with the canonical `www.tlui.de` URL; Swiss photos show LV95 rounded to 10 m next to WGS84; the overview and each plate carry their own sheet margin credit and the footer links a sources page; the v2.0 Map/Grid/Carousel light table, view switcher and 3D carousel are retired (REGION-01 to REGION-06, PHOTO-06, PHOTO-07, PHOTO-08, LBOX-09) — v2.1 Phase 18, 2026-11-26 (18-VERIFICATION 5/5; 18-UAT: Share checked on a phone on the `3ffd31c` preview, CI 45890503806 green)
 - ✓ Drone loops: a region page can open with one silent, same-origin drone flight in the header slot. Saalfelden ships the first one, a 9.9 s out-and-back loop. The still shows first, a 44 px Pause/Play button controls it, it plays only while in view, and it never starts by itself under reduced motion or Save-Data. The flight title is its name and a description for screen readers is in the server HTML. The MP4 is 3,336,485 B under its own cap of 3,735,552 B, carries no location or device tag (ExifTool, box walker and served-asset guard), and a written projection puts half of the Hobby transfer limit at about 14,900 plays (VIDEO-01 to VIDEO-03) — v2.1 Phase 19, 2026-12-19 (iPhone and desktop checks A1 to A5 and B passed by Tim; CI 50540790715 green)
+- ✓ Skipped CI can't slip past the gate, without a relay: a docs-only pull request still gets its `CI OK`, and a pull request whose head commit carries a skip marker stays blocked until a commit without it is pushed, shown live on PR #168. The `CI OK` guard also got stricter (GUARD-08) — v2.1 Phase 19.1, 2026-12-20 (19.1-UAT 3/3)
 
 ### Active
 
-v2.1 Survey Expansion. The REQ-IDs are in `.planning/REQUIREMENTS.md`.
-
-- [ ] Photos are organised as region series (Zermatt plus 1–2 new regions, at least one in Italy or Austria)
-- [ ] An Alps-wide overview map leads to a local terrain plate per region
-- [ ] The photo pages get an immersive layout inside the topographic identity
-- [ ] Deferred ideas PHOTO-F2, PHOTO-F4, ENG-F1 and PLAT-F1 ship, and the PLAT-F2 saved-pages list covers the new pages
-- [ ] The v2.0 debt is closed: repo safety, test gaps, UI fixes and small leftovers
+None. v2.1 shipped all of its requirements, and the next milestone defines its own with `/gsd-new-milestone`.
 
 ### Out of Scope
 
@@ -124,30 +129,38 @@ v2.1 Survey Expansion. The REQ-IDs are in `.planning/REQUIREMENTS.md`.
 - 3D component refactoring (shader extraction) — defer unless needed for CSS work
 - Offline mode — service worker caching sufficient, full offline mode fragile
 - CLI_X risk bands shown as trail grades (ENG-03) — dropped 2026-11-01 (D-24): CLI_X is discontinued and neither box nor coin-flip has risk bands; trail grades appear only as the real SAC badges of the profile trails
+- Changes to the Home ascent — the Matterhorn stays the site's signature; Home only links to the wider album
+- Moving photo URLs under regions — every existing link and card keeps working with no redirects
+- Slippy or tiled maps and runtime tile fetches — all maps are built ahead and served same-origin under the nonce CSP
+- Two elevation sources inside one plate, or Copernicus data for a local plate — datum and seam errors, and GLO-90 is a surface model
+- Scroll-snap, parallax, overlays on photos and auto-advancing slideshows — they trap keyboard and zoom users or cover the photographs
+- Share button rows and YouTube or Vimeo embeds — third-party scripts and CSP holes; Web Share and same-origin loops cover the need
+- Self-hosted films with sound — Vercel Hobby shares 100 GB of transfer a month and pauses the site on overrun; an external host stays an idea (VIDEO-F1)
 
 ## Context
 
 Shipped v1.0 with 12,484 LOC TypeScript/CSS across 165 files.
 Shipped v2.0 with about 56,100 lines of TypeScript, CSS and scripts (generated data excluded) and 2,243 tests (Jest 1,694, Playwright 549). CI E2E runs Chromium, Firefox and WebKit with `--fail-on-flaky-tests`.
-Tech stack: Next 16.4, React 19.3, Tailwind v4 (CSS-first `@theme`), `motion` 14.1, Three.js with R3F 9.8, zod 4, Playwright 1.64, Node 24 with `npm ci` locally, in CI and on Vercel.
+Shipped v2.1 with about 90,000 lines (57,400 at v2.0 by the same count) and 3,780 tests (Jest 2,914, Playwright 866). CI runs E2E as one job per browser engine, and a full run takes about 21 minutes.
+Tech stack: Next 16.5, React 19.3, Tailwind v4 (CSS-first `@theme`), `motion` 14.14, Three.js with R3F 9.8, zod 4, Jest 30, Playwright 1.65, Node 24 with `npm ci` locally, in CI and on Vercel.
 Deployed on Vercel, with Upstash Redis for rate limiting and Resend for email. The canonical host is `https://www.tlui.de`; tlui.de and the vercel.app host redirect to it at Vercel.
 Home performance at close (HOME-08, on-demand gate, local run): mobile LCP 3,216 ms against 4,692 ms, 439,840 B of JS against 468,770 B.
 
 Design system: the "topographic survey": tokens v2 (night-map OKLCH primitives and semantic tokens, a neutral gallery-black photo surface), Schibsted Grotesk for display, Inter for body text, JetBrains Mono for data, one Phosphor SVG icon family and shared motion tokens. `dark:` variants and stock palette classes fail lint, and `--color-*: initial` removes the stock palette at compile time.
 
-Known tech debt, from the v2.0 audit (full list in `.planning/milestones/v2.0-MILESTONE-AUDIT.md`):
-- `main` has no branch protection or required checks, so red CI blocks nothing and Vercel deploys every push
-- The audit gate skips `/projects/coin-flip` and photo slugs 2-4 (`e2e/routes.ts`); they measured clean once on production at the audit
-- axe-core 4.14 reports `label-content-name-mismatch` on 13 elements, which fails the gate on upgrade. Four grid tiles really do hide their visible caption from the accessible name; the other nine look like a rule quirk
-- No favicon: `/favicon.ico` answers 404
-- Phase 10 Nyquist tests G5 and G6 were deferred to Phase 12 and never picked up
-- Review ledgers: rows open and untriaged in Phase 7 (23), Phase 9 (6), Phase 10 (10) and Phase 12 (5)
-- Dependabot: 14 open PRs, with #110 and #111 red. Grouped `@playwright/test` bumps fail the parity guard (07 review WR-05). 40 of the 60 alerts are selftest fixture lockfiles, and the other 20 are dev-only
-- 7 code-scanning alerts in tests and one offline build script are untriaged, and CodeQL failed on PR #109
-- `npx playwright install --with-deps` has no step timeout; it hung E2E on `559bd72` until the 60-minute job limit
-- Mobile menu: tapping the current page leaves the panel open (07 review WR-06)
-- Small leftovers: `TILT_CONFIG` and the test-only `cssDuration` and `cssEase`, the unused `next.config` images block and service-worker `/_next/image` branch, commented CI steps, a `dns-prefetch` to vercel.com
-- Deferred with an owner: R3F `THREE.Clock` warning (upstream), `caniuse-lite` refresh (needs Tim), 08 review CR-01 (D-12)
+Known tech debt, from the v2.1 audit (full list in `.planning/milestones/v2.1-MILESTONE-AUDIT.md`):
+- For Tim to decide: fix the dev-only npm advisories or not (production has none), and whether the audit step should fail `CI OK`. The step also stays green when the audit call itself fails
+- The drone loop's Pause button is below the first screen on 1440 px wide windows up to 800 px high (todo)
+- Client JS is 9 B under the Phase 19 cap; the next phase needs a new base
+- Redo the drone-loop transfer projection from 2027-01-19; today it rests on 0 recorded `/photos` views
+- `@firefox-43967` keeps 5 tests off Firefox until Playwright ships the fixed browser. Dependabot PR #165 (Playwright 1.66) is red until the container tag moves with it
+- Photo page LCP was measured at 4,128 ms, with no budget set
+- The Home and default meta description still says "Landscape photographs from the Matterhorn region"
+- `DIAGONAL_REGION_PLATES` is hard-coded for Zermatt and Ortler; a further region may need a row
+- The production limit probe doesn't print which request got the 429; some `check-ci-gate.mjs` failures have no selftest case
+- 11 CodeQL alerts (tests, the guard selftest and one offline script) and 4 moderate development-only Dependabot alerts are open
+- About 24 `ci/*` branches remain on origin, for Tim to delete
+- Carried from v2.0: the R3F `THREE.Clock` warning (upstream), 08 review CR-01 (accepted, D-12), and one unrun real-Safari Tab check in `WINDOWS.md`
 
 <details>
 <summary>Pre-v2.0 UI audit</summary>
@@ -169,12 +182,14 @@ UI audit (2026-10-10, the starting point for v2.0):
 - **Tech stack**: Keep Next.js, React, Tailwind (as utility layer), Three.js ecosystem
 - **Deployment**: Must remain deployable on Vercel
 - **Compatibility**: Must work with React 19 and existing 3D component ecosystem
+- **Merging**: `main` takes merge commits only, after a green `CI OK`; Tim merges and applies repository and Vercel settings
 - **Design**: Dark-only site (no light mode toggle needed) — enforced: no `dark:` variants, no OS-theme-dependent styling
-- **Design process**: All UI/UX work (specs, components, styling, layout, interaction, a11y) uses the `ui-ux-pro-max` skill — user requirement for v2.0
+- **Design process**: All UI/UX work (specs, components, styling, layout, interaction, a11y) uses the `ui-ux-pro-max` skill — user requirement since v2.0
 - **Assets**: Elevation data, fonts and contour assets must be same-origin (committed to `/public` or generated at build) — nonce CSP in `proxy.ts`, no runtime tile fetches
 - **Attribution**: swisstopo data requires source attribution in the footer. Shipped in 08-12 as `site.attribution.terrain` (required `string` in the `Site` type): the full verbatim swissALTIRegio "2025 and all subsequent versions" reference (Option A, Tim at 08-04), copied from the live product page on 2026-10-24, shown as "Contours derived from swissALTIRegio. " + the constant, with no "©" prefix
+- **Attribution of the other sources** (since v2.1): BEV (with its DOI) on the Saalfelden plate and the verbatim Copernicus WorldDEM™-90 notice for the overview. Each map carries a short credit in its sheet margin, and `/sources`, linked from the footer, has the full texts
 - **Photo rights**: All rights reserved ("© {capture year} Tim Lui"); no download button; full-resolution originals never served publicly
-- **Location privacy**: Shipped photo coordinates rounded to 4 decimals (~10 m)
+- **Location privacy**: Shipped photo coordinates rounded to 4 decimals (~10 m), or coarser per photo (3 or 2 decimals, marked as approximate). Drone sidecars and telemetry are rejected anywhere in the repo or the site
 
 ## Key Decisions
 
@@ -211,7 +226,7 @@ UI audit (2026-10-10, the starting point for v2.0):
 | Previous/next in the lightbox and on the photo page use `history.replaceState` | Stepping must add no history entries, so Back always closes the lightbox (Tim's OQ1 answer, "A: replaceState both", 2026-10-26) | ✓ Good — Phase 10 |
 | Zoomed-photo drag prevention kept as an exception to "no right-click or drag blocking" (LBOX-07 / UI-SPEC) | On the 1:1 zoomed photo a mouse drag pans the stage; right-click, Save image and fitted drag stay native (Tim: "Keep, record exception") | Accepted (Phase 10) |
 | Wide map plate 240 → 256 px with nowrap title and altitude; plate clearance a 16 px dot square | The Linux CI render wrapped the longest title inside 224 px; the 16 px square reproduces the UI-SPEC 312 px compact floor (Tim, 10-13) | Accepted (Phase 10) — approved UI-SPEC deviations |
-| Defer "Ask about this photo" and terminal step controls/transcript | Not needed for v2.0; the demo still gets a WCAG 2.2.2 pause control | Deferred — still open as PHOTO-F1 and ENG-F1 |
+| Defer "Ask about this photo" and terminal step controls/transcript | Not needed for v2.0; the demo still gets a WCAG 2.2.2 pause control | Step controls and transcript shipped as ENG-06 (v2.1 Phase 14); "Ask about this photo" is still open as PHOTO-F1 |
 | Zero-diff exception policy for upgrades | A screenshot diff that is a verified upstream bug fix matching the code's intent may be re-baselined, with Tim's explicit approval, a documented reason and per-slug checks (Phase 7) | ✓ Good — 3 exceptions (motion 14, Next 16.4 SWC, Chromium 156) ratified at Phase 7 UAT |
 | Visual baselines come only from the CI `workflow_dispatch` container; only Tim commits PNGs | Linux-rendered, reproducible baselines; a human reviews every pixel change (Phase 7) | ✓ Good |
 | R3F canvases render only through `SafeCanvas` | R3F ≥ 9.8 rethrows WebGL-creation errors through React; the error boundary keeps pages up (Phase 7) | ✓ Good |
@@ -240,18 +255,18 @@ UI audit (2026-10-10, the starting point for v2.0):
 | Permanent production audit gate: axe, CLS, CSP events, console and page errors, images and same-origin links on every route at three widths and in 9 states (12-20) | VERIFY-02 and VERIFY-04 as one spec that fails CI on any finding, not a one-off audit | ✓ Good — 54/54 in three engines with zero findings; no app change needed |
 | Package and D-25 hygiene (12-06) | Tim: zod "Approve (Recommended)"; fflate "Approve scoped (Recommended)"; THREE.Clock warning "Defer (Recommended)"; Home canvas arm after the load event "Canvas fix" | ✓ Good — zod 4.6.7, fflate 0.8.3 and 0.6.11 overrides, npm audit 46 → 44 |
 | Phase 12 reached production before the merge: Tim promoted the `53171db` preview so 12-UAT test 6 could check the real site (2026-11-05) | `/gsd-ship` only accepts a passed verification, and test 6 needed production | Production passed test 6. PR #109 merged as `559bd72` the same day, so production deploys from `main` again |
-| Two keyboard findings accepted unfixed at 12-UAT test 3 (Tim: "pass", 2026-11-05) | Focus can land off-screen after stepping in the lightbox then pressing Escape in short windows; the 375 px mobile menu clips the sides of the focus ring | Accepted; root cause of the Escape case not diagnosed |
+| Two keyboard findings accepted unfixed at 12-UAT test 3 (Tim: "pass", 2026-11-05) | Focus can land off-screen after stepping in the lightbox then pressing Escape in short windows; the 375 px mobile menu clips the sides of the focus ring | ✓ Fixed in v2.1 Phase 14 (LBOX-08, SHELL-08); the browser's scroll restoration undid the reveal after Escape |
 | Ship Phases 7-12 as one milestone PR, not six stacked PRs (2026-11-05) | Tim: "One milestone PR (Recommended)"; planning docs cite SHAs, so it merged with a merge commit | ✓ Good — PR #109, merge commit `559bd72` |
-| Close v2.0 carrying its tech debt instead of adding a cleanup phase (2026-11-05) | All active requirements met and the site is live; Tim chose option A after the audit | Override closeout: Phases 7-11 read `stale` and 18 open artifacts were acknowledged. The debt is listed under Context |
-| v2.1 photo series are grouped by region, not by trip or theme (2026-11-12) | Tim's choice at milestone start; Zermatt becomes the first region and grows | — Pending |
-| Alps-wide contour overview plus one local terrain plate per region (2026-11-12) | Keeps the Matterhorn map model per region while the album spans the Alps (Tim: "Overview + local") | — Pending |
-| Home ascent stays the Matterhorn with its four waypoints (2026-11-12) | The Matterhorn remains the site's signature; Home links to the wider album | — Pending |
+| Close v2.0 carrying its tech debt instead of adding a cleanup phase (2026-11-05) | All active requirements met and the site is live; Tim chose option A after the audit | Override closeout: Phases 7-11 read `stale` and 18 open artifacts were acknowledged. v2.1 Phases 13 and 14 closed most of that debt |
+| v2.1 photo series are grouped by region, not by trip or theme (2026-11-12) | Tim's choice at milestone start; Zermatt becomes the first region and grows | ✓ Good — three regions live: Zermatt (7 photos), Ortler (2) and Saalfelden (2) |
+| Alps-wide contour overview plus one local terrain plate per region (2026-11-12) | Keeps the Matterhorn map model per region while the album spans the Alps (Tim: "Overview + local") | ✓ Good — Phases 16 and 18; the overview is 14,302 B brotli, and a new region is data plus a title |
+| Home ascent stays the Matterhorn with its four waypoints (2026-11-12) | The Matterhorn remains the site's signature; Home links to the wider album | ✓ Good — Phase 15 gave Home its own waypoint list, so new photos change nothing there |
 | Drone video: one silent, same-origin loop per region page, in a slot near the header; films with sound deferred (2026-11-12, after research) | Loops reuse the clip pipeline and need no CSP change; films can't be self-hosted on Vercel Hobby (100 GB/month shared transfer, 30-day pause on overrun) | ✓ Good — shipped for Saalfelden in Phase 19; HOME-08, the CSP and Home are unchanged |
 | v2.1 launch regions stay inside the swissALTIRegio footprint (2026-11-12) | Its Italian and Austrian fill (TINITALY, DGM Österreich) is already credited, so local plates need no second source, library or credit; regions further east are deferred (DATA-F1) | ⚠️ Revisited — 2026-11-15 (16-CONTEXT D-06 to D-09): the launch regions are Ortler (inside) and Saalfelden (outside, about 12.85° E), where Tim's Austrian photos and drone shots are. Tim chose "B: Saalfelden on BEV now" over deferring it, so v2.1 adds BEV ALS DTM, an EPSG:3035 plate type, proj4 (scripts only) and a BEV credit; one source per plate still holds |
-| Photo URLs stay `/photos/<slug>`; regions get their own pages on a non-colliding path (2026-11-12) | No redirects, every existing link and OG card keeps working, and the lightbox intercept and proxy 404 handling stay as they are (Tim chose this over nesting photos under regions) | — Pending |
-| The Map/Grid/Carousel view switch is retired; the overview and region pages replace it (2026-11-12) | The Carousel was built for 4 photos; old `?view=` URLs land on the matching new page and their tests are rewritten, not deleted; a Grid toggle is deferred (REGION-F2) | — Pending |
-| Data credits: a short credit in each map's sheet margin plus a `/sources` page linked from the footer (2026-11-12) | The footer can't change per page on client navigation, and Copernicus needs its full notice | — Pending |
-| JSON-LD without `license`; per-photo coarser location override (2026-11-12) | No image-rights page in v2.1; new photos and drone take-off points near homes can be shown coarser than 4 decimals | — Pending |
+| Photo URLs stay `/photos/<slug>`; regions get their own pages on a non-colliding path (2026-11-12) | No redirects, every existing link and OG card keeps working, and the lightbox intercept and proxy 404 handling stay as they are (Tim chose this over nesting photos under regions) | ✓ Good — Phase 17; the region path is `/photos/regions/<id>` |
+| The Map/Grid/Carousel view switch is retired; the overview and region pages replace it (2026-11-12) | The Carousel was built for 4 photos; old `?view=` URLs land on the matching new page and their tests are rewritten, not deleted; a Grid toggle is deferred (REGION-F2) | ✓ Good — Phase 18; live, `?view=grid` and `carousel` answer 308 to Zermatt and `map` shows the overview |
+| Data credits: a short credit in each map's sheet margin plus a `/sources` page linked from the footer (2026-11-12) | The footer can't change per page on client navigation, and Copernicus needs its full notice | ✓ Good — Phase 18 |
+| JSON-LD without `license`; per-photo coarser location override (2026-11-12) | No image-rights page in v2.1; new photos and drone take-off points near homes can be shown coarser than 4 decimals | ✓ Good — precision per photo in Phase 16, JSON-LD in Phase 17 |
 | `main` ruleset (2026-11-13, D-01 to D-05): repository ruleset id 27216079 "main", no bypass actors, pull request required (0 approvals), merge commits only, required check `CI OK` pinned to the GitHub Actions app (integration 15368), strict up-to-date checks off, deletion and force-push blocked; the inert `automated-actions` ruleset 10401314 deleted. Emergency path: Tim disables the ruleset in Settings → Rules | A red PR must not reach `main`, and with no bypass actor nobody, agents included, merges around the gate. Merge commits keep the SHAs that planning docs cite. GitHub added `require_extra_approval_for_unattributed_changes: true` to the live `pull_request` rule (not in `main-ruleset.json`); with 0 approvals it is expected to be inert, no 13-19 proof was blocked by it, and it is the first field to check if a PR ever waits on an approval despite a green `CI OK` | ✓ Good — Tim applied it (13-16); `gh api` matched every field the payload sets; a deliberately red PR was refused live (13-19) |
 | `[ci skip]` heads: D-06 option A, the relay mirror (2026-11-13, Tim's 13-19 selection "a-confirmed (Recommended)") | A `pull_request_target` workflow that never checks out PR code confirms GitHub skipped the PR's CI, dispatches `ci.yml`, waits and mirrors the result as `CI OK`. The accepted exception to unique check names: on marked PR heads only, both the relay and the dispatched run emit `CI OK`. The relay never runs on pushes, so Deployment Checks only see `ci.yml`'s `CI OK` (Pitfall 8). Untested path: a code-changing marked head makes the relay wait about 40 minutes for a full run; the mirror job's timeout is 100 minutes (watched on the first such PR, Phase 13 `deferred-items.md`) | ⚠️ Superseded by Phase 19.1: GitHub has blocked `pull_request_target` on public repositories by default since 2026-12-02, so the relay no longer started; it is removed (next row) |
 | Skip-marked PR heads: no relay, the pull request stays blocked (2026-12-19, Phase 19.1; Tim chose the milestone audit's option B, removing the relay, over an Actions policy that allows the event) | Accepted risk: a pull request whose head commit carries a skip marker gets no `CI OK`, so it cannot merge until a commit without the marker is pushed. It fails closed, ordinary and docs-only pull requests are unaffected, and the audit found that the installed GSD no longer writes the marker. With the removal, `pull_request_target` is banned in every workflow (D-01) and `ci.yml` has no manual start (D-02) | ✓ Good: live proof on pull request #168, a marked head read BLOCKED without a `CI OK`, and one commit without the marker made it CLEAN (19.1-02) |
@@ -276,6 +291,7 @@ UI audit (2026-10-10, the starting point for v2.0):
 | Share always carries the canonical URL, never the window address (2026-11-26, Phase 18 T-18-39, 18-07/18-18) | The server builds `site.url` + `photoHref`/`regionHref`, so a shared link never leaks a preview host or query state. Consequence: links shared from a preview to routes that exist only on an unmerged branch 404 on `www.tlui.de` until the branch ships | ✓ Good — 18-UAT test 1 (Tim, phone): `https://www.tlui.de/photos/riffelsee-reflection` shared and opened, cancel shows no failure line; recheck region links after the merge |
 | The loop's poster is frame 0 of an out-and-back film and is its own responsive picture, not the video's `poster` attribute (2026-12-19, Phase 19 D-05, D-11) | Playing the stretch forth and back needs no cut or blend (a crossfade showed the castle twice), and a separate `<picture>` gets AVIF/WebP in three widths, which a `poster` attribute can't | ✓ Good — Saalfelden's LCP 2,088 ms against 3,860 ms with the cover photo (container, median of 5); the size difference explains only about 0.5 s of it |
 | Each clip id has its own byte cap; the global 1.5 MiB cap is never raised (2026-12-19, Phase 19 D-12) | A real loop at 1280 px needs 3.3 MB; a second literal in the served-asset guard, pinned equal by a test, stops a silent raise | ✓ Good — one exact file name gets the larger cap, every other MP4 keeps the old one |
+| Close v2.1 carrying its tech debt (2026-12-20) | All 39 requirements are met and the site is live. Tim chose to mark 10 finished items resolved, defer the 11 open ones and override the stale reports of Phases 13 to 19 | Override closeout. The debt is listed under Context |
 
 ## Evolution
 
@@ -295,4 +311,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-20 after Phase 19.1 (GUARD-08, skip relay removed)*
+*Last updated: 2026-12-20 after v2.1 milestone*

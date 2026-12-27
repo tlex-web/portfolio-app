@@ -1,5 +1,42 @@
 # Milestones
 
+## v2.1 Survey Expansion (Shipped: 2026-12-20)
+
+**Delivered:** The topographic survey grew from one mountain to photo series from three regions of the Alps, with an overview map, an immersive page per region and the first drone loop, behind a merge gate that keeps red code out of `main`.
+
+**Phases completed:** 8 phases (13-19, plus 19.1 inserted), 119 plans, 275 tasks
+
+**Closeout:** override closeout. All 39 requirements are satisfied and the audit status is `tech_debt` ([audit report](milestones/v2.1-MILESTONE-AUDIT.md)).
+
+**Key accomplishments:**
+- Repo safety: a ruleset on `main` requires one `CI OK` check that depends on every CI job, Vercel holds production until that check is green, and the contact form's rate limiter is proven live and refuses when it can't be reached
+- v2.0 debt closed: the mobile menu, 375 px, rail contrast and lightbox focus bugs are fixed, the terminal demo has step buttons and a transcript, the audit gate covers every page, and all 44 open review rows are triaged
+- A data model for many regions: an explicit Home waypoint list, a region, country, precision and kind on every photo, a terrain build for any number of plates, and a guard that rejects drone telemetry, all landed without changing a pixel
+- New content: seven new photographs, the Ortler (swissALTIRegio) and Saalfelden (BEV ALS DTM) regions with their own plates, and an Alps overview from Copernicus GLO-90
+- Immersive survey: `/photos` opens on the overview, each region page shows its photographs uncropped in map collars along an altimeter rail, the lightbox stays inside the region, and Share, LV95 coordinates and a sources page join them
+- Final URLs and search data: region pages at `/photos/regions/<id>` with their own cards, unchanged photo links, and JSON-LD without a licence claim or finer coordinates than the page shows
+- The first drone loop: a silent, same-origin flight at Saalfelden with a Pause button, under its own byte cap and free of location data
+
+**Stats:**
+- Timeline: 38 days (2026-11-12 → 2026-12-20)
+- Commits: 804 | Files: 851 | Lines: +122,997 / -10,007, all files; source alone is 287 files, +39,798 / -6,905
+- Codebase: about 90,000 LOC (TypeScript, CSS, scripts; generated data excluded), 57,400 at v2.0 by the same count | Tests: 3,780 (Jest 2,914, Playwright 866)
+- Shipped in PRs #143, #147, #148, #167 and #169; `main` is `68b535f`
+
+### Known Gaps
+
+None. All 39 requirements are checked off.
+
+**Known verification overrides:** 11 newly acknowledged, 10 carried forward from a prior close (see STATE.md Deferred Items). Phases 13-19 also closed with `stale` verification digests, because later phases changed their covered files as planned. The newest full CI pass on the shipped source is run 50615353807 on `7af0b72`, the same tree as `68b535f`.
+
+**Open at close:**
+- The drone loop's Pause button is below the first screen on 1440 px wide windows up to 800 px high (Tim: fix later)
+- Undecided: fix the dev-only npm advisories or not, and whether the audit step should fail `CI OK`
+- Client JS is 9 B under the phase cap, so the next phase that adds client code needs a new one
+- A commit with a failed `CI OK` being held back from production has never been observed, because none has occurred on `main`
+
+---
+
 ## v2.0 Topographic Identity (Shipped: 2026-11-05)
 
 **Delivered:** The whole site rebuilt around the real Matterhorn terrain, so Tim Lui's photography and engineering read as one Swiss topographic survey on a single enforced design system.

@@ -90,7 +90,7 @@ export function cutArgs(clip, { width }, original, out) {
  * legFrames / 2 * (1 - cos(2 * pi * n / frames)); `setpts` is its inverse, and the
  * return leg is frames half - 1 down to 1, so neither turn is doubled.
  *
- * Three steps fix something measured in .planning/phases/19-drone-loops/19-RESEARCH.md
+ * Three steps fix something measured in .planning/milestones/v2.1-phases/19-drone-loops/19-RESEARCH.md
  * ("How it works", "What was tried for A6", "The loop point"):
  *   - `minterpolate`: near a turn the footage moves by a fraction of a frame, and
  *     taking the nearest source frame holds frames and stutters;
