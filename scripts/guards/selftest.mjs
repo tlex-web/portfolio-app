@@ -1738,35 +1738,40 @@ const noExifSidecar = (root) => () =>
 // generated JPEGs with hand-assembled EXIF GPS (15 D-23: generated data only).
 const GEO_URL = pathToFileURL(path.join(repoRoot, 'lib', 'geo.ts')).href;
 /**
- * `fn` of lib/geo.ts applied to each of `args`, in a child node with the photo
- * scripts' flag (importing a .ts module here would print a module-type warning
- * into every selftest run). The arguments go through stdin (a long batch would
- * overflow the Windows command line). JSON round-trips a double exactly.
+ * The child's whole program, the same text for every call: module URL, function
+ * name and argument lists arrive on stdin as JSON, so no value is ever part of
+ * the code (CodeQL js/bad-code-sanitization).
  */
-function geoBatch(fn, args) {
-  const code = `const m = await import(${JSON.stringify(GEO_URL)}); let s = ''; for await (const c of process.stdin) s += c; process.stdout.write(JSON.stringify(JSON.parse(s).map((a) => m[${JSON.stringify(fn)}](a))));`;
-  const r = spawnSync(process.execPath, [...PHOTO_NODE_ARGS, '--input-type=module', '-e', code], { encoding: 'utf-8', input: JSON.stringify(args) });
-  if (r.status !== 0) throw new Error(`selftest: lib/geo.ts ${fn} failed: ${r.error?.message ?? r.stderr}`);
+const CHILD_CODE =
+  "let s = ''; for await (const c of process.stdin) s += c; const { url, fn, argLists } = JSON.parse(s); const m = await import(url); process.stdout.write(JSON.stringify(argLists.map((args) => m[fn](...args))));";
+/**
+ * `fn` of the module at `url` applied to each argument list of `argLists`
+ * (spread), in a child node with the photo scripts' flag (importing a .ts module
+ * here would print a module-type warning into every selftest run). Stdin also
+ * keeps a long batch off the Windows command line. JSON round-trips a double
+ * exactly. `what` names the call when the child fails.
+ */
+function callInChild(url, fn, argLists, what) {
+  const r = spawnSync(process.execPath, [...PHOTO_NODE_ARGS, '--input-type=module', '-e', CHILD_CODE], { encoding: 'utf-8', input: JSON.stringify({ url, fn, argLists }) });
+  if (r.status !== 0) throw new Error(`selftest: ${what} failed: ${r.error?.message ?? r.stderr}`);
   return JSON.parse(r.stdout);
+}
+/** `fn` of lib/geo.ts applied to each of `args`. */
+function geoBatch(fn, args) {
+  return callInChild(GEO_URL, fn, args.map((a) => [a]), `lib/geo.ts ${fn}`);
 }
 const geo = (fn, arg) => geoBatch(fn, [arg])[0];
 
 // 16-09 (D-09): the plate grid dispatch in scripts/photos/plate-dem.mjs, which
 // imports lib/geo.ts (EPSG:2056) and proj4 (EPSG:3035).
 const PLATE_DEM_URL = pathToFileURL(path.join(repoRoot, 'scripts', 'photos', 'plate-dem.mjs')).href;
-/** `fn` ('toGrid' or 'fromGrid') of plate-dem.mjs on `crs` for each of `args`, in a child node like geoBatch. */
+/** `fn` ('toGrid' or 'fromGrid') of plate-dem.mjs on `crs` for each of `args`. */
 function plateGridBatch(fn, crs, args) {
-  const code = `const m = await import(${JSON.stringify(PLATE_DEM_URL)}); let s = ''; for await (const c of process.stdin) s += c; process.stdout.write(JSON.stringify(JSON.parse(s).map((a) => m[${JSON.stringify(fn)}](${JSON.stringify(crs)}, a))));`;
-  const r = spawnSync(process.execPath, [...PHOTO_NODE_ARGS, '--input-type=module', '-e', code], { encoding: 'utf-8', input: JSON.stringify(args) });
-  if (r.status !== 0) throw new Error(`selftest: plate-dem.mjs ${fn} ${crs} failed: ${r.error?.message ?? r.stderr}`);
-  return JSON.parse(r.stdout);
+  return callInChild(PLATE_DEM_URL, fn, args.map((a) => [crs, a]), `plate-dem.mjs ${fn} ${crs}`);
 }
-/** `fn` of plate-dem.mjs applied to each argument list of `argLists` (spread), in a child node like geoBatch. */
+/** `fn` of plate-dem.mjs applied to each argument list of `argLists` (spread). */
 function plateDemBatch(fn, argLists) {
-  const code = `const m = await import(${JSON.stringify(PLATE_DEM_URL)}); let s = ''; for await (const c of process.stdin) s += c; process.stdout.write(JSON.stringify(JSON.parse(s).map((a) => m[${JSON.stringify(fn)}](...a))));`;
-  const r = spawnSync(process.execPath, [...PHOTO_NODE_ARGS, '--input-type=module', '-e', code], { encoding: 'utf-8', input: JSON.stringify(argLists) });
-  if (r.status !== 0) throw new Error(`selftest: plate-dem.mjs ${fn} failed: ${r.error?.message ?? r.stderr}`);
-  return JSON.parse(r.stdout);
+  return callInChild(PLATE_DEM_URL, fn, argLists, `plate-dem.mjs ${fn}`);
 }
 /** Euclidean distance in metres between two grid points { e, n }. */
 const gridDistance = (a, b) => Math.hypot(a.e - b.e, a.n - b.n);
