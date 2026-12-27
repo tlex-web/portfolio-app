@@ -64,6 +64,10 @@
  *      (Phase 21, D-23): GitHub cancels a waiting run of the same group even
  *      without `cancel-in-progress`, and production waits for the CI OK of the
  *      merge commit. Every line outside a comment is scanned, as in rule 11
+ *  21. no `continue-on-error` key anywhere in ci.yml, on a job or a step (21
+ *      WR-02): GitHub then reports the failed job or step as a success, so
+ *      `needs` never shows the failure to CI OK. The value doesn't matter, and
+ *      every line outside a comment is scanned, as in rule 11
  *
  * Phase 19.1 retired numbers 12 to 15 and 17; before it, 11 was another rule.
  *
@@ -92,7 +96,7 @@
  *   - an anchor, a tag or an alias on a job's keys or a token scope, or an alias
  *     as a job name (`name: *x`)
  *   - a token scope whose `write` stands on the next line
- *   - `concurrency` as an explicit key (`? concurrency`)
+ *   - `concurrency` or `continue-on-error` as an explicit key (`? concurrency`)
  */
 
 import fs from 'fs';
@@ -114,6 +118,8 @@ const REQUIRED_TRIGGERS = ['push', 'pull_request'];
 const PATHS_FILTER = /(^|[\s{,])['"]?(paths|paths-ignore)['"]?\s*:/;
 /** Rule 20: a `concurrency` key anywhere in ci.yml, at workflow or job level, in block or flow form. */
 const CONCURRENCY = /(^|[\s{,])['"]?concurrency['"]?\s*:/;
+/** Rule 21: a `continue-on-error` key anywhere in ci.yml, on a job or a step, in block or flow form. */
+const CONTINUE_ON_ERROR = /(^|[\s{,])['"]?continue-on-error['"]?\s*:/;
 /** Rule 10: the classifier job and the output the heavy jobs' `if:` reads. */
 const CHANGES_ID = 'changes';
 const DOCS_ONLY_OUTPUT = 'needs.changes.outputs.docs_only';
@@ -503,9 +509,13 @@ if (ciLines === null) {
   }
 
   // 20. no concurrency key, with or without an on: block
+  // 21. no continue-on-error key
   ciLines.forEach((line, i) => {
     if (CONCURRENCY.test(line)) {
       fail(CI_FILE, `line ${i + 1} sets concurrency; GitHub would cancel or replace runs of the group, and production waits for a run on main that never finishes`);
+    }
+    if (CONTINUE_ON_ERROR.test(line)) {
+      fail(CI_FILE, `line ${i + 1} sets continue-on-error; the failure would count as a success and never reach CI OK`);
     }
   });
 

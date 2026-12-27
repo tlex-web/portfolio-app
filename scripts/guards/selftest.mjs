@@ -920,6 +920,19 @@ const CONCURRENCY_FORMS = [
   ['as a key in a job written as a flow map', (text) => text.replace(/^ {2}build:/m, '  extra: { runs-on: ubuntu-latest, concurrency: extra }\n$&'), 3],
 ];
 const CONCURRENCY_FOUND = ['ci.yml: line ', ' sets concurrency; '];
+/** Adds a step with the first line `step` to the end of the build job. */
+const inBuildSteps = (step) => (text) => text.replace(/^ {2}build:\r?\n(?: {4}.*\r?\n|\r?\n(?= {4}))*/m, (job) => `${job}      ${step}\n`);
+/** Ways to write `continue-on-error` in ci.yml (rule 21), in the shape of CONCURRENCY_FORMS. */
+const CONTINUE_ON_ERROR_FORMS = [
+  ['on a job', inBuildJob('    continue-on-error: true')],
+  ['on a job with a quoted key', inBuildJob("    'continue-on-error': true")],
+  ['on a job as an expression', inBuildJob("    continue-on-error: ${{ github.event_name == 'push' }}")],
+  ['on a step', inBuildSteps('- run: npm run lint\n        continue-on-error: true')],
+  ['as the first key of a step', inBuildSteps('- continue-on-error: true\n        run: npm run lint')],
+  ['in a step written as a flow map', inBuildSteps('- { run: npm run lint, continue-on-error: true }')],
+  ['as the first, quoted key of a flow map', inBuildSteps('- {"continue-on-error":true, run: npm run lint}')],
+];
+const CONTINUE_ON_ERROR_FOUND = ['ci.yml: line ', ' sets continue-on-error; '];
 
 /** Adds the unknown id `ghost` to the ci-ok job's block list of needs. */
 const ghostNeed = (text) => text.replace(/^ {6}- changes(\r?\n)/m, '$&      - ghost$1');
@@ -1243,6 +1256,17 @@ const CI_GATE_PARSER_CASES = [
     'ci-gate: 2 failure(s)',
   ]),
   ciGateCase('rule 20: concurrency only in comments passes', () => tempCiEdit(atTop('# concurrency: never in this file')), 0, ['ci-gate: OK']),
+  // Phase 21 (21 WR-02): no continue-on-error key, so no failure is hidden from CI OK.
+  ...CONTINUE_ON_ERROR_FORMS.map(([form, edit]) =>
+    ciGateCase(`rule 21: continue-on-error ${form} fails`, () => tempCiEdit(edit), 1, [...CONTINUE_ON_ERROR_FOUND, 'ci-gate: 1 failure(s)']),
+  ),
+  ciGateCase('rule 21: continue-on-error in a CRLF file fails', () => tempCrlfRoot(CONTINUE_ON_ERROR_FORMS[0][1]), 1, [...CONTINUE_ON_ERROR_FOUND, 'ci-gate: 1 failure(s)']),
+  ciGateCase(
+    'rule 21: continue-on-error only in comments passes',
+    () => tempCiEdit(inBuildJob('    # continue-on-error: true would hide a failure\n    env: { A: b } # continue-on-error: true')),
+    0,
+    ['ci-gate: OK'],
+  ),
   // Phase 21 (D-24): the manual full suite can't report the required check, and the guard says so on the real file.
   fullSuiteCase('as committed passes', null, 0, ['ci-gate: OK']),
   fullSuiteCase(
@@ -2732,7 +2756,7 @@ function gateWiringProblems(workflow, pkg, gate) {
       if (run !== gate.run) continue;
       const faults = [];
       if (gate.afterBuild && !built) faults.push('does not come after npm run build');
-      for (const key of ['if', 'continue-on-error']) {
+      for (const key of ['if', 'continue-on-error', 'shell']) {
         if (yamlBody(step, indent, key)) faults.push(`has ${key}:`);
       }
       if (yamlBody(job.body, job.indent, 'continue-on-error')) faults.push('is in a job with continue-on-error:');
@@ -2781,6 +2805,7 @@ function gateCopies(workflow, gate, weakerRuns) {
     'failure ignored': editRun(`run: ${gate.run} || true`),
     'continue-on-error on the step': addLine('continue-on-error: true'),
     'if on the step': addLine('if: false'),
+    'a shell of its own on the step': addLine('shell: bash -c "bash {0} || true"'),
     'continue-on-error on the job': workflow.replace(jobs.at(-1)[0], (head) => `${head}\n    continue-on-error: true`),
     ...(gate.afterBuild && { 'step before the build': build && workflow.replace(step[0], '').replace(build[0], () => step[0] + build[0]) }),
     'job not in ci-ok.needs': workflow.replace(/^  ci-ok:\n[\s\S]*/m, (ciOk) =>
