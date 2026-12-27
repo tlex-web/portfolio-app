@@ -1,5 +1,7 @@
 # Coding Conventions
 
+> **2026-12-27:** historical: read the code, do not plan from this. This map was written on 2026-02-16, before the v2.0 redesign.
+
 **Analysis Date:** 2026-02-16
 
 ## Naming Patterns

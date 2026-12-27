@@ -182,7 +182,7 @@ jobs:
     # 60 minutes on them (run 42223932292). The tag must equal the lockfile
     # @playwright/test version (enforced by scripts/guards/check-install-parity.mjs).
     container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --ipc=host
 
     steps:
@@ -238,7 +238,7 @@ jobs:
     # The tag must equal the lockfile @playwright/test version
     # (enforced by scripts/guards/check-install-parity.mjs).
     container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --ipc=host
 
     steps:
@@ -302,6 +302,12 @@ jobs:
           RESEND_API_KEY: dummy_key_for_build
           FEEDBACK_RECIPIENT_EMAIL: test@example.com
           FEEDBACK_FROM_EMAIL: noreply@example.com
+
+      # A build over the cap in scripts/ci/client-js-budget.json fails this job.
+      # Raise the cap only with an allowance line in its own commit, without
+      # feature code (D-20); reset the base only with Tim's OK (D-21).
+      - name: Check client JS budget (PERF-03)
+        run: npm run budget:client-js
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7

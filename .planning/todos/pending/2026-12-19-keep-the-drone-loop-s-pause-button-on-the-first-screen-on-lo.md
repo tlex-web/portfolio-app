@@ -3,6 +3,7 @@ created: 2026-12-19T21:16:34Z
 title: Keep the drone loop's Pause button on the first screen on low windows
 area: ui
 severity: minor
+resolves_phase: 22
 files:
   - components/photos/region/HeaderSlot.tsx:41-73
   - components/photos/region/DroneLoop.tsx:200-243

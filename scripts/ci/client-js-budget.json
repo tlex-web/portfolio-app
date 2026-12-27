@@ -1,0 +1,13 @@
+{
+  "base": {
+    "bytes": 1841772,
+    "files": 24,
+    "commit": "19d6bb7bfa63cf8dafef9445ed33ff773642b64f",
+    "date": "2026-12-27",
+    "platform": "linux (CI build job)",
+    "runId": "52037099794",
+    "method": "raw byte sum of every .js file under .next/static/chunks after npm run build"
+  },
+  "perPhaseAllowanceBytes": 4096,
+  "allowances": []
+}

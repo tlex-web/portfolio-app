@@ -29,7 +29,7 @@ jobs:
     # The tag must equal the lockfile @playwright/test version
     # (enforced by scripts/guards/check-install-parity.mjs).
     container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --ipc=host
 
     steps:
@@ -60,15 +60,16 @@ jobs:
           FEEDBACK_RECIPIENT_EMAIL: test@example.com
           FEEDBACK_FROM_EMAIL: noreply@example.com
 
-      # HOME-08 (plan 07-26): writes test-results/home-baseline.json. The
-      # container tag below must equal the job image (the parity guard checks
-      # both strings against the lockfile).
+      # The suite writes two JSON files: test-results/home-baseline.json
+      # (HOME-08, plan 07-26) and test-results/photo-baseline.json (PERF-04,
+      # plan 20-07). The container tag below must equal the job image (the
+      # parity guard checks both strings against the lockfile).
       - name: Record Home performance baseline
         if: inputs.suite == 'perf'
         run: npx playwright test --project=perf
         env:
           CI: '1'
-          PW_CONTAINER_TAG: mcr.microsoft.com/playwright:v1.65.0-noble
+          PW_CONTAINER_TAG: mcr.microsoft.com/playwright:v1.66.1-noble
           RESEND_API_KEY: dummy_key_for_tests
           FEEDBACK_RECIPIENT_EMAIL: test@example.com
           FEEDBACK_FROM_EMAIL: noreply@example.com
@@ -88,6 +89,15 @@ jobs:
         with:
           name: home-baseline
           path: test-results/home-baseline.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload photo LCP baseline
+        uses: actions/upload-artifact@v7
+        if: always() && inputs.suite == 'perf'
+        with:
+          name: photo-baseline
+          path: test-results/photo-baseline.json
           if-no-files-found: error
           retention-days: 14
 

@@ -1,64 +1,114 @@
 ---
 gsd_state_version: "1.0"
-milestone: v2.1
-milestone_name: Survey Expansion
-status: Awaiting next milestone
-stopped_at: Milestone v2.1 archived
-last_updated: "2026-12-20T14:30:00.000Z"
-last_activity: 2026-12-20
-last_activity_desc: Milestone v2.1 completed and archived
-state_head: eea1dfc50d45c101d01f5c9f59f376b80fe81bec
+milestone: v2.2
+milestone_name: Survey Refinements
+current_phase: 21
+current_phase_name: Slim CI & CI Policy
+status: planning
+stopped_at: "Phase 20 closed after Tim's \"pass\"; #175 waits for its checks and his merge, then discuss Phase 21"
+last_updated: "2026-12-27T10:04:27.110Z"
+last_activity: 2026-12-27
+last_activity_desc: Phase 20 complete, transitioned to Phase 21
+state_head: 38766d3efa1312ae6719d50378635c25131dd91e
 progress:
-  total_phases: 8
-  completed_phases: 8
-  total_plans: 119
-  completed_plans: 119
-  percent: 100
-current_phase: "19.1"
+  total_phases: 6
+  completed_phases: 1
+  total_plans: 10
+  completed_plans: 10
+  percent: 17
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-20)
+See: .planning/PROJECT.md (updated 2026-12-27)
 
 **Core value:** A portfolio that is visually memorable and distinctive (not another generic Tailwind site) while being stable and well-maintained under the hood.
-**Current focus:** Planning the next milestone
+**Current focus:** Phase 21 — Slim CI & CI Policy, once pull request #175 (Phase 20) is on `main`
 
 ## Current Position
 
-Phase: none. v2.1 is archived, and the next milestone starts at Phase 20.
-Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-20 — Milestone v2.1 completed and archived
+Phase: 21 — Slim CI & CI Policy
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-27 — Phase 20 complete, transitioned to Phase 21
 
-Progress: [██████████] 100% of v2.1
+Progress: [██░░░░░░░░] 17%
 
 ## Performance Metrics
 
+**v2.2:** 6 phases planned (20-25); the finished plans are in the table below.
 **v2.1:** 119 plans in 8 phases, about 61 hours of plan execution, 32 of them in Phase 18. The per-plan table is in `.planning/milestones/v2.1-STATE.md`.
 **v2.0:** 128 plans in 6 phases, about 70 hours. The per-plan table is in `.planning/milestones/v2.0-STATE.md`.
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 20 P01 | 28 min | 2 tasks | 2 files |
+| Phase 20 P02 | 45 min | 3 tasks | 6 files |
+| Phase 20 P03 | 69 min | 2 tasks | 71 files |
+| Phase 20 P04 | 19 min | 2 tasks | 4 files |
+| Phase 20 P05 | 33 min | 3 tasks | 4 files |
+| Phase 20 P06 | 7 min | 3 tasks | 4 files |
+| Phase 20 P07 | 8 min | 2 tasks | 7 files |
+| Phase 20 P08 | 32 min | 3 tasks | 1 files |
+| Phase 20 P09 | 28 min | 3 tasks | 6 files |
+| Phase 20 P10 | 52 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
 ### Decisions
 
 Key decisions are in the PROJECT.md Key Decisions table. The full per-plan logs are in `.planning/milestones/v2.1-STATE.md` and `.planning/milestones/v2.0-STATE.md`.
+Recent decisions affecting current work:
+
+- [Roadmap]: 6 phases (20-25), one at a time: toolchain under the full CI → slim CI merged alone → region page → lightbox, enquiry and rights → overview → drone loops (not before 2027-01-19). Each phase ships through its own pull request that Tim merges with a merge commit.
+- [Roadmap]: Tim, 2026-12-26: "Upgrade first" (DEPS-07, DEPS-08, PERF-03 and PERF-04 run under today's full three-engine CI); the full suite is "Manual only"; VIDEO-F2 is "Keep, last phase"; the Pause fix (VIDEO-04) goes with the region-page work in Phase 22.
+- [Roadmap]: DEPS-09 moved from the research's Phase 21 to Phase 20, since it changes dependencies and "Upgrade first" puts those under the full CI.
+- [Phase 21]: Merges into `main` before any feature phase starts, because the full-suite workflow can only be started once it is on the default branch. The phase closes after its merge, once the Vercel hold and the first full-suite run have been observed on `main`.
+- [Phases 22-25]: Each closes with one green full-suite run recorded with run id and SHA (CI-04). Phases 22-25 need a UI-SPEC made with ui-ux-pro-max; Phases 21, 24 and 25 need research during planning.
+- [Phase 20]: 20-01: origin/main e171382 merged as 78c8a82 with no conflicts; no version is held back, so @types/three is 0.187.0 and the old 0.183.1 pin is gone (D-05)
+- [Phase 20]: 20-01: motion 15.0.3 is zero-diff under Visual Regression (ci/20-01 run 52012990645), so D-04 needed no decision and 20-02 can start
+- [Phase 20]: 20-02: Tim approved all 21 versions of 20-ADVISORIES.md on 2026-12-26 ("yes") and refused none, so 20-05 may install its advisory fixes as listed
+- [Phase 20]: 20-02: Playwright is 1.66.1 in one commit (4d3d69e) with its four container tags and the floor; no test expectation had to change locally
+- [Phase 20]: 20-03: Tim accepted all 70 changed baselines on 2026-12-27 ("yes") and committed them as fee6069; Chromium 161 draws letters differently, and in two pictures the altitude rail's tick marks also move one pixel. CI run 52026537864 on ci/20-03b proves them
+- [Phase 20]: 20-03: one of the three approved dispatches is used (visual, run 52024456268); the two perf dispatches are left for 20-08 and 20-09
+- [Phase 20]: 20-04: no test keeps the @firefox-43967 tag; all five pass in Firefox on Playwright 1.66.1 (CI run 52029448510 on ci/20-04, 712 Firefox tests), and FIREFOX_ONLY_TAGS and FIREFOX_INVERT are gone
+- [Phase 20]: 20-05: all seven development-only advisories are fixed (npm audit 30 to 0, production stays 0), two by updates in range (ws, semver) and five by range-keyed overrides for glob, minimatch and parse5; none had to be dropped (CI run 52032331565 on ci/20-05)
+- [Phase 20]: 20-05: jsdom 26 runs on parse5 8.1.1 on Node 24.24.0 in CI, with the same 2914 Jest tests and 174 covered files as before
+- [Phase 20]: 20-06: the THREE.Clock warning is kept: React Three Fiber 9.8.2 still creates a Clock per canvas and only the v10 beta drops it (pmndrs/react-three-fiber#3741); re-check when 10.0.0 is stable with a React 19.3 peer range
+- [Phase 20]: 20-06: the Home and default meta description is Tim's approved Alps-wide text (D-27), pinned word for word in lib/__tests__/metadata.test.ts
+- [Phase 20]: 20-06: WINDOWS.md row 3 (real-Safari Tab check) is waived with Tim's approved reason (D-31); the ledger has no open row
+- [Phase 20]: 20-07: client JS is measured by scripts/ci/check-client-js.mjs (npm run budget:client-js), the 19-01 raw byte sum; the CI build job runs it with --report-only until 20-09 commits the budget (D-36)
+- [Phase 20]: 20-07: --report-only excuses only an overage or a budget file that does not exist; a missing or empty chunks folder and an invalid budget exit 2 with it too
+- [Phase 20]: 20-08: Tim set the client-JS base and cap to 1,841,772 B in 24 files, with no allowance line yet ("A1 and B1", 2026-12-27); measured by CI run 52037099794 on 19d6bb7
+- [Phase 20]: 20-08: Tim set the photo LCP budget to 4,600 ms ("A1 and B1", 2026-12-27) for a measured median of 4,160 ms, perf run 52039294942 on the same commit
+- [Phase 20]: 20-08: Home passes the unchanged HOME-08 limits on Playwright 1.66 with 3,064 ms and 449,467 B; one of the three approved dispatches is left (perf, for 20-09)
+- [Phase 20]: 20-09: the client-JS cap (1,841,772 B) is enforced in the CI build job without --report-only; CI run 52041122086 on 9272e16 is exactly at the cap, so one more byte fails CI
+- [Phase 20]: 20-09: the photo LCP budget (4,600 ms) is a gate of the on-demand perf suite; perf run 52043158294 on 9272e16 passed with 4,168 ms, and Home passed HOME-08 with 3,080 ms and 449,467 B
+- [Phase 20]: 20-09: all three approved dispatches of the phase are used (visual 52024456268, perf 52039294942 and 52043158294); a further one needs a new question to Tim
+- [Phase 20]: 20-10: Tim merged #170 as 67b5962 and allowed the phase branch, its draft pull request, later commits of this phase and re-runs of flaky or runner failures ("yes", 2026-12-27)
+- [Phase 20]: 20-10: draft pull request #175 is open to main with all 16 checks green on 0dac823; Tim merges it with a merge commit, which deploys to production
+- [Phase 20]: 20-10: the known-good heavy baseline before the CI cut is CI run 52044682777 on 411cae4 (chromium 804, firefox 712, webkit 710, Visual Regression PASS) (D-35)
+- [Phase 20]: UAT: Tim confirmed the four facts and accepted the two conclusions of 20-VERIFICATION.md ("pass", 2026-12-27), so the report is `passed` and the phase is closed
 
 ### Pending Todos
 
-- [2026-12-19] [ui] Keep the drone loop's Pause button on the first screen on low windows — [todo file](todos/pending/2026-12-19-keep-the-drone-loop-s-pause-button-on-the-first-screen-on-lo.md)
+- [2026-12-19] [ui] Keep the drone loop's Pause button on the first screen on low windows — [todo file](todos/pending/2026-12-19-keep-the-drone-loop-s-pause-button-on-the-first-screen-on-lo.md) (VIDEO-04, Phase 22)
 
 ### Blockers/Concerns
 
-None blocks the next milestone. Carried from v2.1:
+- [Phase 20 review] Four warnings about the new budget gates, to fix with their move in Phase 21: the photo LCP gate passes on an error page (WR-01), nothing guards the client-JS step in ci.yml (WR-02), `perPhaseAllowanceBytes` is not enforced (WR-03), and the script is silent when started through a symlink (WR-04). `20-REVIEW.md` also lists what would break silently when the steps move.
+- [Phase 20] The development-only npm advisories, fixed and left open, are listed in `.planning/phases/20-toolchain-baselines/20-ADVISORIES.md` (none left open on 2026-12-27). Phase 21's audit gate (CI-06) starts from that list.
+- [Production] The daily "Upstash keep-alive" run has failed since 2026-12-24 (last success 2026-12-23): the limiter's host name does not resolve (curl exit 6, run 51943189647). The production limiter fails closed (GUARD-09), so the contact form very likely answers every send with 503. Found on 2026-12-27 while closing Phase 20; no send was tested. Tim checks the database in the Upstash console.
+- [Phases 22-25] Home has 19,303 B of JS transfer left under the HOME-08 limit (449,467 of 468,770 B, perf run 52039294942), down from 30,823 B at the end of v2.1. All feature phases share this room. HOME-08 counts transferred bytes and runs only in the `perf` suite; the 4,096 B allowance per phase counts raw file bytes. The cause of the +11,520 B was not analysed (`20-08-SUMMARY.md`).
 
-- [Phase 19] Client JS is 9 B under the phase cap (1,832,008 of 1,832,017 B), so the next phase that adds client code needs a new base and cap.
-- [Phase 19] Redo the drone-loop transfer projection from 2027-01-19, 30 days after the region pages went live. Today it rests on 0 recorded `/photos` views, so only the figure of 14,925 plays to 50 GB is meaningful. Also open: whether Vercel Analytics records `/photos` visits at all, and whether Firefox asks for the film again on each pass (`19-TRANSFER.md`).
-- [Phase 13] Dependabot PR #165 (Playwright 1.66) is red until the container tag moves with it. Check there whether its Firefox fixes microsoft/playwright#43967, so that the `@firefox-43967` tags can go.
+Carried from v2.1, with the phase that closes each:
+
+- [Phase 19] Redo the drone-loop transfer projection from 2027-01-19, 30 days after the region pages went live. Today it rests on 0 recorded `/photos` views, so only the figure of 14,925 plays to 50 GB is meaningful. Also open: whether Vercel Analytics records `/photos` visits at all, and whether Firefox asks for the film again on each pass (`19-TRANSFER.md`). (VIDEO-05, Phase 25)
 - [Phase 16] WR-05's BEV scale assertion has not run against a live tile yet; it runs on the next `terrain:fetch:bev`.
-- [Milestone] No commit on `main` has had a failed `CI OK` since the production gate exists, so a red one being held back has not been observed. A pending one was held for 22 minutes on 2026-12-20.
+- [Milestone] No commit on `main` has had a failed `CI OK` since the production gate exists, so a red one being held back has not been observed. A pending one was held for 22 minutes on 2026-12-20. (CI-02 in Phase 21 observes the hold on its own merge commit.)
 
 ### Quick Tasks Completed
 
@@ -111,10 +161,13 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-20
-Stopped at: Milestone v2.1 archived
+Last session: 2026-12-27T10:04:27.022Z
+Stopped at: Phase 20 closed after Tim's "pass"; #175 waits for its checks and his merge, then discuss Phase 21
 Resume file: None
 
 ## Operator Next Steps
 
-- Start the next milestone with /gsd-new-milestone
+- Tim: look at the Upstash database behind the contact form's limiter (see Blockers/Concerns)
+- Tim: Phase 20 is verified; once the checks of its last push are green, mark pull request #175 ready and merge it with a merge commit; it deploys to production
+- Then `/gsd-discuss-phase 21`, on a branch cut from `main` after that merge
+- After the Phase 20 pull request is merged, check that Dependabot has closed #173 (Playwright 1.66.1) by itself. If it is still open a day later, Tim closes it (20-CONTEXT D-09)

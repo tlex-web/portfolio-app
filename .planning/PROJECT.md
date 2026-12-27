@@ -14,12 +14,21 @@ A portfolio that is visually memorable and distinctive — not another generic T
 
 **On the site:** 3 regions, 11 photographs, 1 drone loop, 2 case studies and the roadmap. All 22 sitemap URLs answered 200 at the audit.
 
-## Next Milestone Goals
+## Current Milestone: v2.2 Survey Refinements
 
-Not defined yet. `/gsd-new-milestone` sets them and starts at Phase 20. Candidates, none of them decided:
-- The future requirements in `.planning/milestones/v2.1-REQUIREMENTS.md`: REGION-F1 to F5, DATA-F1, PHOTO-F1, PHOTO-F3, VIDEO-F1, VIDEO-F2, SEO-F1, PLAT-F3 and PLAT-F4
-- The open todo: the drone loop's Pause button on the first screen on low windows
-- The tech debt listed under Context
+Started 2026-12-26, numbered from Phase 20. The close of v2.1 (PR #170) merged into `main` on 2026-12-27 (`67b5962`), after the milestone had started, so the planning commits sit on `gsd/v2.2-survey-refinements`, cut from the close tip `d01bdcb`.
+
+**Goal:** Cut the CI pipeline down to what a portfolio site needs, close every item left open by v2.1, and ship the photo features the site can deliver without new content.
+
+**Target features:**
+- Slim CI: every pull request and push to `main` runs lint, type-check, unit tests, build, the security audit and a small Chromium smoke suite (routes load, no console or CSP errors, axe on key pages), about 8 to 10 job-minutes and 5 minutes of wall time instead of 62 and 21. `CI OK` stays the one required check and still gates production through Vercel Deployment Checks
+- Heavy suite on demand: the full Playwright suite in Chromium, Firefox and WebKit, the visual regression and the baseline workflow run only when started by hand (before upgrades or risky changes); no test is deleted
+- CI policy: Dependabot opens grouped version updates monthly (security updates stay immediate); the audit fails `CI OK` on high or critical advisories in production dependencies and when the audit call itself fails, dev-only findings warn; the leftover `ci/*` branches are deleted after Tim's explicit OK and the `ci/**` push trigger stays; the `CI OK` guard and its selftest follow the new shape
+- Photo features the site can build alone: REGION-F1 sticky mini plate, REGION-F2 grid toggle, REGION-F3 lightbox thumbnail index (shown past a photo threshold), REGION-F4 overview-pin-to-plate morph, REGION-F5 country borders on the overview (needs a borders dataset and its licence), PHOTO-F1 "Ask about this photo", PHOTO-F3 tag filters (shown only when a filter splits the set), SEO-F1 an image-rights page with the JSON-LD `license`, VIDEO-F2 drone loops in the sequence and clips in the lightbox
+- The open todo: the drone loop's Pause button stays on the first screen on low windows
+- All v2.1 tech debt listed under Context
+
+**Not in v2.2:** DATA-F1 new regions further east, VIDEO-F1 films with sound on an external host, PLAT-F3 blog and PLAT-F4 print ordering. They need photos, films, posts or a print provider from Tim and stay future requirements.
 
 <details>
 <summary>v2.1 goal and target features, as planned on 2026-11-12</summary>
@@ -114,10 +123,18 @@ Not defined yet. `/gsd-new-milestone` sets them and starts at Phase 20. Candidat
 - ✓ Immersive survey layout: `/photos` opens on the Alps overview with one marker and plate label per region; each region page shows its photographs large, uncropped and in sequence inside map collars (neatline and ticks outside the image) along an altimeter rail; the lightbox steps only through the current region and ends on an end-of-series card linking the next region; Share uses the Web Share API where it exists and Copy link elsewhere, always with the canonical `www.tlui.de` URL; Swiss photos show LV95 rounded to 10 m next to WGS84; the overview and each plate carry their own sheet margin credit and the footer links a sources page; the v2.0 Map/Grid/Carousel light table, view switcher and 3D carousel are retired (REGION-01 to REGION-06, PHOTO-06, PHOTO-07, PHOTO-08, LBOX-09) — v2.1 Phase 18, 2026-11-26 (18-VERIFICATION 5/5; 18-UAT: Share checked on a phone on the `3ffd31c` preview, CI 45890503806 green)
 - ✓ Drone loops: a region page can open with one silent, same-origin drone flight in the header slot. Saalfelden ships the first one, a 9.9 s out-and-back loop. The still shows first, a 44 px Pause/Play button controls it, it plays only while in view, and it never starts by itself under reduced motion or Save-Data. The flight title is its name and a description for screen readers is in the server HTML. The MP4 is 3,336,485 B under its own cap of 3,735,552 B, carries no location or device tag (ExifTool, box walker and served-asset guard), and a written projection puts half of the Hobby transfer limit at about 14,900 plays (VIDEO-01 to VIDEO-03) — v2.1 Phase 19, 2026-12-19 (iPhone and desktop checks A1 to A5 and B passed by Tim; CI 50540790715 green)
 - ✓ Skipped CI can't slip past the gate, without a relay: a docs-only pull request still gets its `CI OK`, and a pull request whose head commit carries a skip marker stays blocked until a commit without it is pushed, shown live on PR #168. The `CI OK` guard also got stricter (GUARD-08) — v2.1 Phase 19.1, 2026-12-20 (19.1-UAT 3/3)
+- ✓ Toolchain and baselines: the milestone line holds every update of `main` since the v2.1 close tip; Playwright 1.66.1 landed on its own with its container tags and 70 re-taken baselines that Tim approved and committed; the five Firefox tests run again; `npm audit` went from 30 findings to 0; client JS has a base and cap of 1,841,772 B that fails CI, and the photo page has an LCP budget of 4,600 ms in the on-demand perf suite (Phase 21 moves that gate into the full suite); the default description names the Alps-wide album; the `THREE.Clock` warning is kept and the real-Safari check retired, each with a recorded reason (DEPS-07 to DEPS-09, PERF-03, PERF-04, SEO-05, CLEAN-05, CLEAN-06) — v2.2 Phase 20, 2026-12-27 (20-VERIFICATION 12/12, 20-UAT 2/2, CI 52044682777 on `411cae4` green with Visual Regression; pull request #175)
 
 ### Active
 
-None. v2.1 shipped all of its requirements, and the next milestone defines its own with `/gsd-new-milestone`.
+v2.2 Survey Refinements; the checkable list with IDs is `.planning/REQUIREMENTS.md`.
+
+- [ ] Per-PR and `main` CI cut to basics plus a Chromium smoke suite, about 5 minutes of wall time, with `CI OK` still the required check and production gate
+- [ ] Full three-engine Playwright, visual regression and baselines run on demand only
+- [ ] Dependabot monthly and grouped; the audit fails `CI OK` on production high or critical advisories and on audit errors; old `ci/*` branches removed
+- [ ] Region and photo features: sticky mini plate, grid toggle, thumbnail index, overview-to-plate morph, country borders, "Ask about this photo", tag filters, image-rights page, loops in the sequence and lightbox
+- [ ] The drone loop's Pause button on the first screen on low windows
+- [ ] Every v2.1 tech-debt item closed, fixed or retired with a reason
 
 ### Out of Scope
 
@@ -142,25 +159,23 @@ None. v2.1 shipped all of its requirements, and the next milestone defines its o
 Shipped v1.0 with 12,484 LOC TypeScript/CSS across 165 files.
 Shipped v2.0 with about 56,100 lines of TypeScript, CSS and scripts (generated data excluded) and 2,243 tests (Jest 1,694, Playwright 549). CI E2E runs Chromium, Firefox and WebKit with `--fail-on-flaky-tests`.
 Shipped v2.1 with about 90,000 lines (57,400 at v2.0 by the same count) and 3,780 tests (Jest 2,914, Playwright 866). CI runs E2E as one job per browser engine, and a full run takes about 21 minutes.
-Tech stack: Next 16.5, React 19.3, Tailwind v4 (CSS-first `@theme`), `motion` 14.14, Three.js with R3F 9.8, zod 4, Jest 30, Playwright 1.65, Node 24 with `npm ci` locally, in CI and on Vercel.
+Tech stack: Next 16.5, React 19.3, Tailwind v4 (CSS-first `@theme`), `motion` 15.0 (Dependabot PR #174 moved `main` from 14.14 to 15.0.3 on 2026-12-21, after the v2.1 close tip), Three.js with R3F 9.8, zod 4, Jest 30, Playwright 1.66, Node 24 with `npm ci` locally, in CI and on Vercel.
+CI at the v2.1 close: one full run cost about 62 job-minutes and 21 minutes of wall time, 50 of them in E2E across three engines (WebKit 20, Chromium 16, Firefox 15). In the 30 days to 2026-12-26 CI ran 37 times: 20 pushes, 11 Dependabot pull requests and 6 of Tim's. The repository is public.
 Deployed on Vercel, with Upstash Redis for rate limiting and Resend for email. The canonical host is `https://www.tlui.de`; tlui.de and the vercel.app host redirect to it at Vercel.
 Home performance at close (HOME-08, on-demand gate, local run): mobile LCP 3,216 ms against 4,692 ms, 439,840 B of JS against 468,770 B.
 
 Design system: the "topographic survey": tokens v2 (night-map OKLCH primitives and semantic tokens, a neutral gallery-black photo surface), Schibsted Grotesk for display, Inter for body text, JetBrains Mono for data, one Phosphor SVG icon family and shared motion tokens. `dark:` variants and stock palette classes fail lint, and `--color-*: initial` removes the stock palette at compile time.
 
 Known tech debt, from the v2.1 audit (full list in `.planning/milestones/v2.1-MILESTONE-AUDIT.md`):
-- For Tim to decide: fix the dev-only npm advisories or not (production has none), and whether the audit step should fail `CI OK`. The step also stays green when the audit call itself fails
+- The audit step can't fail `CI OK` yet, and it stays green when the audit call itself fails. Phase 21 settles both (CI-06)
 - The drone loop's Pause button is below the first screen on 1440 px wide windows up to 800 px high (todo)
-- Client JS is 9 B under the Phase 19 cap; the next phase needs a new base
 - Redo the drone-loop transfer projection from 2027-01-19; today it rests on 0 recorded `/photos` views
-- `@firefox-43967` keeps 5 tests off Firefox until Playwright ships the fixed browser. Dependabot PR #165 (Playwright 1.66) is red until the container tag moves with it
-- Photo page LCP was measured at 4,128 ms, with no budget set
-- The Home and default meta description still says "Landscape photographs from the Matterhorn region"
 - `DIAGONAL_REGION_PLATES` is hard-coded for Zermatt and Ortler; a further region may need a row
 - The production limit probe doesn't print which request got the 429; some `check-ci-gate.mjs` failures have no selftest case
-- 11 CodeQL alerts (tests, the guard selftest and one offline script) and 4 moderate development-only Dependabot alerts are open
+- 11 CodeQL alerts (tests, the guard selftest and one offline script) and 3 moderate development-only Dependabot alerts are open on `main` (glob and minimatch; Phase 20 fixes all three, so they close once its pull request is merged)
 - About 24 `ci/*` branches remain on origin, for Tim to delete
-- Carried from v2.0: the R3F `THREE.Clock` warning (upstream), 08 review CR-01 (accepted, D-12), and one unrun real-Safari Tab check in `WINDOWS.md`
+- The `THREE.Clock` warning in the console on Home's 3D path is kept (re-checked on 2026-12-27 with three 0.187.0 and @react-three/fiber 9.8.2). three deprecated `Clock` in r183, and React Three Fiber creates one per canvas (`events-*.esm.js`, `new THREE.Clock()`). No stable release drops it: https://github.com/pmndrs/react-three-fiber/issues/3741 was closed with "Clock is removed in v10", and v10 is a beta. Re-check when 10.0.0 is stable with a React 19.3 peer range
+- Carried from v2.0: 08 review CR-01 (accepted, D-12)
 
 <details>
 <summary>Pre-v2.0 UI audit</summary>
@@ -292,6 +307,12 @@ UI audit (2026-10-10, the starting point for v2.0):
 | The loop's poster is frame 0 of an out-and-back film and is its own responsive picture, not the video's `poster` attribute (2026-12-19, Phase 19 D-05, D-11) | Playing the stretch forth and back needs no cut or blend (a crossfade showed the castle twice), and a separate `<picture>` gets AVIF/WebP in three widths, which a `poster` attribute can't | ✓ Good — Saalfelden's LCP 2,088 ms against 3,860 ms with the cover photo (container, median of 5); the size difference explains only about 0.5 s of it |
 | Each clip id has its own byte cap; the global 1.5 MiB cap is never raised (2026-12-19, Phase 19 D-12) | A real loop at 1280 px needs 3.3 MB; a second literal in the served-asset guard, pinned equal by a test, stops a silent raise | ✓ Good — one exact file name gets the larger cap, every other MP4 keeps the old one |
 | Close v2.1 carrying its tech debt (2026-12-20) | All 39 requirements are met and the site is live. Tim chose to mark 10 finished items resolved, defer the 11 open ones and override the stale reports of Phases 13 to 19 | Override closeout. The debt is listed under Context |
+| v2.2 scope: every open item except the features that need new content (2026-12-26) | Tim: "Everything except big ones". New regions, films with sound, a blog and print ordering need photos, films, posts or a print provider | — Pending |
+| Slim CI: basics plus a Chromium smoke suite on every pull request and push to `main`; the full three-engine suite, visual regression and baselines run by hand only (2026-12-26) | "It is just a portfolio page and doesn't require an extensive pipeline." The repository is public, so the gain is speed, fewer runs and a shorter production hold, not saved minutes. Tim chose the recommended options for all three | — Pending |
+| Dependabot monthly and grouped; the audit fails `CI OK` on production high or critical advisories and on audit errors (2026-12-26) | 11 of 37 CI runs in 30 days were Dependabot pull requests; dev-only findings stay warnings | — Pending |
+| REGION-F3 and PHOTO-F3 ship now but show only when useful (2026-12-26) | The regions hold 7, 2 and 2 photos; the index appears past a threshold and a filter only when it splits the set, tested with injected data | — Pending |
+| Client-JS budget (PERF-03): base and cap 1,841,772 B in 24 files, with no allowance line yet, in `scripts/ci/client-js-budget.json` (2026-12-27). Each feature phase (22 to 25) may add one allowance line of 4,096 B, in its first plan and in a commit without feature code (20 D-20). A base reset is a commit that changes only the budget file, records the bytes, the cause and the triggering commit, and needs Tim's OK (20 D-21) | Tim: "A1 and B1" (2026-12-27; A1 is a cap equal to the base) and "yes to all" for the 4,096 B (2026-12-26). Method: the raw byte sum of every `.js` file under `.next/static/chunks` after `npm run build`, measured by CI run 52037099794 on commit `19d6bb7` (Linux; the CI build is the one that counts) | ✓ Good — a build over the cap fails the CI build job and `CI OK`; CI run 52041122086 on `9272e16` is exactly at the cap |
+| Photo page LCP budget (PERF-04): 4,600 ms for the median of `/photos/riffelsee-reflection`, in `e2e/perf/photo-baseline.json` (2026-12-27). The region pages stay record-only | Tim: "A1 and B1" (2026-12-27; B1 is the median plus 10 %, rounded up to the next 100 ms). Measured median 4,160 ms, perf run 52039294942 on commit `19d6bb7`: Pixel 7 profile, 4x CPU slowdown, median of five in the CI container. The gate runs in the on-demand `perf` suite; Phase 21 moves it to the full suite | ✓ Good — perf run 52043158294 on `9272e16` passed with 4,168 ms |
 
 ## Evolution
 
@@ -311,4 +332,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-20 after v2.1 milestone*
+*Last updated: 2026-12-27 after Phase 20*
