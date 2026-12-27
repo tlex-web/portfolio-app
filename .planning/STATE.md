@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 21
 current_phase_name: Slim CI & CI Policy
 status: executing
-stopped_at: "Executing Phase 21: 21-01 to 21-12 done; 21-13 (draft pull request, timed runs) next"
-last_updated: "2026-12-27T19:51:58.885Z"
+stopped_at: "Phase 21: 21-01 to 21-13 done, draft pull request #178 green; code review next, then Tim merges, then 21-14"
+last_updated: "2026-12-27T20:12:12.149Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 21 execution started
-state_head: 9bda8ecf8f18b080fa43b53d0db312456815ae45
+state_head: 81bbf732a99ded095a4a601b639857d0dc19059b
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 24
-  completed_plans: 22
-  percent: 31
+  completed_plans: 23
+  percent: 32
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-27)
 ## Current Position
 
 Phase: 21 (Slim CI & CI Policy) — EXECUTING
-Plan: 13 of 14
+Plan: 14 of 14
 Status: In progress
 Last activity: 2026-12-27 — Phase 21 execution started
 
-Progress: [███░░░░░░░] 31%
+Progress: [███░░░░░░░] 32%
 
 ## Performance Metrics
 
@@ -67,6 +67,7 @@ Progress: [███░░░░░░░] 31%
 | Phase 21 P10 | 9 min | 2 tasks | 0 files |
 | Phase 21 P11 | 13 min | 2 tasks | 7 files |
 | Phase 21 P12 | 4 min | 1 tasks | 3 files |
+| Phase 21 P13 | 18 min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -128,6 +129,9 @@ Recent decisions affecting current work:
 - [Phase 21]: 21-11: the Security Audit job runs `npm run audit:gate`: a high or critical production advisory, or an audit call that fails three times, fails `CI OK`; development and lower findings only warn. The exception list is empty, and each entry needs Tim's OK and lasts at most 30 days. The new step has not run on GitHub yet (21-13)
 - [Phase 21]: 21-11: a new advisory can now turn `CI OK` red without a code change, on `main` too; scripts/README.md gives the order: update, then override, then an exception
 - [Phase 21]: 21-12: `dependabot.yml` opens grouped pull requests monthly for npm and GitHub Actions with a cooldown of 7 days; security updates come apart from them in a production and a development group, and Playwright comes alone. GitHub reads the file only after the merge (21-14)
+- [Phase 21]: 21-13: draft pull request #178 is open to `main` at a756013 with every check green, the audit gate, the dependency review and the title step included; CodeQL reports 0 open alerts on it, and it changes the line of each of the 11
+- [Phase 21]: 21-13: three timed runs of #178 reach `CI OK` in 202, 203 and 210 s with 418, 409 and 396 job-seconds (run 52163442162), against 1,214 s and 3,560 job-seconds before; the smoke run keeps its three widths
+- [Phase 21]: 21-13: the test-count baseline is 3,818 (2,941 Jest and 877 e2e)
 
 ### Pending Todos
 
@@ -200,8 +204,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T19:51:58.669Z
-Stopped at: Executing Phase 21: 21-01 to 21-12 done; 21-13 (draft pull request, timed runs) next
+Last session: 2026-12-27T20:12:11.937Z
+Stopped at: Phase 21: 21-01 to 21-13 done, draft pull request #178 green; code review next, then Tim merges, then 21-14
 Resume file: None
 
 ## Operator Next Steps
