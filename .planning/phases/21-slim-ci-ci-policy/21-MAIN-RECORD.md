@@ -28,6 +28,8 @@ Full suite record: run 52188086895 on 8fa447ee8d1417e43114cf4fc8daefa14cce90e4, 
 
 Docs-only fast path: pull request #181, run 52190807892, 39 s to CI OK; Classify changes, Dependency Review and CI OK ran, and the four heavy jobs were skipped
 
+Branch deletion (Tim, 2026-12-28 his time): "yes, push the two tags and delete all 36 branches", his whole reply to "May I push the tags `archive/ci/21-full-suite` and `archive/ci/21-red-smoke`, and then delete all 36 `ci/*` branches on GitHub?"
+
 ## The Merge Commit's CI
 
 | Job | Result | Duration |
@@ -133,6 +135,53 @@ Run 52188086895, "Full suite (all)", started by hand at 23:27:34Z and finished a
 | LCP element | AVIF 1600 | AVIF 1600 | AVIF 1600 | AVIF 1600 | AVIF 1600 |
 
 **What this doesn't show.** The large AVIF (`r004-011-1600.02d567de4f.avif`) won all five times, so the gate would have passed here without #180 as well. That it accepts the WebP preview is proven by the unit tests in `lib/__tests__/photo-lcp-gate.test.ts`, not by this run.
+
+## The ci/* Branches
+
+The 36 branches Tim was asked about, read from origin at 2026-12-27T23:53:50Z and again at 23:57:49Z with the same tips. None has an open pull request. "On main" means that the tip is an ancestor of `origin/main` at `8fa447ee8d1417e43114cf4fc8daefa14cce90e4`.
+
+A branch can be made again from its SHA: `git push origin SHA:refs/heads/ci/NAME`.
+
+| Branch | Full SHA | On main | Tag |
+|--------|----------|---------|-----|
+| ci/13-pw165 | cffcf99a9ba6928ddfba4ab3c0bd29e9120344be | yes | none |
+| ci/14-08 | 55160a4049d8ce3c2f193d199546746bb1b96c85 | yes | none |
+| ci/15-16 | 0b0660879ed760d14e40db9fde05a751b293f665 | yes | none |
+| ci/16-18 | e96f26675448e276e91ebbbbb643ba0121a5aea9 | yes | none |
+| ci/16-review-fixes | 285b6d5ac2918d49f496a5ca713d4ff148339136 | yes | none |
+| ci/17-15 | 038a4cbe0de01f2a257f5cbfc4cb1eef2eb655d9 | yes | none |
+| ci/17-review-fixes | 4d79f22e0654aa1963fdcbadf9b690ba566e6b28 | yes | none |
+| ci/18-01 | f93a8889e3a53f205c54ff73aa6b548cc0352ee9 | yes | none |
+| ci/18-04 | 48963a968e16bf242f15306b790665449fe8193d | yes | none |
+| ci/18-05 | c24568d4c7ff5df51c46bbab1b50bf8503987ef4 | yes | none |
+| ci/18-14 | 894435985ff4dc496ba12708f0cc6c9ceb4265be | yes | none |
+| ci/18-20 | e0c8e3ade7d2446125b1f95e78b873d2addf6a17 | yes | none |
+| ci/18-28 | fc16583135b56e440b3f16e8ed9af8ecf731a43c | yes | none |
+| ci/18-29 | b6939ea8ecd2f095f82f703a893b80bd0150e4af | yes | none |
+| ci/18-review-fixes | 3ffd31cf12965fc1b143032a9b1223f64c9ca9ec | yes | none |
+| ci/19-01 | 879571eef0506d1bf15af7e48cc42091413089c6 | yes | none |
+| ci/19-07 | db0804b67d0874f5398fb692f61e9acdd6cb2893 | yes | none |
+| ci/19-08 | dd5e6eb77268f7c6e52f3da08bbacc4b627b81e2 | yes | none |
+| ci/19-review-fixes | 5351b6e0c1a1a9cf185f8322efe583a381328be0 | yes | none |
+| ci/19.1-01 | 8d94a3ae60390a0d75ecf4a6c7d559e216f625cd | yes | none |
+| ci/19.1-03 | abead83d11759494d99a1b0679a208ad78449eda | yes | none |
+| ci/20-01 | 78c8a82972453a5ee9a8cf481e1e60ec3e2fc647 | yes | none |
+| ci/20-03 | 4d3d69e7b162b78f6cf0f160171749a112d0d7ae | yes | none |
+| ci/20-03b | 161f169e0adc63f57489c462f9f8013ec69149f9 | yes | none |
+| ci/20-04 | 706e8cc6d6d56a26474b97fc2d0ee0ef1eac4c95 | yes | none |
+| ci/20-05 | 7ba3b47043c6bc22d6bbbec38cdac1f7ee81c79c | yes | none |
+| ci/20-08 | 19d6bb7bfa63cf8dafef9445ed33ff773642b64f | yes | none |
+| ci/20-09 | 9272e16a1ccf65127213529563e9372896c85d8a | yes | none |
+| ci/20-10 | 411cae46e502c89e5cdedddf010c827289c0d83a | yes | none |
+| ci/20-validate | 9d46370b2b6bb977980e2beb193aaa63787be8ca | yes | none |
+| ci/21-final | a75601311f65cff9f9a49134751b1169db88c86f | yes | none |
+| ci/21-final-b | 3f5fce3d0f4b802d17588e92cd177dbc21aa3fd0 | yes | none |
+| ci/21-full-suite | aca667f11b588b3c04e2846128d6522146528855 | no | archive/ci/21-full-suite |
+| ci/21-precut | 1118af75406c9beb7eb4e26a343946113f19f442 | yes | none |
+| ci/21-red-smoke | 0dd05c8c9408baecf74760ef1fc8f26a739dcd47 | no | archive/ci/21-red-smoke |
+| ci/21-slim | ab60e235d8b8127c9e6da2e2e1fe334c25f90f71 | yes | none |
+
+The two tips that are not on `main` hold one throwaway commit each: `aca667f` started the full suite and the baseline workflow by push (21-04), and `0dd05c8` made one smoke test fail on purpose (21-10).
 
 ## Left for Tim
 
