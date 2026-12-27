@@ -77,6 +77,7 @@ Recent decisions affecting current work:
 ### Blockers/Concerns
 
 - [Milestone] Tim merges the v2.1 close PR #170 (draft) into `main` before the first v2.2 pull request (Phase 20's).
+- [Phase 20] The development-only npm advisories, fixed and left open, are listed in `.planning/phases/20-toolchain-baselines/20-ADVISORIES.md` (none left open on 2026-12-27). Phase 21's audit gate (CI-06) starts from that list.
 
 Carried from v2.1, with the phase that closes each:
 

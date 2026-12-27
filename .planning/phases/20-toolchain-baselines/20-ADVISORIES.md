@@ -9,6 +9,8 @@ Every advisory `npm audit` reports for this project sits below development tools
 - Tool: the bundled npm 11.21.3, `audit --json` and `audit --omit=dev --json`
 - All packages: 30 entries (25 moderate, 5 high, 0 low, 0 critical)
 - Production only: 0 entries
+- Jest tests before: 2914
+- Coverage files before: 174
 
 The 30 entries come from seven advisories in five packages. The other 25 entries (jest and its parts, test-exclude, babel-plugin-istanbul, jsdom, `@types/jsdom`, typescript-eslint and its parts) only carry one of these seven.
 
@@ -113,8 +115,29 @@ Versions that are nowhere in the tree any more (42). string-width-cjs, strip-ans
 
 ## Fixed
 
-filled by 20-05
+On 2026-12-27, in two commits: `cc11f92` (updates in range, lockfile only) and `1f0c61d` (five range-keyed overrides). No override had to be dropped.
+
+| Advisory | Package | Dependency path | Severity | Fixed by | The override can go when |
+|---|---|---|---|---|---|
+| GHSA-37g9-w4hg-h9qr | ws | jest-environment-jsdom > jsdom 26.1.0 > ws | high | update to 8.23.4 | no override |
+| GHSA-wp8c-jm64-5g84 | parse5 | jest-environment-jsdom > jsdom 26.1.0 > parse5; jest-environment-jsdom > @types/jsdom 21.1.7 > parse5 | high | overrides `parse5@^7.2.1` and `parse5@^7.0.0`, to 8.1.1 | jest-environment-jsdom moves to jsdom 27 or later |
+| GHSA-rfgr-cjwv-66j6 | semver | eslint-config-next > the four paths listed under "Before" | moderate | update to 6.3.2 | no override |
+| GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 | minimatch | eslint-config-next > typescript-eslint > @typescript-eslint/typescript-estree > minimatch | moderate | update of typescript-eslint to 8.76.0, which brings 11.0.19 | no override |
+| GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 | minimatch | jest > babel-plugin-istanbul > test-exclude > minimatch | moderate | override `minimatch@^10.2.2`, to 11.0.19 | test-exclude asks for minimatch 11.0.8 or later itself |
+| GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 | minimatch | jest > @jest/reporters, jest-config, jest-runtime > glob > minimatch; jest > babel-plugin-istanbul > test-exclude > glob > minimatch | moderate | the two glob overrides, whose glob 14.0.9 brings 11.0.19 | with the glob overrides |
+| GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c | glob | jest > @jest/reporters, jest-config, jest-runtime > glob | moderate | override `glob@^13.0.6`, to 14.0.9 | jest asks for glob 14.0.6 or later itself |
+| GHSA-3g3m-2fjr-6pw4 | glob | jest > babel-plugin-istanbul > test-exclude > glob | moderate | override `glob@^10.4.1`, to 14.0.9 | test-exclude asks for glob 14.0.6 or later itself |
+
+An override applies while the range the parent asks for overlaps the range in its key. Once the parent moves to a newer major, it no longer applies and the line can be deleted. Until then it holds the package at exactly the version named, so a later advisory against that version needs the line changed by hand.
+
+| State | All packages | Production only |
+|---|---|---|
+| Before | 30 entries (25 moderate, 5 high) | 0 |
+| After the updates | 22 entries (18 moderate, 4 high) | 0 |
+| After the overrides | 0 entries | 0 |
+
+The production tree is the same before and after: 459 lines with `ls --omit=dev --all --package-lock-only`, compared with the state after the Playwright bump. Jest runs the same 2914 tests and covers the same 174 files.
 
 ## Left open
 
-filled by 20-05
+None on 2026-12-27 at `1f0c61d`.
