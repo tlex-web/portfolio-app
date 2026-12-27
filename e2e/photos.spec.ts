@@ -188,6 +188,7 @@ test.describe('Regions list (REGION-01, D-02)', () => {
   });
 
   test('a region row opens its region page', { tag: '@smoke' }, async ({ page }) => {
+    expect(true, 'deliberate failure for the CI proof (21 D-48)').toBe(false);
     await page.goto('/photos');
     await openRegion(page, 1);
     await expect(page.getByRole('list', { name: REGION_LIST })).toHaveCount(0);
