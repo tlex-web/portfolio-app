@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 21
 current_phase_name: Slim CI & CI Policy
 status: executing
-stopped_at: "Executing Phase 21: 21-01 to 21-07 done; 21-08 (CodeQL, limit probe) next"
-last_updated: "2026-12-27T18:14:02.784Z"
+stopped_at: "Executing Phase 21: 21-01 to 21-08 done; 21-09 (the cut of ci.yml) next"
+last_updated: "2026-12-27T18:43:28.074Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 21 execution started
-state_head: 03e630dfac3d979c0ad98988105b71b4b8ea98eb
+state_head: 6b525a02e8357501e50c1b162cdf0533e037639f
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 24
-  completed_plans: 17
-  percent: 25
+  completed_plans: 18
+  percent: 26
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-27)
 ## Current Position
 
 Phase: 21 (Slim CI & CI Policy) — EXECUTING
-Plan: 8 of 14
+Plan: 9 of 14
 Status: In progress
 Last activity: 2026-12-27 — Phase 21 execution started
 
-Progress: [███░░░░░░░] 25%
+Progress: [███░░░░░░░] 26%
 
 ## Performance Metrics
 
@@ -62,6 +62,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 21 P02 | checkpoint | 1 tasks | 0 files |
 | Phase 21 P04 | 22 min | 2 tasks | 2 files |
 | Phase 21 P07 | 26 min | 3 tasks | 5 files |
+| Phase 21 P08 | 24 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -114,6 +115,8 @@ Recent decisions affecting current work:
 - [Phase 21]: 21-04: the changed baseline workflow is proven by run 52144188989 (70 pictures, 0 changed), and the old CI is green on the same code (run 52144189046); all gaps of `20-VALIDATION.md` are closed
 - [Phase 21]: 21-07: `check-ci-gate.mjs` has two new rules: `ci.yml` starts only on `push` and `pull_request` (rule 19, block map or flow form, no block list) and holds no `concurrency` key (rule 20); each of its 32 failure messages has a selftest case, proven by 36 mutations. Stated limit: an explicit `? concurrency` key gets past rule 20
 - [Phase 21]: 21-07: the `changes` job fails a pull request whose title holds a GitHub skip marker; the step has run only under a stub so far, and its first real run is the phase's own pull request. A title edited after the last run and a hand-written merge message stay open
+- [Phase 21]: 21-08: the code behind all 11 CodeQL alerts is rewritten and none is dismissed; whether they close shows only on `main` (21-14). The changed 404 test ran only in Chromium locally, so its Firefox and WebKit proof is the pre-cut run of 21-09 (WINDOWS.md row 8)
+- [Phase 21]: 21-08: the limit probe prints which request of its run got the 429 and the Retry-After value; it was tested against a local stub only, never against production
 
 ### Pending Todos
 
@@ -186,8 +189,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T18:14:02.581Z
-Stopped at: Executing Phase 21: 21-01 to 21-07 done; 21-08 (CodeQL, limit probe) next
+Last session: 2026-12-27T18:43:27.459Z
+Stopped at: Executing Phase 21: 21-01 to 21-08 done; 21-09 (the cut of ci.yml) next
 Resume file: None
 
 ## Operator Next Steps

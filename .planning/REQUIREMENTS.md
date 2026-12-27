@@ -34,7 +34,7 @@ Requirements for milestone v2.2 Survey Refinements. Each maps to exactly one roa
 ### Cleanup
 
 - [ ] **CLEAN-02**: The 11 open CodeQL alerts are fixed, or dismissed in GitHub with a recorded reason
-- [ ] **CLEAN-03**: The production limit probe prints which request got the 429 and its `Retry-After` value
+- [x] **CLEAN-03**: The production limit probe prints which request got the 429 and its `Retry-After` value
 - [ ] **CLEAN-04**: `e2e/photos-lightbox.spec.ts` is Prettier-clean
 - [x] **CLEAN-05**: The R3F `THREE.Clock` warning is re-checked upstream: gone after an upgrade, or kept with a recorded reason
 - [x] **CLEAN-06**: The unrun real-Safari Tab check in `WINDOWS.md` is run, or retired with Tim's recorded reason
@@ -126,7 +126,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PERF-03 | Phase 20 | Complete |
 | PERF-04 | Phase 20 | Complete |
 | CLEAN-02 | Phase 21 | Pending |
-| CLEAN-03 | Phase 21 | Pending |
+| CLEAN-03 | Phase 21 | Complete |
 | CLEAN-04 | Phase 23 | Pending |
 | CLEAN-05 | Phase 20 | Complete |
 | CLEAN-06 | Phase 20 | Complete |
