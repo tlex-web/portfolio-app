@@ -26,6 +26,8 @@ Second full suite start (Tim, 2026-12-28 his time): "merged #180, and yes to the
 
 Full suite record: run 52188086895 on 8fa447ee8d1417e43114cf4fc8daefa14cce90e4, chromium 804, firefox 712, webkit 710, Visual Regression PASS, photo 4156 ms, Home 3080 ms, 23 minutes
 
+Docs-only fast path: pull request #181, run 52190807892, 39 s to CI OK; Classify changes, Dependency Review and CI OK ran, and the four heavy jobs were skipped
+
 ## The Merge Commit's CI
 
 | Job | Result | Duration |
