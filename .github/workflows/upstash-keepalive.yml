@@ -2,18 +2,26 @@ name: Upstash keep-alive
 
 # Daily Upstash keep-alive and contact-limiter monitor (D-13, D-14).
 #
-# Upstash archives a free database after about 14 days without activity, and
-# the contact form's limiter fails closed in production (13-02): an archived or
-# unreachable database means every contact submission answers 503. This job
-# sends PING to the Upstash REST API once a day and fails loudly when Redis
-# does not answer PONG or the secrets are missing, so GitHub emails Tim within
-# a day. A visitor finding a broken form must not be the first signal.
+# Upstash deletes a free database after about 30 days without requests, with
+# warning emails after 15 and 22 days, and keeps a backup to restore from
+# (https://upstash.com/docs/redis/help/faq). The contact form's limiter fails
+# closed in production (13-02): a deleted or unreachable database means every
+# contact submission answers 503. This job writes one small key through the
+# Upstash REST API once a day and fails loudly when Redis does not answer OK or
+# the secrets are missing, so GitHub emails Tim within a day. A visitor finding
+# a broken form must not be the first signal.
 #
-# Command: PING with the repository secrets UPSTASH_REDIS_REST_URL and
-# UPSTASH_REDIS_REST_TOKEN (Tim's choice `ping-readonly`, 13-05). Whether a
-# PING counts as activity for the archival clock is not documented (research
-# assumption A8). If the database archives anyway, this job turns red and the
-# command switches to SET of a dedicated key with a full token.
+# Command: SET of the key `keepalive` to today's date, with the repository
+# secrets UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN. The token must be
+# the full one: a read-only token is refused, and the job turns red. The key
+# never expires, is overwritten every day and is outside the limiter's
+# `ratelimit:feedback` prefix.
+#
+# Why not PING: until 2026-12-23 this job sent PING with success every day
+# (`ping-readonly`, 13-05), and Upstash still removed the database by
+# 2026-12-24. Upstash does not document which commands count; a write is the
+# strongest signal there is. If the database goes away in spite of it, the next
+# step is a paid plan or another store, not another command.
 #
 # Scope and safety:
 #   - it runs only on its daily schedule and on manual dispatch, never on pull
@@ -46,7 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: PING Upstash Redis
+      - name: Write the keep-alive key
         env:
           URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
           TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
@@ -57,13 +65,13 @@ jobs:
             exit 1
           fi
           rc=0
-          body=$(curl -fsS --max-time 20 -H "Authorization: Bearer $TOKEN" "$URL/ping" 2>/dev/null) || rc=$?
+          body=$(curl -fsS --max-time 20 -H "Authorization: Bearer $TOKEN" "$URL/set/keepalive/$(date -u +%F)" 2>/dev/null) || rc=$?
           if [ "$rc" -ne 0 ]; then
-            echo "::error::Upstash REST call failed with curl exit $rc (6 or 7: unreachable, 22: HTTP error such as a rejected token or archived database, 28: timeout)"
+            echo "::error::Upstash REST call failed with curl exit $rc (6 or 7: unreachable or deleted database, 22: HTTP error such as a rejected or read-only token, 28: timeout)"
             exit 1
           fi
-          if ! printf '%s' "$body" | jq -e '.result == "PONG"' > /dev/null; then
-            echo "::error::Upstash did not answer PONG"
+          if ! printf '%s' "$body" | jq -e '.result == "OK"' > /dev/null; then
+            echo "::error::Upstash did not answer OK to the write"
             exit 1
           fi
-          echo "Upstash answered PONG"
+          echo "Upstash accepted the daily write"
