@@ -12,6 +12,7 @@ import path from 'node:path';
 import { trailProfiles } from '@/data/generated/trail-profiles';
 import { TrailsFile } from '@/data/schemas/trail';
 import { polylineLength } from '@/lib/trail-profile';
+import { isClientModule } from '../../e2e/helpers/client-module';
 
 const ROOT = process.cwd();
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -114,10 +115,6 @@ describe('RSC-only boundary', () => {
     return out;
   }
 
-  /** True when the first statement (after comments) is the client directive. */
-  const isClientModule = (text: string) =>
-    /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*['"]use client['"]/.test(text);
-
   test('no client module under app/, components/ or lib/ imports data/generated/trail-profiles', () => {
     const offenders = ['app', 'components', 'lib'].flatMap(sourceFiles).filter((f) => {
       const text = read(f);
@@ -130,6 +127,8 @@ describe('RSC-only boundary', () => {
     expect(isClientModule("'use client';\nimport x from 'y';")).toBe(true);
     expect(isClientModule('/** doc */\n"use client";')).toBe(true);
     expect(isClientModule("import x from 'y';\n'use client';")).toBe(false);
+    // A comment ends at its first closing mark, so the code between two comments counts.
+    expect(isClientModule('/* a */\nimport x from "y";\n/* b */\n"use client";')).toBe(false);
   });
 });
 

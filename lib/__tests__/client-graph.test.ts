@@ -31,6 +31,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { isClientModule } from '../../e2e/helpers/client-module';
 
 /**
  * Modules that must never reach the global-error client graph (repo-relative).
@@ -114,10 +115,6 @@ function resolve(fromFile: string, spec: string): string | null {
   }
   throw new Error(`client-graph: ${fromFile} imports '${spec}', which resolves to no file`);
 }
-
-/** True when the first statement (after comments) is the client directive. */
-export const isClientModule = (text: string) =>
-  /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*['"]use client['"]/.test(text);
 
 /** Every source file under `dir` (recursive, repo-relative, forward slashes). */
 function sourceFiles(dir: string): string[] {
@@ -210,6 +207,8 @@ describe('the graph of every client entry (16-REVIEW WR-04, T-16-36)', () => {
     expect(isClientModule("'use client';\nimport x from 'y';")).toBe(true);
     expect(isClientModule('/** doc */\n"use client";')).toBe(true);
     expect(isClientModule("import x from 'y';\n'use client';")).toBe(false);
+    // A comment ends at its first closing mark, so the code between two comments counts.
+    expect(isClientModule('/* a */\nimport x from "y";\n/* b */\n"use client";')).toBe(false);
   });
 
   it('no client entry reaches a server-only module', () => {
