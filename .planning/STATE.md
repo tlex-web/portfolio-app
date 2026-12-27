@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 21
 current_phase_name: Slim CI & CI Policy
 status: executing
-stopped_at: "Executing Phase 21: 21-01 to 21-08 done; 21-09 (the cut of ci.yml) next"
-last_updated: "2026-12-27T18:43:28.074Z"
+stopped_at: "Executing Phase 21: 21-01 to 21-09 done; 21-10 (the slim CI on GitHub) next"
+last_updated: "2026-12-27T19:21:46.912Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 21 execution started
-state_head: 6b525a02e8357501e50c1b162cdf0533e037639f
+state_head: b23f4cb90003fa82a43e33ee1bf3a1ed0d366e91
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 24
-  completed_plans: 18
-  percent: 26
+  completed_plans: 19
+  percent: 27
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-27)
 ## Current Position
 
 Phase: 21 (Slim CI & CI Policy) — EXECUTING
-Plan: 9 of 14
+Plan: 10 of 14
 Status: In progress
 Last activity: 2026-12-27 — Phase 21 execution started
 
-Progress: [███░░░░░░░] 26%
+Progress: [███░░░░░░░] 27%
 
 ## Performance Metrics
 
@@ -63,6 +63,7 @@ Progress: [███░░░░░░░] 26%
 | Phase 21 P04 | 22 min | 2 tasks | 2 files |
 | Phase 21 P07 | 26 min | 3 tasks | 5 files |
 | Phase 21 P08 | 24 min | 3 tasks | 9 files |
+| Phase 21 P09 | 31 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -117,6 +118,9 @@ Recent decisions affecting current work:
 - [Phase 21]: 21-07: the `changes` job fails a pull request whose title holds a GitHub skip marker; the step has run only under a stub so far, and its first real run is the phase's own pull request. A title edited after the last run and a hand-written merge message stay open
 - [Phase 21]: 21-08: the code behind all 11 CodeQL alerts is rewritten and none is dismissed; whether they close shows only on `main` (21-14). The changed 404 test ran only in Chromium locally, so its Firefox and WebKit proof is the pre-cut run of 21-09 (WINDOWS.md row 8)
 - [Phase 21]: 21-08: the limit probe prints which request of its run got the 429 and the Retry-After value; it was tested against a local stub only, never against production
+- [Phase 21]: 21-09: the last green run of the old pipeline is CI run 52154761687 on 1118af7 (chromium 804, firefox 712, webkit 710, Visual Regression PASS); it also proves the changed 404 test in Firefox and WebKit, so WINDOWS.md row 8 is closed
+- [Phase 21]: 21-09: `ci.yml` is cut in one commit (1a48f38) to changes, lint-and-typecheck, unit-tests, build-and-smoke, security-audit, dependency-review and ci-ok; `ci-ok.jq` accepts no skip it did not accept before, and lint fails when the smoke or budget step is lost or weakened
+- [Phase 21]: 21-09: scripts/README.md says how to free a stuck release; a re-run on `main` and a Force Promote both release to production, so Tim starts them or allows exactly that one
 
 ### Pending Todos
 
@@ -189,8 +193,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T18:43:27.459Z
-Stopped at: Executing Phase 21: 21-01 to 21-08 done; 21-09 (the cut of ci.yml) next
+Last session: 2026-12-27T19:21:46.658Z
+Stopped at: Executing Phase 21: 21-01 to 21-09 done; 21-10 (the slim CI on GitHub) next
 Resume file: None
 
 ## Operator Next Steps
