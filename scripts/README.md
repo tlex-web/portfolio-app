@@ -152,6 +152,7 @@ A new `ci.yml` job must join `ci-ok.needs` in the same commit. A new heavy job a
 - `test-count.mjs` (`guard:tests`, CI unit job): the test count may only go up; no skipped or focused tests.
 - `test-count.mjs --scan-only` (`guard:tests:scan`, last step of `npm run lint`): runs only the `.only(` / `.skip(` / `.fixme(` scan over `e2e/` and the unit-test folders, needs no Jest results, and closes the local gap where a focused or skipped e2e test failed only in CI; `guard:tests` in CI is unchanged.
 - `same-classnames.mjs`: proves a refactor left every `className` literal unchanged. A moved or renamed file is paired with its old path, and a run against a ref that compared no file fails.
+- `scripts/ci/check-client-js.mjs` (`budget:client-js`, CI build job): the raw byte sum of every `.js` file below `.next/static/chunks`, checked against the cap in `scripts/ci/client-js-budget.json` (the base plus its allowance lines). It exits 0 within the cap, 1 over it (the last line names the overage in bytes) and 2 when the chunks folder is missing or empty, the budget is missing or invalid, or an argument is wrong. `--report-only` prints the same report and exits 0 over the cap or without a budget file. It needs a build, so it is not part of `npm run lint`. Run `rm -rf .next/static` before a local build, because old chunks stay there and inflate the sum, and `git restore public/service-worker.js` after it. A local figure is information only: the Linux build in CI is the one that counts.
 
 ## Adding New Scripts
 

@@ -35,6 +35,7 @@ import sharp from 'sharp';
 import { evaluate, pickRun } from '../ci/check-visual-run.mjs';
 import { evaluateSnapshotChanges, snapshotDiffArgs } from '../ci/check-snapshot-commit.mjs';
 import { DOCS_ONLY_FILES, classify } from '../ci/classify-changes.mjs';
+import { evaluate as evaluateClientJs, walk as walkClientJs } from '../ci/check-client-js.mjs';
 import { boxes, checkMp4 } from './lib/mp4-boxes.mjs';
 import { extractRunBlock, runStep } from './lib/workflow-shell.mjs';
 import { LEGACY_DEAD_FILES, assertNoImporters, isLegacyDeadFile } from './lib/legacy-dead-files.mjs';
@@ -54,6 +55,7 @@ const CONTRAST = path.join(here, 'check-contrast.mjs');
 const IDENTITY = path.join(here, 'check-identity.mjs');
 const SERVED = path.join(here, 'check-served-images.mjs');
 const CI_GATE = path.join(here, 'check-ci-gate.mjs');
+const CLIENT_JS = path.join(repoRoot, 'scripts', 'ci', 'check-client-js.mjs');
 const cig = (name) => path.join(fixtures, 'ci-gate', name);
 const con = (name) => path.join(fixtures, 'contrast', name);
 const idf = (name) => path.join(fixtures, 'identity', name);
@@ -2016,6 +2018,42 @@ function jestTypeCheckCoverage() {
   }
 }
 
+// check-client-js.mjs (PERF-03): the chunk folders are built here, because a committed .js
+// fixture would change its size with the line endings of the checkout.
+const clientJsTempRoots = [];
+/** A budget of `bytes` in `files` files plus one allowance line per amount. */
+const clientJsBudget = (bytes, allowances = [], files = 2) => ({
+  base: { bytes, files, commit: 'abc1234', date: '2026-01-01', platform: 'selftest', runId: '1', method: 'selftest' },
+  perPhaseAllowanceBytes: 4096,
+  allowances: allowances.map((amount, i) => ({ phase: String(22 + i), bytes: amount, reason: 'selftest' })),
+});
+/**
+ * A temp root with chunks/ holding `sizes` ({ name: bytes }; null for no folder) and, when given,
+ * budget.json. Returns the arguments that point the check at both. Nested one level down so the
+ * cleanup loop's path.dirname removes the mkdtemp directory.
+ */
+function clientJsArgs(sizes, budget) {
+  const root = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-selftest-')), 'root');
+  clientJsTempRoots.push(root);
+  fs.mkdirSync(sizes ? path.join(root, 'chunks') : root, { recursive: true });
+  for (const [name, bytes] of Object.entries(sizes ?? {})) putFiles(root, { [`chunks/${name}`]: Buffer.alloc(bytes, 'x') });
+  if (budget) putFiles(root, { 'budget.json': JSON.stringify(budget) });
+  return ['--chunks', path.join(root, 'chunks'), '--budget', path.join(root, 'budget.json')];
+}
+/** 1,000 bytes of client JS in two files. */
+const CLIENT_JS_1000 = { 'a.js': 700, 'nested/b.js': 300 };
+/** Null when `fragments` start lines of `output` in this order and the last one starts its last line. */
+function linesInOrder(output, fragments) {
+  const lines = output.trimEnd().split(/\r?\n/).map((l) => l.trim());
+  let from = 0;
+  for (const fragment of fragments) {
+    const at = lines.findIndex((l, i) => i >= from && l.startsWith(fragment));
+    if (at === -1) return `no line starting "${fragment}" after line ${from}`;
+    from = at + 1;
+  }
+  return from === lines.length ? null : `"${lines.at(-1)}" follows the verdict`;
+}
+
 const cases = [
   {
     name: 'parity: good fixture passes',
@@ -2373,6 +2411,170 @@ const cases = [
     cwd: snapshotMergeRoot,
     expectExit: 0,
     expectOutput: ['snapshot-commit: OK (0 changed)'],
+  },
+  {
+    name: 'client-js: a sum below the cap passes and prints total, files, base, cap and verdict in order (PERF-03)',
+    guard: CLIENT_JS,
+    args: [],
+    setup: () => clientJsArgs(CLIENT_JS_1000, clientJsBudget(1200, [], 3)),
+    expectExit: 0,
+    check: (output) =>
+      expectEqual('first line', output.split(/\r?\n/)[0], 'client-js: 1000 bytes in 2 files') ??
+      linesInOrder(output, [
+        'client-js: 1000 bytes in 2 files',
+        '700 bytes',
+        '300 bytes',
+        'base: 1200 bytes in 3 files (commit abc1234), file count -1',
+        'cap: 1200 bytes',
+        'OK 200 bytes left under the cap',
+      ]),
+  },
+  {
+    name: 'client-js: a sum exactly at the cap passes with 0 bytes left',
+    guard: CLIENT_JS,
+    args: [],
+    setup: () => clientJsArgs(CLIENT_JS_1000, clientJsBudget(1000)),
+    expectExit: 0,
+    expectOutput: ['OK 0 bytes left under the cap'],
+  },
+  {
+    name: 'client-js: one byte over the cap fails and names the overage',
+    guard: CLIENT_JS,
+    args: [],
+    setup: () => clientJsArgs(CLIENT_JS_1000, clientJsBudget(999)),
+    expectExit: 1,
+    expectOutput: ['FAIL 1 bytes over the cap'],
+  },
+  {
+    name: 'client-js: two allowance lines raise the cap by their sum',
+    guard: CLIENT_JS,
+    args: [],
+    setup: () => clientJsArgs(CLIENT_JS_1000, clientJsBudget(900, [60, 50])),
+    expectExit: 0,
+    expectOutput: ['cap: 1010 bytes', 'OK 10 bytes left under the cap'],
+  },
+  {
+    name: 'client-js: the same files fail with only the first allowance line',
+    guard: CLIENT_JS,
+    args: [],
+    setup: () => clientJsArgs(CLIENT_JS_1000, clientJsBudget(900, [60])),
+    expectExit: 1,
+    expectOutput: ['cap: 960 bytes', 'FAIL 40 bytes over the cap'],
+  },
+  {
+    name: 'client-js: a missing chunks folder exits 2',
+    guard: CLIENT_JS,
+    args: [],
+    setup: () => clientJsArgs(null, clientJsBudget(1000)),
+    expectExit: 2,
+    expectOutput: ['ERROR', 'chunks'],
+  },
+  {
+    name: 'client-js: a missing chunks folder exits 2 with --report-only too',
+    guard: CLIENT_JS,
+    args: ['--report-only'],
+    setup: () => clientJsArgs(null, clientJsBudget(1000)),
+    expectExit: 2,
+    expectOutput: ['ERROR', 'chunks'],
+  },
+  {
+    name: 'client-js: a chunks folder without a .js file exits 2 even with --report-only',
+    guard: CLIENT_JS,
+    args: ['--report-only'],
+    setup: () => clientJsArgs({ 'a.css': 10 }, clientJsBudget(1000)),
+    expectExit: 2,
+    expectOutput: ['ERROR', 'no client JS'],
+  },
+  {
+    name: 'client-js: over the cap with --report-only exits 0 and still prints the overage',
+    guard: CLIENT_JS,
+    args: ['--report-only'],
+    setup: () => clientJsArgs(CLIENT_JS_1000, clientJsBudget(990)),
+    expectExit: 0,
+    expectOutput: ['FAIL 10 bytes over the cap'],
+  },
+  {
+    name: 'client-js: no budget file exits 2, after the measurement',
+    guard: CLIENT_JS,
+    args: [],
+    setup: () => clientJsArgs(CLIENT_JS_1000),
+    expectExit: 2,
+    expectOutput: ['client-js: 1000 bytes in 2 files', 'ERROR', 'budget.json'],
+  },
+  {
+    name: 'client-js: no budget file with --report-only exits 0 and says that no budget applies yet',
+    guard: CLIENT_JS,
+    args: ['--report-only'],
+    setup: () => clientJsArgs(CLIENT_JS_1000),
+    expectExit: 0,
+    expectOutput: ['client-js: 1000 bytes in 2 files', 'no budget applies yet'],
+  },
+  {
+    name: 'client-js: an invalid budget exits 2 even with --report-only',
+    guard: CLIENT_JS,
+    args: ['--report-only'],
+    setup: () => clientJsArgs(CLIENT_JS_1000, clientJsBudget(1000.5)),
+    expectExit: 2,
+    expectOutput: ['ERROR', 'base.bytes'],
+  },
+  {
+    name: 'client-js: a missing, negative, fractional or quoted number in any budget field is invalid',
+    fn: () => {
+      const fields = {
+        'base.bytes': (b, v) => (b.base.bytes = v),
+        'base.files': (b, v) => (b.base.files = v),
+        perPhaseAllowanceBytes: (b, v) => (b.perPhaseAllowanceBytes = v),
+        'allowances[1].bytes': (b, v) => (b.allowances[1].bytes = v),
+      };
+      const files = [{ name: 'a.js', bytes: 1 }];
+      for (const [field, set] of Object.entries(fields)) {
+        for (const value of [undefined, -1, 1.5, '4096']) {
+          const budget = clientJsBudget(1000, [1, 1]);
+          set(budget, value);
+          const v = evaluateClientJs(files, budget);
+          if (v.verdict !== 'invalid' || !v.problem.includes(field)) return `${field} = ${value}: ${JSON.stringify(v)}`;
+        }
+      }
+      for (const budget of [null, {}, { ...clientJsBudget(1000), allowances: undefined }]) {
+        const v = evaluateClientJs(files, budget);
+        if (v.verdict !== 'invalid') return `${JSON.stringify(budget)}: ${JSON.stringify(v)}`;
+      }
+      return null;
+    },
+  },
+  {
+    name: 'client-js: walk counts nested .js files and ignores .js.map and .css files',
+    fn: () => {
+      const [, dir] = clientJsArgs({ 'a.js': 5, 'a.js.map': 50, 'b.css': 60, 'app/deep/c.js': 7 });
+      const found = walkClientJs(dir).sort((a, b) => a.bytes - b.bytes);
+      return expectEqual('files', JSON.stringify(found), JSON.stringify([{ name: 'a.js', bytes: 5 }, { name: 'app/deep/c.js', bytes: 7 }]));
+    },
+  },
+  {
+    name: 'client-js: files are listed by size and then by name, whatever order they arrive in',
+    fn: () => {
+      const files = [{ name: 'a.js', bytes: 5 }, { name: 'c.js', bytes: 9 }, { name: 'B.js', bytes: 5 }, { name: 'b.js', bytes: 5 }];
+      const names = (list) => evaluateClientJs(list, clientJsBudget(100)).listing.map((f) => f.name).join(' ');
+      return (
+        expectEqual('as given', names(files), 'c.js B.js a.js b.js') ??
+        expectEqual('reversed', names([...files].reverse()), 'c.js B.js a.js b.js')
+      );
+    },
+  },
+  {
+    name: 'client-js: an unknown argument exits 2',
+    guard: CLIENT_JS,
+    args: ['--report-onyl'],
+    setup: () => clientJsArgs(CLIENT_JS_1000, clientJsBudget(1000)),
+    expectExit: 2,
+    expectOutput: ['unknown argument --report-onyl', 'usage:'],
+  },
+  {
+    name: 'client-js: a flag without its value exits 2',
+    guard: CLIENT_JS,
+    args: ['--budget', '--report-only'],
+    expectExit: 2,
+    expectOutput: ['--budget needs a value', 'usage:'],
   },
   {
     name: 'palette: semantic utilities, (c), the prompt glyph and a white utility at its ratchet pass',
@@ -4268,7 +4470,7 @@ function report(index, c, problems, output) {
   }
 }
 
-for (const file of [lowerUpdateBaseline, raiseUpdateBaseline, raisePaletteRatchet, lowerPaletteRatchet, pngIgnoredRoot, pngStrayRoot, classnamesMovedRoot, classnamesMovedChangedRoot, classnamesUnchangedRoot, snapshotMergeRoot, parityGoodRoot, parityBadRoot, parityNestedFloorRoot, parityUnflooredLineRoot, ciGateRenamedRoot, ciGateNoChangesNeedRoot, ciGateUnconditionedRoot, ciGatePathsIgnoreRoot, photoDataControlRoot, photoDataOffsetRoot, photoDataRomeRoot, photoDataHomeCauseRoot, photoDataGpsRoot, photoDataOffPlateRoot, photoDataAerialAltRoot, photoDataDjiGroundRoot, photoDataGroundSourceRoot, photoMapMissingRoot, photoMapOrphanRoot, photoMapDuplicateRoot, photoMapUnknownRegionRoot, photoMapUnknownPlateRoot, photoMapCountryRoot, photoMapMovedRoot, photoDeriveRoot, exifMappedRoot, exifUnmappedRoot, exifDuplicateRoot, terrainFixtureRoot, terrainLaeaRoot, terrainStripRoot, terrainStripBandRoot, terrainUnreadableRoot, terrainMissingRoot, terrainRemoveRoot, terrainDropCheckRoot, terrainDropWriteRoot, fetchOutRoot, ...ciGateTempRoots, ...telemetryTempRoots, ...privacyTempRoots]) {
+for (const file of [lowerUpdateBaseline, raiseUpdateBaseline, raisePaletteRatchet, lowerPaletteRatchet, pngIgnoredRoot, pngStrayRoot, classnamesMovedRoot, classnamesMovedChangedRoot, classnamesUnchangedRoot, snapshotMergeRoot, parityGoodRoot, parityBadRoot, parityNestedFloorRoot, parityUnflooredLineRoot, ciGateRenamedRoot, ciGateNoChangesNeedRoot, ciGateUnconditionedRoot, ciGatePathsIgnoreRoot, photoDataControlRoot, photoDataOffsetRoot, photoDataRomeRoot, photoDataHomeCauseRoot, photoDataGpsRoot, photoDataOffPlateRoot, photoDataAerialAltRoot, photoDataDjiGroundRoot, photoDataGroundSourceRoot, photoMapMissingRoot, photoMapOrphanRoot, photoMapDuplicateRoot, photoMapUnknownRegionRoot, photoMapUnknownPlateRoot, photoMapCountryRoot, photoMapMovedRoot, photoDeriveRoot, exifMappedRoot, exifUnmappedRoot, exifDuplicateRoot, terrainFixtureRoot, terrainLaeaRoot, terrainStripRoot, terrainStripBandRoot, terrainUnreadableRoot, terrainMissingRoot, terrainRemoveRoot, terrainDropCheckRoot, terrainDropWriteRoot, fetchOutRoot, ...ciGateTempRoots, ...clientJsTempRoots, ...telemetryTempRoots, ...privacyTempRoots]) {
   if (file) fs.rmSync(path.dirname(file), { recursive: true, force: true });
 }
 

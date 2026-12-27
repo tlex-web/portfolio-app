@@ -27,6 +27,7 @@
     "guard:tests": "node scripts/guards/test-count.mjs --jest jest-results.json",
     "guard:tests:scan": "node scripts/guards/test-count.mjs --scan-only",
     "guard:images": "node scripts/guards/check-served-images.mjs",
+    "budget:client-js": "node scripts/ci/check-client-js.mjs",
     "photos:exif": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/photos/extract-exif.mjs",
     "photos:derive": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/photos/build-derivatives.mjs",
     "photos:build": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/photos/build-photo-data.mjs",
