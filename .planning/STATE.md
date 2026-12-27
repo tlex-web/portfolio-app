@@ -5,11 +5,11 @@ milestone_name: Survey Refinements
 current_phase: 21
 current_phase_name: Slim CI & CI Policy
 status: executing
-stopped_at: "Phase 21: 21-01 to 21-13 done, draft pull request #178 green; code review next, then Tim merges, then 21-14"
-last_updated: "2026-12-27T20:12:12.149Z"
+stopped_at: "Phase 21: 21-01 to 21-13 done, #178 is a draft; review warnings fixed locally; waiting for Tim's answer on CR-01 (A, B or C), then push, his merge, then 21-14"
+last_updated: "2026-12-27T20:44:40.002Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 21 execution started
-state_head: 81bbf732a99ded095a4a601b639857d0dc19059b
+state_head: 4eb5c365c808de0a10454f43cd048c10ca554203
 progress:
   total_phases: 6
   completed_phases: 1
@@ -151,6 +151,7 @@ Carried from v2.1, with the phase that closes each:
 - [Phase 19] Redo the drone-loop transfer projection from 2027-01-19, 30 days after the region pages went live. Today it rests on 0 recorded `/photos` views, so only the figure of 14,925 plays to 50 GB is meaningful. Also open: whether Vercel Analytics records `/photos` visits at all, and whether Firefox asks for the film again on each pass (`19-TRANSFER.md`). (VIDEO-05, Phase 25)
 - [Phase 16] WR-05's BEV scale assertion has not run against a live tile yet; it runs on the next `terrain:fetch:bev`.
 - [Milestone] No commit on `main` has had a failed `CI OK` since the production gate exists, so a red one being held back has not been observed. A pending one was held for 22 minutes on 2026-12-20. (CI-02 in Phase 21 observes the hold on its own merge commit.)
+- [Phase 21 review] CR-01 waits for Tim's decision, and #178 must not be merged before it: a docs-only merge on `main` gets a green `CI OK` without checks, also on top of a red merge commit, and would release the held code. Asked on 2026-12-27, not answered yet: A (recommended) every push to `main` runs all checks and the fast path stays for docs-only pull requests; B the fast path stays on `main` only on top of a green commit; C only a README warning. He chose the fast path himself in Phase 13 (D-08). With the change also close the `defaults: run: shell:` gap of `21-REVIEW-FIX.md`, prove it on `ci/21-final-b`, then push the phase branch; the local commits after a756013 are not pushed yet.
 
 ### Quick Tasks Completed
 
@@ -204,9 +205,9 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T20:12:11.937Z
-Stopped at: Phase 21: 21-01 to 21-13 done, draft pull request #178 green; code review next, then Tim merges, then 21-14
-Resume file: None
+Last session: 2026-12-27T20:44:39.382Z
+Stopped at: Phase 21: 21-01 to 21-13 done, #178 is a draft; review warnings fixed locally; waiting for Tim's answer on CR-01 (A, B or C), then push, his merge, then 21-14
+Resume file: .planning/phases/21-slim-ci-ci-policy/21-REVIEW.md
 
 ## Operator Next Steps
 
