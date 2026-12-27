@@ -308,6 +308,8 @@ const classifyBlock = () => extractRunBlock(CI_YML, { name: 'Classify the diff' 
 const REPO_SLUG = 'octo/site';
 const HEAD_SHA = '1234567890abcdef1234567890abcdef12345678';
 const BASE_SHA = 'abcdef1234567890abcdef1234567890abcdef12';
+/** What the classify step gets on a pull request. */
+const PULL_REQUEST_ENV = { GH_TOKEN: 'dummy', REPO: REPO_SLUG, EVENT: 'pull_request', REF: 'refs/pull/41/merge', BASE: BASE_SHA, HEAD: HEAD_SHA };
 const tail = (r) => `(exit ${r.status}; stdout ${JSON.stringify(r.stdout.trim())}; stderr ${JSON.stringify(r.stderr.trim())}; calls ${JSON.stringify(r.calls)})`;
 /** `${problemsOf(problems)} ${tail(r)}` when there are problems, else null. */
 const withTail = (problems, r) => (problems.length === 0 ? null : `${problems.join('; ')} ${tail(r)}`);
@@ -323,19 +325,21 @@ const firstProblem = (items, fn) => {
 
 /**
  * The classify step with a canned compare body (and, when given, a separate one for a
- * compare against main); null when it exits 0 with GITHUB_OUTPUT exactly docs_only=<expected>.
+ * compare against main); null when it exits 0 with GITHUB_OUTPUT exactly docs_only=<expected>
+ * (and, when given, with exactly the gh calls `calls` and the stdout `log`).
  */
-function changesCase(compare, expected, { env = {}, calls, compareMain } = {}) {
+function changesCase(compare, expected, { env = {}, calls, compareMain, log } = {}) {
   const r = runStep(classifyBlock(), {
     cwd: repoRoot,
     compare,
     compareMain,
-    env: { GH_TOKEN: 'dummy', REPO: REPO_SLUG, EVENT: 'pull_request', BASE: BASE_SHA, HEAD: HEAD_SHA, ...env },
+    env: { ...PULL_REQUEST_ENV, ...env },
   });
   const problems = [];
   if (r.status !== 0) problems.push(`expected exit 0, got ${r.status}`);
   if (r.output !== `docs_only=${expected}\n`) problems.push(`GITHUB_OUTPUT is ${JSON.stringify(r.output)}, expected docs_only=${expected}`);
   if (calls && JSON.stringify(r.calls) !== JSON.stringify(calls)) problems.push(`gh calls ${JSON.stringify(r.calls)}, expected ${JSON.stringify(calls)}`);
+  if (log !== undefined && r.stdout.replace(/\r/g, '') !== log) problems.push(`stdout is not ${JSON.stringify(log)}`);
   return withTail(problems, r);
 }
 const filesOf = (...names) => ({ files: names.map((filename) => (typeof filename === 'string' ? { filename } : filename)) });
@@ -394,12 +398,35 @@ const WORKFLOW_SHELL_CASES = [
       }),
   },
   {
-    name: 'workflow-shell changes: a push to main still compares the previous tip with HEAD',
+    // Vercel releases what a green CI OK on main covers, so no push there may skip the checks.
+    name: 'workflow-shell changes: a docs-only push to main runs every check, says so and makes no compare call (21 CR-01)',
     fn: () =>
-      changesCase(filesOf('README.md'), 'true', {
+      changesCase(filesOf('.planning/STATE.md'), 'false', {
         env: { EVENT: 'push', REF: 'refs/heads/main', BASE: BASE_SHA },
-        compareMain: filesOf('lib/site.ts'),
-        calls: [`gh api repos/${REPO_SLUG}/compare/${BASE_SHA}...${HEAD_SHA}`],
+        calls: [],
+        log: 'A push to main runs all checks.\n',
+      }),
+  },
+  {
+    name: 'workflow-shell changes: a push to main with code, or without a base commit, runs every check without a compare call (21 CR-01)',
+    fn: () =>
+      firstProblem([BASE_SHA, '0'.repeat(40), ''], (base) => {
+        const error = changesCase(filesOf('lib/site.ts'), 'false', { env: { EVENT: 'push', REF: 'refs/heads/main', BASE: base }, calls: [] });
+        return error && `base ${JSON.stringify(base)}: ${error}`;
+      }),
+  },
+  {
+    name: 'workflow-shell changes: a docs-only pull request still takes the fast path (21 CR-01)',
+    fn: () =>
+      changesCase(filesOf('.planning/STATE.md'), 'true', { calls: [`gh api repos/${REPO_SLUG}/compare/${BASE_SHA}...${HEAD_SHA}`] }),
+  },
+  {
+    name: 'workflow-shell changes: a docs-only push to a ci/ branch still takes the fast path (21 CR-01)',
+    fn: () =>
+      changesCase(filesOf('lib/site.ts'), 'true', {
+        env: { EVENT: 'push', REF: 'refs/heads/ci/21-proof-docs', BASE: BASE_SHA },
+        compareMain: filesOf('.planning/STATE.md'),
+        calls: [`gh api repos/${REPO_SLUG}/compare/main...${HEAD_SHA}`],
       }),
   },
   {
@@ -419,7 +446,7 @@ const WORKFLOW_SHELL_CASES = [
   {
     name: 'workflow-shell changes: a failing compare call gives docs_only=false, exit 0 and the ::warning:: line',
     fn: () => {
-      const r = runStep(classifyBlock(), { cwd: repoRoot, env: { GH_TOKEN: 'dummy', REPO: REPO_SLUG, EVENT: 'pull_request', BASE: BASE_SHA, HEAD: HEAD_SHA, STUB_COMPARE_FAIL: '1' } });
+      const r = runStep(classifyBlock(), { cwd: repoRoot, env: { ...PULL_REQUEST_ENV, STUB_COMPARE_FAIL: '1' } });
       const problems = [];
       if (r.status !== 0) problems.push(`expected exit 0, got ${r.status}`);
       if (r.output !== 'docs_only=false\n') problems.push(`GITHUB_OUTPUT is ${JSON.stringify(r.output)}`);

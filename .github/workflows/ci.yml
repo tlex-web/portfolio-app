@@ -19,7 +19,8 @@ jobs:
   # != 'true'`, and scripts/ci/ci-ok.jq accepts their skips only when this job
   # succeeded with docs_only "true". Anything it cannot classify (no base, a
   # failed compare call, an empty or 300-file list, any path outside the D-09
-  # list in scripts/ci/classify-changes.mjs) runs the full CI. The fast path
+  # list in scripts/ci/classify-changes.mjs) runs the full CI, and so does every
+  # push to main, because CI OK there releases to production. The fast path
   # must live here, never in a workflow-level paths filter: a workflow skipped
   # that way leaves the required check pending (check-ci-gate.mjs enforces it).
   changes:
@@ -54,6 +55,14 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
+          # A green CI OK on main releases that commit with everything below it,
+          # and the run of the merge before may have failed although its pull
+          # request was green. So no push to main skips a check, whatever it holds.
+          if [ "$REF" = refs/heads/main ]; then
+            echo "A push to main runs all checks."
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # An empty or all-zero base (a new branch) leaves nothing to compare.
           if [ -z "$BASE" ] || [ -z "${BASE//0/}" ]; then
             echo "No base commit to compare against; running the full CI."
@@ -62,10 +71,8 @@ jobs:
           fi
           # The previous tip covers only this push: a docs-only commit on top of
           # a failed or cancelled code push would skip the heavy jobs over
-          # untested code. So a push to any branch but main compares with its
-          # merge-base with main. main keeps the previous tip, because main
-          # moves only by merged PRs that CI OK gated.
-          if [ "$EVENT" = push ] && [ "$REF" != refs/heads/main ]; then BASE=main; fi
+          # untested code. So a push compares with its merge-base with main.
+          if [ "$EVENT" = push ]; then BASE=main; fi
           compare="$RUNNER_TEMP/compare.json"
           if ! gh api "repos/$REPO/compare/$BASE...$HEAD" > "$compare"; then
             echo "::warning::The compare call for $BASE...$HEAD failed; running the full CI."

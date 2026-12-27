@@ -13,7 +13,8 @@
  *   - any path outside the list. There is no extension rule: the READMEs
  *     under scripts/guards/__selftest__/ are guard fixtures, so code.
  * The caller passes the old name of every renamed file as well, so a move
- * from lib/ into .planning/ still counts as a code change.
+ * from lib/ into .planning/ still counts as a code change. It doesn't ask for a
+ * push to main, which always runs the full CI.
  *
  * Usage (CLI):
  *   <newline-separated paths> | node scripts/ci/classify-changes.mjs [--truncated]

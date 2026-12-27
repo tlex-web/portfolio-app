@@ -164,7 +164,7 @@ When adding pages or critical flows:
 - `.github/workflows/full-suite.yml` ("Full suite", started by hand): e2e tests in Chromium, Firefox and WebKit, visual regression and the performance budgets. It isn't part of `CI OK`
 - `.github/workflows/visual-baselines.yml` (started by hand): takes new screenshot baselines
 - CI uploads the Playwright report only when Build and Smoke fails, and keeps it for 14 days. The build itself isn't uploaded
-- A diff that touches only `.planning/` and the docs files listed in `scripts/ci/classify-changes.mjs` skips the heavy jobs
+- A diff that touches only `.planning/` and the docs files listed in `scripts/ci/classify-changes.mjs` skips the heavy jobs on a pull request or a `ci/` branch. A push to `main` always runs them
 
 **Dependabot Configuration**
 - `.github/dependabot.yml`: version updates for npm and GitHub Actions once a month, on the first. A version has to be out for 7 days first
