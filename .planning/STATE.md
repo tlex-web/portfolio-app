@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 20
 current_phase_name: Toolchain & Baselines
 status: executing
-stopped_at: Completed 20-05-PLAN.md
-last_updated: "2026-12-27T01:00:23.701Z"
+stopped_at: Completed 20-06-PLAN.md
+last_updated: "2026-12-27T01:08:21.785Z"
 last_activity: 2026-12-26
 last_activity_desc: Phase 20 execution started
-state_head: 39cd9f6d6dd7773c687bc50b10291e32b99f2e35
+state_head: a99f542c02cf88d147e136fa46c893d342e83cb1
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 10
-  completed_plans: 5
-  percent: 8
+  completed_plans: 6
+  percent: 10
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-26)
 ## Current Position
 
 Phase: 20 (Toolchain & Baselines) — EXECUTING
-Plan: 6 of 10
+Plan: 7 of 10
 Status: In progress
 Last activity: 2026-12-26 — Phase 20 execution started
 
-Progress: [█░░░░░░░░░] 8%
+Progress: [█░░░░░░░░░] 10%
 
 ## Performance Metrics
 
@@ -50,6 +50,7 @@ Progress: [█░░░░░░░░░] 8%
 | Phase 20 P03 | 69 min | 2 tasks | 71 files |
 | Phase 20 P04 | 19 min | 2 tasks | 4 files |
 | Phase 20 P05 | 33 min | 3 tasks | 4 files |
+| Phase 20 P06 | 7 min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -72,6 +73,9 @@ Recent decisions affecting current work:
 - [Phase 20]: 20-04: no test keeps the @firefox-43967 tag; all five pass in Firefox on Playwright 1.66.1 (CI run 52029448510 on ci/20-04, 712 Firefox tests), and FIREFOX_ONLY_TAGS and FIREFOX_INVERT are gone
 - [Phase 20]: 20-05: all seven development-only advisories are fixed (npm audit 30 to 0, production stays 0), two by updates in range (ws, semver) and five by range-keyed overrides for glob, minimatch and parse5; none had to be dropped (CI run 52032331565 on ci/20-05)
 - [Phase 20]: 20-05: jsdom 26 runs on parse5 8.1.1 on Node 24.24.0 in CI, with the same 2914 Jest tests and 174 covered files as before
+- [Phase 20]: 20-06: the THREE.Clock warning is kept: React Three Fiber 9.8.2 still creates a Clock per canvas and only the v10 beta drops it (pmndrs/react-three-fiber#3741); re-check when 10.0.0 is stable with a React 19.3 peer range
+- [Phase 20]: 20-06: the Home and default meta description is Tim's approved Alps-wide text (D-27), pinned word for word in lib/__tests__/metadata.test.ts
+- [Phase 20]: 20-06: WINDOWS.md row 3 (real-Safari Tab check) is waived with Tim's approved reason (D-31); the ledger has no open row
 
 ### Pending Todos
 
@@ -141,8 +145,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T01:00:23.666Z
-Stopped at: Completed 20-05-PLAN.md
+Last session: 2026-12-27T01:08:21.749Z
+Stopped at: Completed 20-06-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
