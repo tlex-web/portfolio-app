@@ -1,27 +1,27 @@
 version: 2
 updates:
-  # Enable version updates for npm
+  # Version updates for npm, on the first of each month. Security updates follow
+  # GitHub's alerts instead: the schedule and the cooldown don't apply to them.
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
+      interval: "monthly"
+    # A version has to be out for this many days before it is proposed.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
     versioning-strategy: increase
     commit-message:
       prefix: "chore(deps)"
       prefix-development: "chore(deps-dev)"
-      include: "scope"
     labels:
       - "dependencies"
       - "automated"
-    reviewers:
-      - "tlex-web"
     assignees:
       - "tlex-web"
     # Group minor and patch updates together. A dependency goes in the first
-    # group it matches, so tailwind comes first.
+    # group it matches, so tailwind comes first. @playwright/test is in no group;
+    # development-dependencies says why.
     groups:
       # tailwindcss is a dev dependency and @tailwindcss/postcss a production one,
       # and the two versions must move together. No dependency-type and no
@@ -31,6 +31,8 @@ updates:
         patterns:
           - "tailwindcss"
           - "@tailwindcss/postcss"
+      # Tools that never reach a visitor, so they are reviewed apart from what
+      # ships. A major matches no group here and opens on its own.
       development-dependencies:
         dependency-type: "development"
         update-types:
@@ -40,10 +42,11 @@ updates:
           - "tailwindcss"
           - "@tailwindcss/postcss"
           # Playwright opens on its own: the parity guard requires the
-          # mcr.microsoft.com/playwright:vX.Y.Z-noble tags in ci.yml and
-          # visual-baselines.yml to equal the lockfile version, so a lone bump
-          # is red until those tags change in the same PR.
+          # mcr.microsoft.com/playwright:vX.Y.Z-noble tags in ci.yml,
+          # full-suite.yml and visual-baselines.yml to equal the lockfile
+          # version, so a lone bump is red until those tags change in the same PR.
           - "@playwright/test"
+      # What the site ships. Majors open on their own here too.
       production-dependencies:
         dependency-type: "production"
         update-types:
@@ -52,6 +55,20 @@ updates:
         exclude-patterns:
           - "tailwindcss"
           - "@tailwindcss/postcss"
+          - "@playwright/test"
+      # Security updates get two groups, because a broken development fix must
+      # not hold up a production fix. No update-types: a fix may be a major.
+      production-security:
+        applies-to: security-updates
+        dependency-type: "production"
+        exclude-patterns:
+          - "@playwright/test"
+      # The other half of the pair above: fixes for development tools.
+      development-security:
+        applies-to: security-updates
+        dependency-type: "development"
+        exclude-patterns:
+          - "@playwright/test"
     # Ignore specific packages if needed
     ignore:
       # Major version updates for these packages require manual review
@@ -71,16 +88,21 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
 
-  # Enable version updates for GitHub Actions
+  # Version updates for GitHub Actions, on the same day as npm
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
+      interval: "monthly"
+    # The semver-*-days keys don't work for Actions, only default-days does.
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "ci"
-      include: "scope"
     labels:
       - "github-actions"
       - "automated"
+    # Every action in one PR, majors included: there are only a few of them.
+    groups:
+      github-actions:
+        patterns:
+          - "*"

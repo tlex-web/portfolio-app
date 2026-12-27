@@ -167,8 +167,10 @@ When adding pages or critical flows:
 - A diff that touches only `.planning/` and the docs files listed in `scripts/ci/classify-changes.mjs` skips the heavy jobs
 
 **Dependabot Configuration**
-- `.github/dependabot.yml`: Weekly dependency updates on Mondays
-- Groups minor/patch updates together
+- `.github/dependabot.yml`: version updates for npm and GitHub Actions once a month, on the first. A version has to be out for 7 days first
+- npm minor and patch updates come in the groups `development-dependencies` and `production-dependencies`. `tailwindcss` and `@tailwindcss/postcss` share the group `tailwind`, majors included. All GitHub Actions updates share the group `github-actions`
+- Security updates come at once, without the schedule or the 7 days, in their own groups `production-security` and `development-security`
+- `@playwright/test` is in no group and comes alone: its container tags in the workflow files have to change in the same pull request
 - Ignores major version updates for Next.js, React (requires manual review)
 - Auto-labels PRs with `dependencies`, `automated`
 
