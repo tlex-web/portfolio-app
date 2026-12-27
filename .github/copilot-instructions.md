@@ -39,7 +39,10 @@ npm run build        # Production build
 - Tests live in `e2e/` directory with `*.spec.ts` pattern
 - Test critical user flows: navigation, gallery interactions, form submissions, project browsing
 - Run locally with `npm run test:e2e` (auto-starts dev server)
-- CI runs e2e tests on Chromium, Firefox, and WebKit
+- On every pull request and every push to `main`, CI runs only the smoke suite: the tests tagged `{ tag: '@smoke' }`, in Chromium
+- The whole suite in Chromium, Firefox and WebKit runs by hand, in the workflow "Full suite" (`.github/workflows/full-suite.yml`); `scripts/README.md` says when
+- Smoke suite against the dev server: `npx playwright test --project=smoke`
+- Smoke suite as in CI: `npm run build`, then `CI=1 PW_PREBUILT=1 npx playwright test --project=smoke --fail-on-flaky-tests` with port 3000 free, then `git restore public/service-worker.js`
 
 **When to Run Tests**
 - After editing forms, API routes, or validation logic
@@ -156,11 +159,12 @@ When adding pages or critical flows:
 ## Continuous Integration
 
 **GitHub Actions Workflows**
-- `.github/workflows/ci.yml`: Runs lint, type-check, unit tests, e2e tests, and build
-- Separate jobs for: linting, unit tests, e2e tests, build, security audit, dependency review
-- E2e tests run on Chrome, Firefox, and Safari (WebKit)
-- Build artifacts uploaded for 7 days
-- Playwright reports uploaded on test failure
+- `.github/workflows/ci.yml`: runs on every pull request and on pushes to `main`, `develop` and `ci/**`. Jobs: Classify changes, Lint and Type Check, Unit Tests, Build and Smoke, Security Audit, Dependency Review (pull requests only) and `CI OK`, the only required check
+- Build and Smoke (`build-and-smoke`): one production build, the client-JS budget, then the Chromium smoke suite against that build
+- `.github/workflows/full-suite.yml` ("Full suite", started by hand): e2e tests in Chromium, Firefox and WebKit, visual regression and the performance budgets. It isn't part of `CI OK`
+- `.github/workflows/visual-baselines.yml` (started by hand): takes new screenshot baselines
+- CI uploads the Playwright report only when Build and Smoke fails, and keeps it for 14 days. The build itself isn't uploaded
+- A diff that touches only `.planning/` and the docs files listed in `scripts/ci/classify-changes.mjs` skips the heavy jobs
 
 **Dependabot Configuration**
 - `.github/dependabot.yml`: Weekly dependency updates on Mondays
@@ -199,9 +203,9 @@ Set in Vercel dashboard (not in repo):
 
 ### Deployment Process
 1. **Push to GitHub**: Code in `main` branch triggers deployment
-2. **GitHub Actions CI**: Runs lint, type-check, tests (must pass)
-3. **Vercel Build**: Auto-triggered after CI passes
-4. **Deploy**: Live at `https://www.tlui.de`
+2. **GitHub Actions CI**: Runs lint, type-check, unit tests, one build and the smoke suite; `CI OK` must pass
+3. **Vercel Build**: Starts with the push, but production waits for the `CI OK` of the merge commit
+4. **Deploy**: Live at `https://www.tlui.de`. If a release hangs, follow the steps for it in `scripts/README.md`
 
 ### Performance Notes
 - Three.js/WebGL works on Vercel Edge with client-side rendering
