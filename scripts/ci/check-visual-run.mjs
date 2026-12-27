@@ -1,20 +1,25 @@
 #!/usr/bin/env node
 
 /**
- * CI helper: reports the result of the CI "Visual Regression" job for a commit
+ * CI helper: reports the result of the "Visual Regression" job for a commit
  *
  * Reads the public GitHub REST API (no dependencies, Node 24 global fetch).
- * Used by the zero-diff gate in e2e/visual/README.md: after Tim pushes a
- * commit to a ci/07-NN branch, the executor runs this to learn whether the
- * pixel comparison passed.
+ * Used by the zero-diff gate in e2e/visual/README.md: the commit is pushed to a
+ * new ci/** branch, "Full suite" is started on that branch with part visual,
+ * and this script tells whether the pixel comparison passed.
+ *
+ * "Full suite" can run in parts (D-20), so the newest run that did not skip the
+ * job decides: a later e2e or perf run on the same commit changes nothing.
  *
  * Usage:
  *   node scripts/ci/check-visual-run.mjs [--sha <sha>] [--job "Visual Regression"]
- *     [--workflow CI] [--wait <minutes>]
+ *     [--workflow <file>] [--wait <minutes>]
  *
  *   --sha       commit to check (default: git rev-parse HEAD)
  *   --job       job name inside the workflow run (default "Visual Regression")
- *   --workflow  workflow name (default "CI")
+ *   --workflow  file name of the workflow (default "full-suite.yml"); a commit
+ *               from before Phase 21 was compared by CI, so read it with
+ *               --workflow ci.yml
  *   --wait      minutes to keep polling (every 60 s) while the job is pending
  *               or missing (default 0: check once)
  *
@@ -34,16 +39,15 @@ import { fileURLToPath } from 'url';
 
 const POLL_MS = 60_000;
 
-/** Newest run of the named workflow (by created_at, then id), or null. */
-export function pickRun(runs, workflow) {
-  const matching = (runs ?? []).filter((r) => r && r.name === workflow);
-  if (matching.length === 0) return null;
-  return matching.reduce((newest, r) => {
-    const a = Date.parse(newest.created_at ?? '') || 0;
-    const b = Date.parse(r.created_at ?? '') || 0;
-    if (b !== a) return b > a ? r : newest;
-    return (r.id ?? 0) > (newest.id ?? 0) ? r : newest;
-  });
+/**
+ * The runs of one workflow file, newest first (by created_at, then id). The file
+ * is matched by `path`: `name` holds the run name once a workflow sets run-name.
+ */
+export function runsOf(runs, workflow) {
+  const time = (r) => Date.parse(r.created_at ?? '') || 0;
+  return (runs ?? [])
+    .filter((r) => String(r?.path ?? '').split('@')[0] === `.github/workflows/${workflow}`)
+    .sort((a, b) => time(b) - time(a) || (b.id ?? 0) - (a.id ?? 0));
 }
 
 /** The job with the exact name in a run's job list, or null. */
@@ -52,25 +56,55 @@ export function pickJob(jobs, job) {
 }
 
 /**
- * Pure outcome of a check.
- * @param runs  `workflow_runs` from GET /actions/runs?head_sha=<sha>
- * @param jobs  `jobs` of the newest run of `workflow` (ignored when there is none)
- * @returns 'pass' | 'fail' | 'pending' | 'missing'
+ * What one run says about the job.
+ * @param jobs  `jobs` of that run
+ * @returns 'pass' | 'fail' | 'pending' | 'missing' | 'skipped'
  */
-export function evaluate(runs, jobs, { workflow, job }) {
-  const run = pickRun(runs, workflow);
-  if (!run) return 'missing';
+export function judgeRun(run, jobs, job) {
   const found = pickJob(jobs, job);
   if (!found) {
     // Jobs are created as the run starts; a finished run without the job never had it.
     return run.status === 'completed' ? 'missing' : 'pending';
   }
   if (found.status !== 'completed') return 'pending';
+  if (found.conclusion === 'skipped') return 'skipped';
   return found.conclusion === 'success' ? 'pass' : 'fail';
 }
 
+/**
+ * Outcome of a check: the newest run that did not skip the job decides.
+ * @param runs    `workflow_runs` from GET /actions/runs?head_sha=<sha>
+ * @param jobsOf  (run) => its `jobs`, may be async; not asked about any run
+ *                older than the one that decides
+ * @returns { outcome: 'pass' | 'fail' | 'pending' | 'missing', run, found }
+ */
+export async function evaluate(runs, jobsOf, { workflow, job }) {
+  for (const run of runsOf(runs, workflow)) {
+    const jobs = await jobsOf(run);
+    const outcome = judgeRun(run, jobs, job);
+    if (outcome !== 'skipped') return { outcome, run, found: pickJob(jobs, job) };
+  }
+  return { outcome: 'missing', run: null, found: null };
+}
+
+/**
+ * A `jobsOf` that remembers the answer of a finished run that skipped `job`, so
+ * --wait spends no request a minute on it. A re-run counts up `run_attempt` and
+ * is asked again.
+ */
+export function rememberSkipped(fetchJobs, job) {
+  const known = new Map();
+  return async (run) => {
+    const key = `${run.id}/${run.run_attempt}`;
+    if (known.has(key)) return known.get(key);
+    const jobs = await fetchJobs(run);
+    if (run.status === 'completed' && judgeRun(run, jobs, job) === 'skipped') known.set(key, jobs);
+    return jobs;
+  };
+}
+
 function parseArgs(argv) {
-  const args = { sha: null, job: 'Visual Regression', workflow: 'CI', wait: 0 };
+  const args = { sha: null, job: 'Visual Regression', workflow: 'full-suite.yml', wait: 0 };
   const valued = { '--sha': 'sha', '--job': 'job', '--workflow': 'workflow', '--wait': 'wait' };
   for (let i = 0; i < argv.length; i++) {
     const key = valued[argv[i]];
@@ -87,7 +121,7 @@ function parseArgs(argv) {
 
 function usage(message) {
   console.error(`check-visual-run: ${message}`);
-  console.error('usage: check-visual-run.mjs [--sha <sha>] [--job <name>] [--workflow <name>] [--wait <minutes>]');
+  console.error('usage: check-visual-run.mjs [--sha <sha>] [--job <name>] [--workflow <file>] [--wait <minutes>]');
   process.exit(2);
 }
 
@@ -117,12 +151,11 @@ async function getJson(url) {
   return res.json();
 }
 
-async function check({ owner, repo, sha, workflow, job }) {
+const fetchJobs = async (run) => (await getJson(`${run.jobs_url}?per_page=100`)).jobs ?? [];
+
+async function check({ owner, repo, sha, workflow, job, jobsOf }) {
   const runsUrl = `https://api.github.com/repos/${owner}/${repo}/actions/runs?head_sha=${encodeURIComponent(sha)}&per_page=50`;
-  const runs = (await getJson(runsUrl)).workflow_runs ?? [];
-  const run = pickRun(runs, workflow);
-  const jobs = run ? ((await getJson(`${run.jobs_url}?per_page=100`)).jobs ?? []) : [];
-  return { outcome: evaluate(runs, jobs, { workflow, job }), run, found: pickJob(jobs, job) };
+  return evaluate((await getJson(runsUrl)).workflow_runs, jobsOf, { workflow, job });
 }
 
 async function main() {
@@ -141,12 +174,13 @@ async function main() {
     process.exit(2);
   }
 
+  const jobsOf = rememberSkipped(fetchJobs, args.job);
   const deadline = Date.now() + args.wait * 60_000;
   for (;;) {
     let result = null;
     let error = null;
     try {
-      result = await check({ ...remote, sha, workflow: args.workflow, job: args.job });
+      result = await check({ ...remote, sha, workflow: args.workflow, job: args.job, jobsOf });
     } catch (err) {
       error = err.message;
     }
@@ -161,7 +195,11 @@ async function main() {
     if (Date.now() + POLL_MS > deadline) {
       if (error) console.log(`ERROR ${error}`);
       else if (result.outcome === 'pending') console.log(`PENDING ${result.run.html_url}`);
-      else console.log(`MISSING no "${args.job}" job in a "${args.workflow}" run for ${sha}`);
+      else {
+        console.log(
+          `MISSING no "${args.job}" job ran in ${args.workflow} for ${sha}; start it with: gh workflow run full-suite.yml --ref BRANCH -f part=visual`,
+        );
+      }
       process.exit(2);
     }
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));

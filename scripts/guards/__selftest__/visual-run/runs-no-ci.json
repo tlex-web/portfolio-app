@@ -1,14 +1,25 @@
 {
-  "total_count": 1,
+  "total_count": 2,
   "workflow_runs": [
     {
       "id": 103,
       "name": "Update visual baselines",
+      "path": ".github/workflows/visual-baselines.yml",
       "status": "completed",
       "conclusion": "success",
       "created_at": "2026-10-10T12:00:00Z",
       "html_url": "https://github.com/example/repo/actions/runs/103",
       "jobs_url": "https://api.github.com/repos/example/repo/actions/runs/103/jobs"
+    },
+    {
+      "id": 104,
+      "name": "Full suite (all)",
+      "path": ".github/workflows/ci.yml",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-10-10T13:00:00Z",
+      "html_url": "https://github.com/example/repo/actions/runs/104",
+      "jobs_url": "https://api.github.com/repos/example/repo/actions/runs/104/jobs"
     }
   ]
 }

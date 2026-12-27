@@ -1,0 +1,26 @@
+{
+  "total_count": 3,
+  "jobs": [
+    {
+      "id": 1,
+      "name": "E2E Tests (chromium)",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/example/repo/actions/runs/202/job/1"
+    },
+    {
+      "id": 2,
+      "name": "Visual Regression",
+      "status": "completed",
+      "conclusion": "skipped",
+      "html_url": "https://github.com/example/repo/actions/runs/202/job/2"
+    },
+    {
+      "id": 3,
+      "name": "Performance Budgets",
+      "status": "completed",
+      "conclusion": "skipped",
+      "html_url": "https://github.com/example/repo/actions/runs/202/job/3"
+    }
+  ]
+}

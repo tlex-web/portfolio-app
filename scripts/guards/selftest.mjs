@@ -36,7 +36,7 @@ import crypto from 'crypto';
 import { createRequire } from 'module';
 import proj4 from 'proj4';
 import sharp from 'sharp';
-import { evaluate, pickRun } from '../ci/check-visual-run.mjs';
+import { evaluate, rememberSkipped, runsOf } from '../ci/check-visual-run.mjs';
 import { evaluateSnapshotChanges, snapshotDiffArgs } from '../ci/check-snapshot-commit.mjs';
 import { DOCS_ONLY_FILES, classify } from '../ci/classify-changes.mjs';
 import { evaluate as evaluateClientJs, walk as walkClientJs } from '../ci/check-client-js.mjs';
@@ -189,9 +189,27 @@ function ciOkCase(event, needs, expectExit) {
 
 // check-visual-run.mjs: CI API responses captured as fixtures (no network here)
 const vr = (name) => JSON.parse(fs.readFileSync(path.join(fixtures, 'visual-run', name), 'utf-8'));
-const VISUAL_JOB = { workflow: 'CI', job: 'Visual Regression' };
+const VISUAL_JOB = { workflow: 'full-suite.yml', job: 'Visual Regression' };
 const runs = vr('runs.json').workflow_runs;
 const runsCompleted = runs.map((r) => (r.id === 102 ? { ...r, status: 'completed', conclusion: 'success' } : r));
+/** Run 201 ran everything; the newer run 202 of the same commit ran one part and skipped the visual job. */
+const runsPartial = vr('runs-partial.json').workflow_runs;
+/** A `jobsOf` that answers from `files` (run id to jobs fixture) and notes in `asked` which runs it was asked about. */
+const jobsFrom = (files, asked = []) => async (run) => {
+  asked.push(run.id);
+  if (!(run.id in files)) throw new Error(`asked about run ${run.id}, which has no jobs here`);
+  return files[run.id] === null ? [] : vr(files[run.id]).jobs;
+};
+/** evaluate() on `list`: null when the outcome, the deciding run and the runs it asked about are as expected. */
+async function visualCase(list, files, outcome, runId, askedIds) {
+  const asked = [];
+  const result = await evaluate(list, jobsFrom(files, asked), VISUAL_JOB);
+  return (
+    expectEqual('outcome', result.outcome, outcome) ??
+    expectEqual('run id', result.run?.id ?? null, runId) ??
+    expectEqual('runs asked about', asked.join(','), askedIds.join(','))
+  );
+}
 /** Returns null when `actual` equals `expected`, else an error string. */
 const expectEqual = (label, actual, expected) =>
   actual === expected ? null : `${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`;
@@ -2471,28 +2489,100 @@ const cases = [
     expectOutput: ['same-classnames: compared 0 files'],
   },
   {
-    name: 'visual-run: the newest run of the named workflow is chosen',
-    fn: () => expectEqual('pickRun id', pickRun(runs, 'CI')?.id, 102),
+    name: 'visual-run: the runs of the named workflow file come newest first',
+    fn: () => expectEqual('run ids', runsOf(runs, 'full-suite.yml').map((r) => r.id).join(','), '102,101'),
   },
   {
     name: 'visual-run: a successful Visual Regression job is pass',
-    fn: () => expectEqual('outcome', evaluate(runs, vr('jobs-pass.json').jobs, VISUAL_JOB), 'pass'),
+    fn: () => visualCase(runs, { 102: 'jobs-pass.json' }, 'pass', 102, [102]),
   },
   {
     name: 'visual-run: a failed Visual Regression job is fail',
-    fn: () => expectEqual('outcome', evaluate(runs, vr('jobs-fail.json').jobs, VISUAL_JOB), 'fail'),
+    fn: () => visualCase(runs, { 102: 'jobs-fail.json' }, 'fail', 102, [102]),
   },
   {
     name: 'visual-run: an in-progress job, or a running run without the job yet, is pending',
-    fn: () =>
-      expectEqual('in-progress job', evaluate(runs, vr('jobs-pending.json').jobs, VISUAL_JOB), 'pending') ??
-      expectEqual('running run, no job yet', evaluate(runs, vr('jobs-no-visual.json').jobs, VISUAL_JOB), 'pending'),
+    fn: async () =>
+      (await visualCase(runs, { 102: 'jobs-pending.json' }, 'pending', 102, [102])) ??
+      (await visualCase(runs, { 102: 'jobs-no-visual.json' }, 'pending', 102, [102])),
   },
   {
-    name: 'visual-run: no CI run, or a finished run without the job, is missing',
+    name: 'visual-run: no full-suite run, or a finished run without the job, is missing',
+    fn: async () =>
+      (await visualCase([], {}, 'missing', null, [])) ??
+      (await visualCase(runsCompleted, { 102: 'jobs-no-visual.json' }, 'missing', 102, [102])),
+  },
+  // Phase 21 (D-20): the full suite can run in parts, so the newest run of a commit may not have compared a pixel.
+  {
+    name: 'visual-run: a passed comparison below a newer e2e-only run is pass and names the older run (D-20)',
+    fn: () => visualCase(runsPartial, { 202: 'jobs-skipped.json', 201: 'jobs-pass.json' }, 'pass', 201, [202, 201]),
+  },
+  {
+    name: 'visual-run: a newer e2e-only run that is still going does not hide a passed comparison (D-20)',
     fn: () =>
-      expectEqual('no CI run', evaluate(vr('runs-no-ci.json').workflow_runs, [], VISUAL_JOB), 'missing') ??
-      expectEqual('finished run, no job', evaluate(runsCompleted, vr('jobs-no-visual.json').jobs, VISUAL_JOB), 'missing'),
+      visualCase(
+        runsPartial.map((r) => (r.id === 202 ? { ...r, status: 'in_progress', conclusion: null } : r)),
+        { 202: 'jobs-skipped.json', 201: 'jobs-pass.json' },
+        'pass',
+        201,
+        [202, 201],
+      ),
+  },
+  {
+    name: 'visual-run: a failed comparison below a newer perf-only run is fail (D-20)',
+    fn: () =>
+      visualCase(
+        runsPartial.map((r) => (r.id === 202 ? { ...r, name: 'Full suite (perf)' } : r)),
+        { 202: 'jobs-skipped.json', 201: 'jobs-fail.json' },
+        'fail',
+        201,
+        [202, 201],
+      ),
+  },
+  {
+    name: 'visual-run: only runs that skipped the job are missing (D-20)',
+    fn: () => visualCase(runsPartial, { 202: 'jobs-skipped.json', 201: 'jobs-skipped.json' }, 'missing', null, [202, 201]),
+  },
+  {
+    name: 'visual-run: the newest run without any jobs yet is pending, whatever an older run says',
+    fn: () => visualCase(runs, { 102: null, 101: 'jobs-pass.json' }, 'pending', 102, [102]),
+  },
+  {
+    name: 'visual-run: a cancelled Visual Regression job is fail',
+    fn: async () => {
+      const cancelled = vr('jobs-pass.json').jobs.map((j) => (j.name === VISUAL_JOB.job ? { ...j, conclusion: 'cancelled' } : j));
+      return expectEqual('outcome', (await evaluate(runsCompleted, async () => cancelled, VISUAL_JOB)).outcome, 'fail');
+    },
+  },
+  {
+    name: 'visual-run: a run of another workflow file is ignored, even when it is named Full suite (all)',
+    fn: () => visualCase(vr('runs-no-ci.json').workflow_runs, {}, 'missing', null, []),
+  },
+  {
+    name: 'visual-run: no run older than the one that decided is asked for its jobs',
+    fn: () =>
+      visualCase(
+        [...runsPartial, { ...runsPartial[0], id: 200, created_at: '2026-10-10T09:00:00Z' }],
+        { 202: 'jobs-skipped.json', 201: 'jobs-pass.json' },
+        'pass',
+        201,
+        [202, 201],
+      ),
+  },
+  {
+    name: 'visual-run: while waiting, a finished run that skipped the job is asked for its jobs once per attempt',
+    fn: async () => {
+      const asked = [];
+      const jobsOf = rememberSkipped(jobsFrom({ 202: 'jobs-skipped.json', 201: 'jobs-pending.json' }, asked), VISUAL_JOB.job);
+      const older = { ...runsPartial[0], status: 'in_progress', conclusion: null };
+      const poll = (attempt) => evaluate([older, { ...runsPartial[1], run_attempt: attempt }], jobsOf, VISUAL_JOB);
+      const outcomes = [];
+      for (const attempt of [1, 1, 2, 2]) outcomes.push((await poll(attempt)).outcome);
+      return (
+        expectEqual('outcomes', outcomes.join(','), 'pending,pending,pending,pending') ??
+        expectEqual('runs asked about', asked.join(','), '202,201,201,202,201,201')
+      );
+    },
   },
   {
     name: 'snapshot-commit: linux PNGs inside an allowed subdirectory pass',
