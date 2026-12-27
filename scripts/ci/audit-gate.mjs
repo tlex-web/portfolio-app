@@ -15,7 +15,9 @@
  * a warning.
  *
  * What no script can see: a registry that answers with a valid but empty report looks exactly like
- * a clean audit.
+ * a clean audit. An npm setting with the same effect can be prevented: with `offline` npm asks
+ * nobody, and with `package-lock=false` it ignores the lockfile. So every call states both itself,
+ * which wins over .npmrc and the environment.
  *
  * Usage:
  *   npm run audit:gate
@@ -217,6 +219,9 @@ export function evaluate({ production, full, exceptions, today, maxDays }) {
   return { blocking: open.filter((a) => blocks(a.severity)), excepted, below, development, warnings, problems };
 }
 
+/** Stated in every call, because npm can report a clean tree when .npmrc or the environment says otherwise. */
+const FIXED_SETTINGS = ['--offline=false', '--package-lock=true'];
+
 /**
  * The report of `npm audit --json` with `args`, from the running npm. A failed call throws, so it is
  * tried again; findings are a normal answer. The last failure throws with the reason.
@@ -228,7 +233,7 @@ export function auditReport(args, options = {}) {
   return withRetry(
     `npm audit ${args.join(' ')}`,
     () => {
-      const { stdout, error } = spawnSync(process.execPath, [npm, 'audit', '--json', ...args], {
+      const { stdout, error } = spawnSync(process.execPath, [npm, 'audit', '--json', ...FIXED_SETTINGS, ...args], {
         encoding: 'utf-8',
         timeout: timeoutMs,
         killSignal: 'SIGKILL',

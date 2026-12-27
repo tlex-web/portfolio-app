@@ -2599,6 +2599,7 @@ const path = require('path');
 const file = (name) => path.join(__dirname, name);
 const kind = process.argv.includes('--omit=dev') ? 'production' : 'full';
 fs.appendFileSync(file('calls.txt'), kind + '\\n');
+fs.appendFileSync(file('argv.txt'), process.argv.slice(2).join(' ') + '\\n');
 const n = fs.readFileSync(file('calls.txt'), 'utf-8').split('\\n').filter((l) => l === kind).length;
 const answers = JSON.parse(fs.readFileSync(file('answers.json'), 'utf-8'))[kind];
 const answer = answers[Math.min(n, answers.length) - 1];
@@ -2632,6 +2633,8 @@ function auditStub({ production, full = production, exceptions = [] }) {
       const lines = fs.readFileSync(path.join(root, 'calls.txt'), 'utf-8').split('\n');
       return ['production', 'full'].map((kind) => `${kind} ${lines.filter((l) => l === kind).length}`).join(', ');
     },
+    /** The arguments of every call, one call per line. */
+    argv: () => fs.readFileSync(path.join(root, 'argv.txt'), 'utf-8').trim(),
   };
 }
 /**
@@ -3837,6 +3840,16 @@ const cases = [
         expectEqual('exit code without npm', without.status, 2) ??
         (without.out.includes('npm run audit:gate') ? null : `no hint in ${JSON.stringify(without.out)}`)
       );
+    },
+  },
+  {
+    // With either setting in .npmrc or the environment npm can report a clean tree over a lockfile with a high advisory.
+    name: 'audit-gate: both calls override the npm settings offline and package-lock (21 WR-01)',
+    fn: async () => {
+      const stub = auditStub({ production: ['clean'] });
+      await runAuditGate(stub.args, { npm: stub.npm, backoffMs: 0, today: AUDIT_TODAY, log: () => {} });
+      const start = 'audit --json --offline=false --package-lock=true';
+      return expectEqual('arguments', stub.argv(), `${start} --omit=dev\n${start} --include=dev`);
     },
   },
   {
