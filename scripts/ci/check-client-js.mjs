@@ -24,6 +24,8 @@
  *   { "base": { "bytes", "files", "commit", "date", "platform", "runId", "method" },
  *     "perPhaseAllowanceBytes": <bytes>,
  *     "allowances": [{ "phase", "bytes", "reason" }] }
+ *   Each allowance line has a phase and a reason, no line is over perPhaseAllowanceBytes and no
+ *   phase has two lines; anything else makes the budget invalid.
  *
  * Output, in this order:
  *   client-js: BYTES bytes in COUNT files
@@ -40,7 +42,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { pathToFileURL } from 'url';
+import { fileURLToPath } from 'url';
 import zlib from 'zlib';
 
 /** Every .js file below `dir` as { name, bytes }; names are relative to `dir`, with forward slashes. */
@@ -75,7 +77,22 @@ function budgetProblem(budget) {
     ...budget.allowances.map((line, i) => [`allowances[${i}].bytes`, line?.bytes]),
   ];
   const bad = numbers.find(([, value]) => !Number.isSafeInteger(value) || value < 0);
-  return bad ? `${bad[0]} must be a whole number of 0 or more, got ${JSON.stringify(bad[1])}` : null;
+  if (bad) return `${bad[0]} must be a whole number of 0 or more, got ${JSON.stringify(bad[1])}`;
+  const lineOf = new Map();
+  for (const [i, { phase, bytes, reason }] of budget.allowances.entries()) {
+    if (bytes > budget.perPhaseAllowanceBytes) {
+      return `allowances[${i}].bytes is ${bytes}, over perPhaseAllowanceBytes ${budget.perPhaseAllowanceBytes}`;
+    }
+    for (const [field, value] of Object.entries({ phase, reason })) {
+      if (typeof value !== 'string' || value.trim() === '') {
+        return `allowances[${i}].${field} must be a text that is not empty, got ${JSON.stringify(value)}`;
+      }
+    }
+    const first = lineOf.get(phase.trim());
+    if (first !== undefined) return `allowances[${i}].phase ${JSON.stringify(phase)} already has the line allowances[${first}]`;
+    lineOf.set(phase.trim(), i);
+  }
+  return null;
 }
 
 /**
@@ -204,6 +221,7 @@ function main() {
   return args.reportOnly ? 0 : 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Both real paths, so a start through a linked folder runs too instead of ending in a silent exit 0.
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   process.exitCode = main();
 }

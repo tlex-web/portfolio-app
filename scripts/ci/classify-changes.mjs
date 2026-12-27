@@ -23,7 +23,6 @@
 
 import { fileURLToPath } from 'url';
 import fs from 'fs';
-import path from 'path';
 
 /** The D-09 files outside .planning/ that count as docs (exact repo-relative paths). */
 export const DOCS_ONLY_FILES = ['README.md', 'AGENTS.md', 'scripts/README.md', 'e2e/visual/README.md', '.github/copilot-instructions.md'];
@@ -72,5 +71,7 @@ function main(argv) {
   console.log(`reason=${reason.replace(/[\r\n]+/g, ' ')}`);
 }
 
-const invoked = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (invoked) main(process.argv.slice(2));
+// Both real paths, so a start through a linked folder runs too instead of ending in a silent exit 0.
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+  main(process.argv.slice(2));
+}

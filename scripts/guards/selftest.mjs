@@ -17,10 +17,14 @@
  *   - check(output): optional, runs after the spawn with its combined stdout+stderr; returns an error string or null
  *
  * Usage:
- *   node scripts/guards/selftest.mjs
- *   (Runs from `npm run lint` via `npm run guard:selftest`)
+ *   node scripts/guards/selftest.mjs [--only <text>]
+ *   (Runs from `npm run lint` via `npm run guard:selftest`, always without --only)
  *
- * Exit code 1 if any case's result differs from its expectation.
+ *   --only  run only the cases whose name starts with <text>, for example
+ *           "client-js:"; the last line names the filter
+ *
+ * Exit code 1 if any case's result differs from its expectation, or if no case
+ * matches --only.
  */
 
 import { spawnSync } from 'child_process';
@@ -143,6 +147,13 @@ const tc = (...parts) => path.join(fixtures, 'test-count', ...parts);
 const pal = (...parts) => path.join(fixtures, 'palette', ...parts);
 const sc = (...parts) => path.join(fixtures, 'same-classnames', ...parts);
 const tap = process.argv.includes('--tap');
+const onlyAt = process.argv.indexOf('--only');
+/** The --only text, or null for every case. */
+const only = onlyAt === -1 ? null : process.argv[onlyAt + 1];
+if (only === undefined || only === '' || only?.startsWith('--')) {
+  console.error('selftest: --only needs a value');
+  process.exit(1);
+}
 
 // scripts/ci/ci-ok.jq: the CI OK verdict over toJSON(needs) (GUARD-07, GUARD-08)
 const CI_OK_JQ = path.join(repoRoot, 'scripts', 'ci', 'ci-ok.jq');
@@ -2021,6 +2032,8 @@ function jestTypeCheckCoverage() {
 // check-client-js.mjs (PERF-03): the chunk folders are built here, because a committed .js
 // fixture would change its size with the line endings of the checkout.
 const clientJsTempRoots = [];
+/** Copies of scripts/ci, each with a link beside it (20 WR-04). */
+const ciScriptTempRoots = [];
 /** A budget of `bytes` in `files` files plus one allowance line per amount. */
 const clientJsBudget = (bytes, allowances = [], files = 2) => ({
   base: { bytes, files, commit: 'abc1234', date: '2026-01-01', platform: 'selftest', runId: '1', method: 'selftest' },
@@ -2040,6 +2053,20 @@ function clientJsArgs(sizes, budget) {
   if (budget) putFiles(root, { 'budget.json': JSON.stringify(budget) });
   return ['--chunks', path.join(root, 'chunks'), '--budget', path.join(root, 'budget.json')];
 }
+/** Null when each [budget, field] is invalid with a problem that starts with `field`, else what differs. */
+function allowanceProblems(pairs) {
+  for (const [budget, field] of pairs) {
+    const v = evaluateClientJs([{ name: 'a.js', bytes: 1 }], budget);
+    if (v.verdict !== 'invalid' || !v.problem.startsWith(field)) return `${JSON.stringify(budget.allowances)}: ${JSON.stringify(v)}`;
+  }
+  return null;
+}
+/** Two valid allowance lines, the second one changed by `patch`. */
+const secondAllowance = (patch) => {
+  const budget = clientJsBudget(1000, [1, 1]);
+  Object.assign(budget.allowances[1], patch);
+  return budget;
+};
 /** 1,000 bytes of client JS in two files. */
 const CLIENT_JS_1000 = { 'a.js': 700, 'nested/b.js': 300 };
 /** Null when `fragments` start lines of `output` in this order and the last one starts its last line. */
@@ -2620,6 +2647,34 @@ const cases = [
     },
   },
   {
+    name: 'client-js: an allowance line one byte over perPhaseAllowanceBytes exits 2 (20 WR-03)',
+    guard: CLIENT_JS,
+    args: [],
+    setup: () => clientJsArgs(CLIENT_JS_1000, clientJsBudget(1000, [4097])),
+    expectExit: 2,
+    expectOutput: ['ERROR', 'allowances[0].bytes', '4097', '4096'],
+  },
+  {
+    name: 'client-js: an allowance line of exactly perPhaseAllowanceBytes is valid',
+    guard: CLIENT_JS,
+    args: [],
+    setup: () => clientJsArgs(CLIENT_JS_1000, clientJsBudget(1000, [4096])),
+    expectExit: 0,
+    expectOutput: ['OK 4096 bytes left under the cap'],
+  },
+  {
+    name: 'client-js: an allowance line without a phase is invalid (20 WR-03)',
+    fn: () => allowanceProblems([undefined, '', ' ', 22].map((phase) => [secondAllowance({ phase }), 'allowances[1].phase'])),
+  },
+  {
+    name: 'client-js: an allowance line without a reason is invalid (20 WR-03)',
+    fn: () => allowanceProblems([undefined, '', ' ', 22].map((reason) => [secondAllowance({ reason }), 'allowances[1].reason'])),
+  },
+  {
+    name: 'client-js: a second allowance line for the same phase is invalid, also with a space around it (20 WR-03)',
+    fn: () => allowanceProblems(['22', ' 22', '22 '].map((phase) => [secondAllowance({ phase }), 'allowances[1].phase'])),
+  },
+  {
     name: 'client-js: walk counts nested .js files and ignores .js.map and .css files',
     fn: () => {
       const [, dir] = clientJsArgs({ 'a.js': 5, 'a.js.map': 50, 'b.css': 60, 'app/deep/c.js': 7 });
@@ -2703,6 +2758,37 @@ const cases = [
       if (renamed === workflow) return 'renamed job: the mutation changed nothing';
       const problems = clientJsWiringProblems(renamed, pkg);
       return problems.length ? `renamed job: ${problems.join('; ')}` : null;
+    },
+  },
+  {
+    // A link to a copy, never to the repo: the cleanup loop deletes recursively.
+    name: 'scripts/ci: every script runs through a linked folder (20 WR-04)',
+    fn: () => {
+      const root = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-selftest-')), 'root');
+      ciScriptTempRoots.push(root);
+      const copy = path.join(root, 'ci');
+      const link = path.join(root, 'link');
+      fs.cpSync(path.join(repoRoot, 'scripts', 'ci'), copy, { recursive: true });
+      fs.symlinkSync(copy, link, 'junction');
+      const scripts = fs.readdirSync(copy).filter((name) => name.endsWith('.mjs'));
+      const problems = [];
+      for (const name of ['check-client-js.mjs', 'check-snapshot-commit.mjs', 'check-visual-run.mjs', 'classify-changes.mjs']) {
+        if (!scripts.includes(name)) problems.push(`${name} is not in scripts/ci`);
+      }
+      for (const name of scripts) {
+        for (const [label, dir, flags] of [
+          ['directly', copy, []],
+          ['through the link', link, []],
+          ['through the link with --preserve-symlinks-main', link, ['--preserve-symlinks-main']],
+        ]) {
+          const r = spawnSync(process.execPath, [...flags, path.join(dir, name), '--bogus'], { encoding: 'utf-8', input: '' });
+          const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+          if (!r.status || !out.includes('unknown argument --bogus')) {
+            problems.push(`${name} started ${label}: exit ${r.status}, output ${JSON.stringify(out.slice(0, 200))}`);
+          }
+        }
+      }
+      return problems.length ? problems.join('; ') : null;
     },
   },
   {
@@ -4547,8 +4633,9 @@ const cases = [
 ];
 
 let failed = 0;
-if (tap) console.log(`TAP version 13\n1..${cases.length}`);
-for (const [index, c] of cases.entries()) {
+const selected = only === null ? cases : cases.filter((c) => c.name.startsWith(only));
+if (tap) console.log(`TAP version 13\n1..${selected.length}`);
+for (const [index, c] of selected.entries()) {
   if (c.fn) {
     let error;
     try {
@@ -4599,13 +4686,16 @@ function report(index, c, problems, output) {
   }
 }
 
-for (const file of [lowerUpdateBaseline, raiseUpdateBaseline, raisePaletteRatchet, lowerPaletteRatchet, pngIgnoredRoot, pngStrayRoot, classnamesMovedRoot, classnamesMovedChangedRoot, classnamesUnchangedRoot, snapshotMergeRoot, parityGoodRoot, parityBadRoot, parityNestedFloorRoot, parityUnflooredLineRoot, ciGateRenamedRoot, ciGateNoChangesNeedRoot, ciGateUnconditionedRoot, ciGatePathsIgnoreRoot, photoDataControlRoot, photoDataOffsetRoot, photoDataRomeRoot, photoDataHomeCauseRoot, photoDataGpsRoot, photoDataOffPlateRoot, photoDataAerialAltRoot, photoDataDjiGroundRoot, photoDataGroundSourceRoot, photoMapMissingRoot, photoMapOrphanRoot, photoMapDuplicateRoot, photoMapUnknownRegionRoot, photoMapUnknownPlateRoot, photoMapCountryRoot, photoMapMovedRoot, photoDeriveRoot, exifMappedRoot, exifUnmappedRoot, exifDuplicateRoot, terrainFixtureRoot, terrainLaeaRoot, terrainStripRoot, terrainStripBandRoot, terrainUnreadableRoot, terrainMissingRoot, terrainRemoveRoot, terrainDropCheckRoot, terrainDropWriteRoot, fetchOutRoot, ...ciGateTempRoots, ...clientJsTempRoots, ...telemetryTempRoots, ...privacyTempRoots]) {
+for (const file of [lowerUpdateBaseline, raiseUpdateBaseline, raisePaletteRatchet, lowerPaletteRatchet, pngIgnoredRoot, pngStrayRoot, classnamesMovedRoot, classnamesMovedChangedRoot, classnamesUnchangedRoot, snapshotMergeRoot, parityGoodRoot, parityBadRoot, parityNestedFloorRoot, parityUnflooredLineRoot, ciGateRenamedRoot, ciGateNoChangesNeedRoot, ciGateUnconditionedRoot, ciGatePathsIgnoreRoot, photoDataControlRoot, photoDataOffsetRoot, photoDataRomeRoot, photoDataHomeCauseRoot, photoDataGpsRoot, photoDataOffPlateRoot, photoDataAerialAltRoot, photoDataDjiGroundRoot, photoDataGroundSourceRoot, photoMapMissingRoot, photoMapOrphanRoot, photoMapDuplicateRoot, photoMapUnknownRegionRoot, photoMapUnknownPlateRoot, photoMapCountryRoot, photoMapMovedRoot, photoDeriveRoot, exifMappedRoot, exifUnmappedRoot, exifDuplicateRoot, terrainFixtureRoot, terrainLaeaRoot, terrainStripRoot, terrainStripBandRoot, terrainUnreadableRoot, terrainMissingRoot, terrainRemoveRoot, terrainDropCheckRoot, terrainDropWriteRoot, fetchOutRoot, ...ciGateTempRoots, ...clientJsTempRoots, ...ciScriptTempRoots, ...telemetryTempRoots, ...privacyTempRoots]) {
   if (file) fs.rmSync(path.dirname(file), { recursive: true, force: true });
 }
 
-if (tap) {
-  console.log(`# tests ${cases.length}\n# pass ${cases.length - failed}\n# fail ${failed}`);
+const filter = only === null ? '' : ` (--only ${only})`;
+if (selected.length === 0) {
+  console.error(`selftest: no case name starts with the text${filter}`);
+} else if (tap) {
+  console.log(`# tests ${selected.length}\n# pass ${selected.length - failed}\n# fail ${failed}${filter}`);
 } else {
-  console.log(`selftest: ${cases.length - failed}/${cases.length} cases passed`);
+  console.log(`selftest: ${selected.length - failed}/${selected.length} cases passed${filter}`);
 }
-process.exit(failed > 0 ? 1 : 0);
+process.exit(failed > 0 || selected.length === 0 ? 1 : 0);

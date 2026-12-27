@@ -29,7 +29,8 @@
  */
 
 import { execFileSync } from 'child_process';
-import { pathToFileURL } from 'url';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
 
 const POLL_MS = 60_000;
 
@@ -167,6 +168,7 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Both real paths, so a start through a linked folder runs too instead of ending in a silent exit 0.
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   await main();
 }
