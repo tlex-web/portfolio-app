@@ -5,11 +5,11 @@ milestone_name: Survey Refinements
 current_phase: 21
 current_phase_name: Slim CI & CI Policy
 status: executing
-stopped_at: "Phase 21: 21-14 Task 2 stopped, first full suite on main red in the photo budget gate; waiting for Tim's choice A, B or C"
-last_updated: "2026-12-27T22:56:42.537Z"
+stopped_at: "Phase 21: fix PR #180 (photo gate accepts the preview) green, waiting for Tim's merge; then his OK for one full suite on main, then 21-14 Tasks 2 and 3"
+last_updated: "2026-12-27T23:13:08.061Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 21 execution started
-state_head: f3d4b5f92ee9cc50281a82e08ef2cee8c6517648
+state_head: 9cde6eb88c9b5742a8b64ac90b3ef7e2992b8879
 progress:
   total_phases: 6
   completed_phases: 1
@@ -207,8 +207,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T22:56:41.184Z
-Stopped at: Phase 21: 21-14 Task 2 stopped, first full suite on main red in the photo budget gate; waiting for Tim's choice A, B or C
+Last session: 2026-12-27T23:13:07.723Z
+Stopped at: Phase 21: fix PR #180 (photo gate accepts the preview) green, waiting for Tim's merge; then his OK for one full suite on main, then 21-14 Tasks 2 and 3
 Resume file: .planning/phases/21-slim-ci-ci-policy/21-MAIN-RECORD.md
 
 ## Operator Next Steps
