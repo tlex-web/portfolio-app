@@ -437,6 +437,139 @@ function tempBaseline(fixtureName) {
   fs.copyFileSync(tc(fixtureName), file);
   return file;
 }
+/**
+ * Writes `content` (a text as it is, anything else as JSON) into a fresh temp dir:
+ * the smoke lists and listings of the test-count cases that need no committed fixture.
+ */
+function tempTestCountFile(content) {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-selftest-')), 'input.json');
+  fs.writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content, null, 2) + '\n');
+  testCountTempFiles.push(file);
+  return file;
+}
+const testCountTempFiles = [];
+/** The keys of the committed good smoke list. */
+const goodSmoke = () => JSON.parse(fs.readFileSync(tc('smoke-good.json'), 'utf-8'));
+/** The 25-test listing without the project `name`. */
+function listWithoutProject(name) {
+  const list = JSON.parse(fs.readFileSync(tc('list-25.json'), 'utf-8'));
+  let removed = 0;
+  (function walk(suite) {
+    for (const child of suite.suites ?? []) walk(child);
+    for (const spec of suite.specs ?? []) {
+      const kept = spec.tests.filter((t) => t.projectName !== name);
+      removed += spec.tests.length - kept.length;
+      spec.tests = kept;
+    }
+  })(list);
+  if (removed === 0) throw new Error(`listWithoutProject: no test runs in ${name}`);
+  return list;
+}
+/**
+ * One case for the smoke-list or the orphan check: 66 Jest and 25 e2e tests at the
+ * baseline of 91, so nothing else can fail. `fails` holds one text per expected
+ * FAIL line; an empty list means the run passes.
+ */
+function smokeCase(name, { list = 'list-25.json', smoke = goodSmoke, fails }) {
+  return {
+    name: `test-count: ${name}`,
+    guard: TEST_COUNT,
+    args: ['--jest', tc('jest-66.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
+    setup: () => [
+      '--list',
+      typeof list === 'function' ? tempTestCountFile(list()) : tc(list),
+      '--smoke',
+      tempTestCountFile(smoke()),
+    ],
+    expectExit: fails.length > 0 ? 1 : 0,
+    expectOutput: ['test-count: jest 66 + e2e 25 = 91 (baseline 91)', ...fails, ...(fails.length > 0 ? [] : ['test-count: OK'])],
+    check: (output) => {
+      const lines = output.split(/\r?\n/).filter((line) => line.startsWith('test-count: FAIL')).length;
+      return lines === fails.length ? null : `expected ${fails.length} FAIL line(s), got ${lines}`;
+    },
+  };
+}
+const NOT_IN_SMOKE = (key) => `"${key}" does not run in the smoke project`;
+const ORPHAN = (key) => `"${key}" runs in none of chromium, firefox, webkit, visual-dark, visual-light, perf`;
+const ALPHA_1 = 'a.spec.ts::a.spec.ts > Alpha > alpha test 1';
+const ALPHA_2 = 'a.spec.ts::a.spec.ts > Alpha > alpha test 2';
+const BETA_1 = 'b.spec.ts::b.spec.ts > Beta > beta test 1';
+const BETA_13 = 'b.spec.ts::b.spec.ts > Beta > beta test 13';
+/** The smoke-list and orphan checks of test-count.mjs (21 D-06, D-07; CI-03, CI-04). */
+const SMOKE_LIST_CASES = [
+  smokeCase('a smoke project that runs more than the pinned list passes (CI-03)', { smoke: () => [ALPHA_1], fails: [] }),
+  smokeCase('a pinned test that lost its smoke tag fails and is named (CI-03)', {
+    smoke: () => [...goodSmoke(), ALPHA_2],
+    fails: [NOT_IN_SMOKE(ALPHA_2)],
+  }),
+  smokeCase('a pinned key that is only the start of a title counts as missing (CI-03)', {
+    smoke: () => [ALPHA_1, BETA_1.slice(0, -2)],
+    fails: [NOT_IN_SMOKE(BETA_1.slice(0, -2))],
+  }),
+  smokeCase('the pinned list in another order passes (CI-03)', { smoke: () => goodSmoke().reverse(), fails: [] }),
+  smokeCase('an empty smoke list fails (CI-03)', { smoke: () => [], fails: ['is empty'] }),
+  smokeCase('a smoke list that is no array fails (CI-03)', { smoke: () => ({ keys: goodSmoke() }), fails: ['is no JSON array'] }),
+  smokeCase('a smoke list with an entry that is no text fails (CI-03)', {
+    smoke: () => [...goodSmoke(), 7],
+    fails: ['holds an entry that is no text: 7'],
+  }),
+  {
+    name: 'test-count: a smoke list that is no JSON fails (CI-03)',
+    guard: TEST_COUNT,
+    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
+    setup: () => ['--smoke', tempTestCountFile('["a.spec.ts::')],
+    expectExit: 1,
+    expectOutput: ['test-count: cannot read smoke list'],
+  },
+  {
+    name: 'test-count: a missing smoke list fails (CI-03)',
+    guard: TEST_COUNT,
+    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25.json'), '--smoke', tc('no-such-list.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
+    expectExit: 1,
+    expectOutput: ['test-count: cannot read smoke list', 'no-such-list.json'],
+  },
+  smokeCase('a listing without the smoke project fails for every pinned test (CI-03)', {
+    list: () => listWithoutProject('smoke'),
+    fails: [NOT_IN_SMOKE(ALPHA_1), NOT_IN_SMOKE(BETA_1)],
+  }),
+  smokeCase('a test that only every-test or only every-test and smoke list is an orphan (CI-04)', {
+    list: 'list-orphan.json',
+    fails: [ORPHAN(ALPHA_1), ORPHAN(BETA_13)],
+  }),
+  smokeCase('a listing without the every-test project fails (CI-04)', {
+    list: 'list-no-every-test.json',
+    fails: ['no every-test project'],
+  }),
+  ...[
+    { fault: 'a pinned smoke test is missing', list: 'list-25.json', smoke: () => [...goodSmoke(), ALPHA_2] },
+    { fault: 'a test runs nowhere', list: 'list-orphan.json', smoke: goodSmoke },
+    { fault: 'the every-test project is missing', list: 'list-no-every-test.json', smoke: goodSmoke },
+  ].map(({ fault, list, smoke }) => {
+    let baseline;
+    return {
+      name: `test-count: --update writes no baseline while ${fault} (CI-03, CI-04)`,
+      guard: TEST_COUNT,
+      args: ['--jest', tc('jest-66.json'), '--list', tc(list), '--root', tc('clean'), '--update'],
+      setup: () => {
+        baseline = tempTestCountFile(fs.readFileSync(tc('baseline-90.json'), 'utf-8'));
+        return ['--smoke', tempTestCountFile(smoke()), '--baseline', baseline];
+      },
+      expectExit: 1,
+      expectOutput: ['test-count: baseline NOT updated'],
+      check: () =>
+        fs.readFileSync(baseline, 'utf-8') === fs.readFileSync(tc('baseline-90.json'), 'utf-8')
+          ? null
+          : 'baseline copy was modified by a refused --update',
+    };
+  }),
+  {
+    name: 'test-count: --scan-only rejects --smoke',
+    guard: TEST_COUNT,
+    args: ['--scan-only', '--smoke', tc('smoke-good.json')],
+    expectExit: 1,
+    expectOutput: ['--scan-only takes only --root'],
+  },
+];
 let lowerUpdateBaseline = null;
 let raiseUpdateBaseline = null;
 
@@ -2299,35 +2432,35 @@ const cases = [
   {
     name: 'test-count: total equal to the baseline passes',
     guard: TEST_COUNT,
-    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
+    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25.json'), '--smoke', tc('smoke-good.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
     expectExit: 0,
     expectOutput: ['test-count: jest 66 + e2e 25 = 91 (baseline 91)'],
   },
   {
     name: 'test-count: total one below the baseline fails',
     guard: TEST_COUNT,
-    args: ['--jest', tc('jest-65.json'), '--list', tc('list-25.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
+    args: ['--jest', tc('jest-65.json'), '--list', tc('list-25.json'), '--smoke', tc('smoke-good.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
     expectExit: 1,
     expectOutput: ['test-count: jest 65 + e2e 25 = 90 (baseline 91)', 'rewrite tests, never delete'],
   },
   {
     name: 'test-count: a spec listed under two projects counts once',
     guard: TEST_COUNT,
-    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25-two-projects.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
+    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25-two-projects.json'), '--smoke', tc('smoke-good.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
     expectExit: 0,
     expectOutput: ['test-count: jest 66 + e2e 25 = 91 (baseline 91)'],
   },
   {
     name: 'test-count: a skipped Jest test fails',
     guard: TEST_COUNT,
-    args: ['--jest', tc('jest-pending.json'), '--list', tc('list-25.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
+    args: ['--jest', tc('jest-pending.json'), '--list', tc('list-25.json'), '--smoke', tc('smoke-good.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
     expectExit: 1,
     expectOutput: ['1 skipped Jest test'],
   },
   {
     name: 'test-count: a test.only( call under e2e/ fails',
     guard: TEST_COUNT,
-    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25.json'), '--baseline', tc('baseline-91.json'), '--root', tc('focused')],
+    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25.json'), '--smoke', tc('smoke-good.json'), '--baseline', tc('baseline-91.json'), '--root', tc('focused')],
     expectExit: 1,
     expectOutput: ['focused/skipped call', 'x.ts:2'],
   },
@@ -2362,7 +2495,7 @@ const cases = [
   {
     name: 'test-count: --update with a lower total fails and leaves the baseline unchanged',
     guard: TEST_COUNT,
-    args: ['--jest', tc('jest-65.json'), '--list', tc('list-25.json'), '--root', tc('clean'), '--update'],
+    args: ['--jest', tc('jest-65.json'), '--list', tc('list-25.json'), '--smoke', tc('smoke-good.json'), '--root', tc('clean'), '--update'],
     setup: () => {
       lowerUpdateBaseline = tempBaseline('baseline-91.json');
       return ['--baseline', lowerUpdateBaseline];
@@ -2377,7 +2510,7 @@ const cases = [
   {
     name: 'test-count: --update with a higher total raises the baseline',
     guard: TEST_COUNT,
-    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25.json'), '--root', tc('clean'), '--update'],
+    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25.json'), '--smoke', tc('smoke-good.json'), '--root', tc('clean'), '--update'],
     setup: () => {
       raiseUpdateBaseline = tempBaseline('baseline-90.json');
       return ['--baseline', raiseUpdateBaseline];
@@ -2391,6 +2524,7 @@ const cases = [
         : `baseline not raised: ${JSON.stringify(written)}`;
     },
   },
+  ...SMOKE_LIST_CASES,
   {
     // GUARD-06: a jsx-a11y violation must fail lint (exit 1 with a jsx-a11y rule id).
     // ESLint exits 2 on a config or parse fault, so exit 1 plus the rule prefix proves the rule fired.
@@ -4830,7 +4964,7 @@ function report(index, c, problems, output) {
   }
 }
 
-for (const file of [lowerUpdateBaseline, raiseUpdateBaseline, raisePaletteRatchet, lowerPaletteRatchet, pngIgnoredRoot, pngStrayRoot, classnamesMovedRoot, classnamesMovedChangedRoot, classnamesUnchangedRoot, snapshotMergeRoot, parityGoodRoot, parityBadRoot, parityNestedFloorRoot, parityUnflooredLineRoot, ciGateRenamedRoot, ciGateNoChangesNeedRoot, ciGateUnconditionedRoot, ciGatePathsIgnoreRoot, photoDataControlRoot, photoDataOffsetRoot, photoDataRomeRoot, photoDataHomeCauseRoot, photoDataGpsRoot, photoDataOffPlateRoot, photoDataAerialAltRoot, photoDataDjiGroundRoot, photoDataGroundSourceRoot, photoMapMissingRoot, photoMapOrphanRoot, photoMapDuplicateRoot, photoMapUnknownRegionRoot, photoMapUnknownPlateRoot, photoMapCountryRoot, photoMapMovedRoot, photoDeriveRoot, exifMappedRoot, exifUnmappedRoot, exifDuplicateRoot, terrainFixtureRoot, terrainLaeaRoot, terrainStripRoot, terrainStripBandRoot, terrainUnreadableRoot, terrainMissingRoot, terrainRemoveRoot, terrainDropCheckRoot, terrainDropWriteRoot, fetchOutRoot, ...ciGateTempRoots, ...clientJsTempRoots, ...ciScriptTempRoots, ...telemetryTempRoots, ...privacyTempRoots]) {
+for (const file of [lowerUpdateBaseline, raiseUpdateBaseline, raisePaletteRatchet, lowerPaletteRatchet, pngIgnoredRoot, pngStrayRoot, classnamesMovedRoot, classnamesMovedChangedRoot, classnamesUnchangedRoot, snapshotMergeRoot, parityGoodRoot, parityBadRoot, parityNestedFloorRoot, parityUnflooredLineRoot, ciGateRenamedRoot, ciGateNoChangesNeedRoot, ciGateUnconditionedRoot, ciGatePathsIgnoreRoot, photoDataControlRoot, photoDataOffsetRoot, photoDataRomeRoot, photoDataHomeCauseRoot, photoDataGpsRoot, photoDataOffPlateRoot, photoDataAerialAltRoot, photoDataDjiGroundRoot, photoDataGroundSourceRoot, photoMapMissingRoot, photoMapOrphanRoot, photoMapDuplicateRoot, photoMapUnknownRegionRoot, photoMapUnknownPlateRoot, photoMapCountryRoot, photoMapMovedRoot, photoDeriveRoot, exifMappedRoot, exifUnmappedRoot, exifDuplicateRoot, terrainFixtureRoot, terrainLaeaRoot, terrainStripRoot, terrainStripBandRoot, terrainUnreadableRoot, terrainMissingRoot, terrainRemoveRoot, terrainDropCheckRoot, terrainDropWriteRoot, fetchOutRoot, ...testCountTempFiles, ...ciGateTempRoots, ...clientJsTempRoots, ...ciScriptTempRoots, ...telemetryTempRoots, ...privacyTempRoots]) {
   if (file) fs.rmSync(path.dirname(file), { recursive: true, force: true });
 }
 
