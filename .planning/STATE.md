@@ -5,11 +5,11 @@ milestone_name: Survey Refinements
 current_phase: 21
 current_phase_name: Slim CI & CI Policy
 status: executing
-stopped_at: "Phase 21: 21-01 to 21-13 done, code review closed; final proof and push to #178, then Tim merges it with a merge commit, then 21-14"
-last_updated: "2026-12-27T22:16:55.715Z"
+stopped_at: "Phase 21: #178 merged as 1089c3d and released after CI OK; 21-14 Task 1 done (21-MAIN-RECORD.md); waiting for Tim's OK to start Full suite on main"
+last_updated: "2026-12-27T22:32:16.237Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 21 execution started
-state_head: 433e0b2fcdbeb2d7083c6b8d40bc89d5f07a26ae
+state_head: aefa88ab631b9328176493295513dba5af8eb758
 progress:
   total_phases: 6
   completed_phases: 1
@@ -206,9 +206,9 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T22:16:55.224Z
-Stopped at: Phase 21: 21-01 to 21-13 done, code review closed; final proof and push to #178, then Tim merges it with a merge commit, then 21-14
-Resume file: None
+Last session: 2026-12-27T22:32:15.673Z
+Stopped at: Phase 21: #178 merged as 1089c3d and released after CI OK; 21-14 Task 1 done (21-MAIN-RECORD.md); waiting for Tim's OK to start Full suite on main
+Resume file: .planning/phases/21-slim-ci-ci-policy/21-14-PLAN.md
 
 ## Operator Next Steps
 
