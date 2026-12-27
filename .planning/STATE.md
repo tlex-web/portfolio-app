@@ -6,16 +6,16 @@ current_phase: 21
 current_phase_name: Slim CI & CI Policy
 status: executing
 stopped_at: "Phase 21 planned: 14 plans in 10 waves, checked; 21-02 waits for Tim's five answers"
-last_updated: "2026-12-27T16:56:14.187Z"
+last_updated: "2026-12-27T17:07:23.502Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 21 execution started
-state_head: e2abf26ef36fb4f93599998eeb43b83bda5c5a26
+state_head: 4eab6f43c0d096446f868e819ae901d6beabe9d6
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 24
-  completed_plans: 12
-  percent: 19
+  completed_plans: 13
+  percent: 20
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-27)
 ## Current Position
 
 Phase: 21 (Slim CI & CI Policy) — EXECUTING
-Plan: 3 of 14
+Plan: 4 of 14
 Status: In progress
 Last activity: 2026-12-27 — Phase 21 execution started
 
-Progress: [██░░░░░░░░] 19%
+Progress: [██░░░░░░░░] 20%
 
 ## Performance Metrics
 
@@ -57,6 +57,7 @@ Progress: [██░░░░░░░░] 19%
 | Phase 20 P10 | 52 min | 3 tasks | 8 files |
 | Phase 21 P01 | 17 min | 3 tasks | 10 files |
 | Phase 21 P03 | 10 min | 3 tasks | 13 files |
+| Phase 21 P05 | 8 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -100,6 +101,8 @@ Recent decisions affecting current work:
 - [Phase 21]: 21-03: `full-suite.yml` runs the E2E tests in three engines, Visual Regression and the performance budgets, by hand only and with a `part` input; only a green run named "Full suite (all)" with all five jobs is a phase-close record. It has not run on GitHub yet (21-04)
 - [Phase 21]: 21-03: `check-visual-run.mjs` finds a run by its workflow file (default `full-suite.yml`) and skips runs that left Visual Regression out; `--workflow ci.yml` reads commits from before the cut
 - [Phase 21]: 21-03: the baseline workflow only makes screenshots; the perf suite moved to "Full suite", and scripts/README.md lists when to run it
+- [Phase 21]: 21-05: the smoke suite is 25 existing tests with the details tag `@smoke`, run by the `smoke` project in Chromium; no title changed (877 keys, hash ac44aaf78ad43bcc), and it takes about 75 s on one worker locally. `ci.yml` doesn't run it yet (21-09)
+- [Phase 21]: 21-05: `PW_PREBUILT=1` together with `CI` lets Playwright start the app without building it again; the listing-only project `every-test` exists only with `PW_LIST_ALL`
 
 ### Pending Todos
 
