@@ -187,14 +187,14 @@ test.describe('Regions list (REGION-01, D-02)', () => {
     }
   });
 
-  test('a region row opens its region page', async ({ page }) => {
+  test('a region row opens its region page', { tag: '@smoke' }, async ({ page }) => {
     await page.goto('/photos');
     await openRegion(page, 1);
     await expect(page.getByRole('list', { name: REGION_LIST })).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('from the overview, a region row and then its first figure open the lightbox, and Close photo closes it on the region page', async ({
+  test('from the overview, a region row and then its first figure open the lightbox, and Close photo closes it on the region page', { tag: '@smoke' }, async ({
     page,
   }) => {
     await page.goto('/photos');

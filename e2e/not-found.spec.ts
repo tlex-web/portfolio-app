@@ -81,7 +81,7 @@ async function expectServerRendered404(response: APIResponse) {
 
 test.describe('Unknown detail slugs: server-rendered 404 (EDGE-01)', () => {
   for (const miss of MISSES) {
-    test(`${miss.path.replace(token, '<token>')}: HTTP 404 with h1 and one main in the server HTML, no slug echo`, async ({
+    test(`${miss.path.replace(token, '<token>')}: HTTP 404 with h1 and one main in the server HTML, no slug echo`, { tag: '@smoke' }, async ({
       request,
     }) => {
       const { body, main } = await expectServerRendered404(await request.get(miss.path));

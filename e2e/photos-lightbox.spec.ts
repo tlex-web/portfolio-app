@@ -987,7 +987,7 @@ test.describe('Focus and Escape (LBOX-03)', () => {
   // @no-win-webkit: history Back while the open's View Transition commit settles crashes
   // Playwright's Windows WebKit (WinCairo, not a Safari engine); Linux WebKit passes this test
   // in CI (12-23 triage, run 41565046890), so only the Windows webkit project drops it.
-  test('Escape closes through the router and focus returns to the photo figure link @no-win-webkit', async ({
+  test('Escape closes through the router and focus returns to the photo figure link @no-win-webkit', { tag: '@smoke' }, async ({
     page,
   }) => {
     await openFigure(page);
@@ -1294,7 +1294,7 @@ test.describe('Moving between photos (LBOX-02)', () => {
   // @no-win-webkit: history Back while the open's View Transition commit settles crashes
   // Playwright's Windows WebKit (WinCairo, not a Safari engine); Linux WebKit passes this test
   // in CI (12-23 triage, run 41565046890), so only the Windows webkit project drops it.
-  test('closing after two steps returns focus to the figure link of the photo shown @no-win-webkit', async ({
+  test('closing after two steps returns focus to the figure link of the photo shown @no-win-webkit', { tag: '@smoke' }, async ({
     page,
   }) => {
     const dialog = await openFigure(page);
@@ -1392,6 +1392,8 @@ test.describe('Focus on close stays in view (LBOX-08)', () => {
     setup: 'a' | 'b';
     close: Close;
     tags: string;
+    /** Also in the smoke suite (CI-03): one row steps, closes and checks the focus. */
+    smoke?: boolean;
   };
 
   /** The region page each surface is: its id, its path and the URL a close returns to. */
@@ -1418,7 +1420,15 @@ test.describe('Focus on close stays in view (LBOX-08)', () => {
       tags: '@no-win-webkit',
     },
     // Zermatt (the Map rows' surface): from the top, the seventh figure is below the fold.
-    { surface: 'Zermatt', width: 1366, height: 650, setup: 'a', close: 'Escape', tags: CHROMIUM },
+    {
+      surface: 'Zermatt',
+      width: 1366,
+      height: 650,
+      setup: 'a',
+      close: 'Escape',
+      tags: CHROMIUM,
+      smoke: true,
+    },
     { surface: 'Zermatt', width: 1280, height: 560, setup: 'a', close: 'Escape', tags: CHROMIUM },
     { surface: 'Zermatt', width: 375, height: 667, setup: 'b', close: 'Escape', tags: CHROMIUM },
     // Ortler (the Grid rows' surface): from the top, the second figure is below the fold.
@@ -1590,8 +1600,8 @@ test.describe('Focus on close stays in view (LBOX-08)', () => {
   }
 
   for (const row of ROWS) {
-    const { surface, width, height, setup, close, tags } = row;
-    test(`${surface} at ${width}x${height}: step to the last photo, ${close}, the trigger is fully in view ${tags}`, async ({
+    const { surface, width, height, setup, close, tags, smoke } = row;
+    test(`${surface} at ${width}x${height}: step to the last photo, ${close}, the trigger is fully in view ${tags}`, { tag: smoke ? ['@smoke'] : [] }, async ({
       page,
       browserName,
     }) => {
