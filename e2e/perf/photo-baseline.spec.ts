@@ -2,13 +2,17 @@ import fs from 'fs';
 import path from 'path';
 import { test, expect, devices, type Browser } from '@playwright/test';
 import { regionPhotoViews } from '@/lib/regions';
+import { photoGateProblems, type PhotoGateBaseline, type PhotoGateSample } from './photo-gate';
 
 /**
  * Region and photo page LCP (18-19; 18-RESEARCH "sizes per breakpoint (13 #34)
  * and LCP"). The photo page is a gate (PERF-04, plan 20-09): its median may be
  * at most `photoLcpBudgetMs` in e2e/perf/photo-baseline.json, the budget Tim set,
- * and a median equal to it passes. The two region pages are record-only: every
- * sample must have measured something, with no upper limit.
+ * and a median equal to it passes. The gate (./photo-gate.ts) also checks that
+ * every run got a 200 from the page the budget was measured on, that the LCP
+ * element was that photo, and that the number of runs is the baseline's (20
+ * WR-01). The two region pages are record-only: every sample must have measured
+ * something, with no upper limit.
  *
  * Same lab profile as HOME-08 (e2e/perf/home-baseline.spec.ts): an emulated
  * Pixel 7 with 4x CPU slowdown and a ~1.6 Mbps / 150 ms network, a fresh
@@ -30,8 +34,9 @@ import { regionPhotoViews } from '@/lib/regions';
  * suite. The JSON is written to PHOTO_LCP_OUT (default
  * test-results/photo-baseline.json), attached to the test, and summarised in one
  * 'PHOTO-LCP:' log line, all before the gate, so a failing run keeps its evidence.
- * PHOTO_LCP_RUNS (default 5) lets a local structural run take one sample;
- * recorded baselines always use the default (the HOME08_RUNS convention).
+ * PHOTO_LCP_RUNS=1 is for a local look and fails the gate on purpose: it takes
+ * one sample, and the budget needs the default of 5. Recorded baselines always
+ * use the default (the HOME08_RUNS convention).
  */
 
 const RUNS = Number(process.env.PHOTO_LCP_RUNS ?? 5);
@@ -56,12 +61,10 @@ const LOOP_REGION_PATH = '/photos/regions/saalfelden';
 /** The film-scan photo: the one Zermatt photo whose strip carries a film line. */
 const filmScans = regionPhotoViews('zermatt').filter((v) => v.strip.filmLine);
 
-interface Sample {
+interface Sample extends PhotoGateSample {
   regionLcpMs: number;
   loopRegionLcpMs: number;
   loopRegionLcpFile: string;
-  photoLcpMs: number;
-  photoLcpFile: string;
 }
 
 interface Lcp {
@@ -69,6 +72,10 @@ interface Lcp {
   ms: number;
   /** The last path segment of that entry's url (empty for a text element). */
   file: string;
+  /** The HTTP status of the page (null without a response). */
+  status: number | null;
+  /** The pathname the response came from, after any redirect (null without a response). */
+  page: string | null;
 }
 
 function median(values: number[]): number {
@@ -96,12 +103,12 @@ async function measureLcp(browser: Browser, baseURL: string, url: string): Promi
       uploadThroughput: PROFILE.uploadBps,
     });
 
-    await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
+    const response = await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
     await page.waitForTimeout(SETTLE_MS);
-    return await page.evaluate(
+    const lcp = await page.evaluate(
       () =>
         new Promise<{ ms: number; file: string }>((resolve) => {
-          // No LCP entry at all resolves NaN, which the assertions below reject.
+          // No LCP entry at all resolves NaN, which the checks after the JSON reject.
           const fallback = setTimeout(() => resolve({ ms: Number.NaN, file: '' }), 5000);
           new PerformanceObserver((list) => {
             const entries = list.getEntries();
@@ -113,6 +120,11 @@ async function measureLcp(browser: Browser, baseURL: string, url: string): Promi
           }).observe({ type: 'largest-contentful-paint', buffered: true });
         })
     );
+    return {
+      ...lcp,
+      status: response?.status() ?? null,
+      page: response ? new URL(response.url()).pathname : null,
+    };
   } finally {
     await context.close();
   }
@@ -138,24 +150,11 @@ test('photo page mobile LCP within its budget (PERF-04), region pages record-onl
       regionLcpMs: region.ms,
       loopRegionLcpMs: loopRegion.ms,
       loopRegionLcpFile: loopRegion.file,
+      photoStatus: photo.status,
+      photoPage: photo.page,
       photoLcpMs: photo.ms,
       photoLcpFile: photo.file,
     });
-  }
-
-  for (const [i, s] of samples.entries()) {
-    expect(
-      Number.isFinite(s.regionLcpMs) && s.regionLcpMs > 0,
-      `run ${i + 1}: region LCP ${s.regionLcpMs}`
-    ).toBe(true);
-    expect(
-      Number.isFinite(s.loopRegionLcpMs) && s.loopRegionLcpMs > 0,
-      `run ${i + 1}: loop region LCP ${s.loopRegionLcpMs}`
-    ).toBe(true);
-    expect(
-      Number.isFinite(s.photoLcpMs) && s.photoLcpMs > 0,
-      `run ${i + 1}: photo LCP ${s.photoLcpMs}`
-    ).toBe(true);
   }
 
   const configDir = testInfo.config.configFile
@@ -201,12 +200,22 @@ test('photo page mobile LCP within its budget (PERF-04), region pages record-onl
       `(median of ${RUNS}; ${REGION_PATH}, ${LOOP_REGION_PATH}, ${photoPath}) -> ${out}`
   );
 
-  // PERF-04 gate. The regions stay record-only.
-  const { photoLcpBudgetMs } = JSON.parse(
+  // PERF-04 gate, judged only now that the evidence is written.
+  const baseline = JSON.parse(
     fs.readFileSync(path.join(configDir, 'e2e/perf/photo-baseline.json'), 'utf-8')
-  ) as { photoLcpBudgetMs: number };
-  expect(
-    result.photoLcpMs,
-    `PERF-04: median photo LCP ${result.photoLcpMs} ms must be <= the budget of ${photoLcpBudgetMs} ms`
-  ).toBeLessThanOrEqual(photoLcpBudgetMs);
+  ) as PhotoGateBaseline;
+  const problems = photoGateProblems(result, baseline);
+  expect(problems, `\n${problems.join('\n')}\n`).toEqual([]);
+
+  // The regions stay record-only: every sample must have measured something.
+  for (const [i, s] of samples.entries()) {
+    expect(
+      Number.isFinite(s.regionLcpMs) && s.regionLcpMs > 0,
+      `run ${i + 1}: region LCP ${s.regionLcpMs}`
+    ).toBe(true);
+    expect(
+      Number.isFinite(s.loopRegionLcpMs) && s.loopRegionLcpMs > 0,
+      `run ${i + 1}: loop region LCP ${s.loopRegionLcpMs}`
+    ).toBe(true);
+  }
 });
