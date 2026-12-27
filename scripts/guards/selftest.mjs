@@ -2659,10 +2659,12 @@ async function auditRun(answers, { code, last, calls, lines = [], options, also 
   return error ? `${error}\n${text}` : null;
 }
 
-// The CI wiring of the client-JS check and of the smoke suite: these prove that ci.yml runs both.
+// The CI wiring of the client-JS check, the smoke suite and the audit: these prove that ci.yml runs all three.
 const BUDGET_RUN = 'npm run budget:client-js';
 const BUDGET_SCRIPT = 'node scripts/ci/check-client-js.mjs';
 const SMOKE_RUN = 'npx playwright test --project=smoke --fail-on-flaky-tests';
+const AUDIT_RUN = 'npm run audit:gate';
+const AUDIT_SCRIPT = 'node scripts/ci/audit-gate.mjs';
 /**
  * The steps of ci.yml that must run. `step` names one in messages, `run` is its exact run line,
  * `afterBuild` says that it has to follow npm run build in the same job, and `script` is the
@@ -2670,6 +2672,7 @@ const SMOKE_RUN = 'npx playwright test --project=smoke --fail-on-flaky-tests';
  */
 const BUDGET_GATE = { step: 'budget step', run: BUDGET_RUN, afterBuild: true, script: { name: 'budget:client-js', command: BUDGET_SCRIPT } };
 const SMOKE_GATE = { step: 'smoke step', run: SMOKE_RUN, afterBuild: true };
+const AUDIT_WIRING = { step: 'audit step', run: AUDIT_RUN, afterBuild: false, script: { name: 'audit:gate', command: AUDIT_SCRIPT } };
 /** The key of a YAML line (quoted or not) as [, indent, name, value], or null. */
 const yamlKey = (line) => /^( *)["']?([\w-]+)["']?:(?: +(.*))?$/.exec(line);
 /** `lines` cut before every line that starts a block at the indent of the first one. */
@@ -2776,7 +2779,7 @@ function gateCopies(workflow, gate, weakerRuns) {
     'continue-on-error on the step': addLine('continue-on-error: true'),
     'if on the step': addLine('if: false'),
     'continue-on-error on the job': workflow.replace(jobs.at(-1)[0], (head) => `${head}\n    continue-on-error: true`),
-    'step before the build': build && workflow.replace(step[0], '').replace(build[0], () => step[0] + build[0]),
+    ...(gate.afterBuild && { 'step before the build': build && workflow.replace(step[0], '').replace(build[0], () => step[0] + build[0]) }),
     'job not in ci-ok.needs': workflow.replace(/^  ci-ok:\n[\s\S]*/m, (ciOk) =>
       ciOk.replace(/needs:[^\n]*/, (needs) => needs.replace(new RegExp(`${word.source},? *`), ''))),
   };
@@ -3834,6 +3837,28 @@ const cases = [
         expectEqual('exit code without npm', without.status, 2) ??
         (without.out.includes('npm run audit:gate') ? null : `no hint in ${JSON.stringify(without.out)}`)
       );
+    },
+  },
+  {
+    name: 'audit-gate: ci.yml runs the audit in a job CI OK needs (CI-06)',
+    fn: () => realGateProblems(AUDIT_WIRING),
+  },
+  {
+    name: 'audit-gate: a lost or weakened audit step is reported (CI-06)',
+    fn: () => {
+      const { workflow, pkg } = gateWiring();
+      const copies = gateCopies(workflow, AUDIT_WIRING, {
+        'another exception list': `${AUDIT_RUN} -- --exceptions other.json`,
+        'npm audit itself': 'npm audit --omit=dev --audit-level=high',
+      });
+      if (!copies) return 'no run line to mutate';
+      const unnoticed = unnoticedLoss(workflow, pkg, AUDIT_WIRING, copies.lost);
+      if (unnoticed) return unnoticed;
+      for (const command of [undefined, `${AUDIT_SCRIPT} || true`]) {
+        const script = { scripts: { ...pkg.scripts, 'audit:gate': command } };
+        if (gateWiringProblems(workflow, script, AUDIT_WIRING).length === 0) return `npm script ${command}: not reported`;
+      }
+      return null;
     },
   },
   {

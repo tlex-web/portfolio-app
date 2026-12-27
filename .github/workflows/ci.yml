@@ -288,15 +288,12 @@ jobs:
           node-version-file: .node-version
           cache: 'npm'
 
-      - name: Run npm audit
-        run: npm audit --audit-level=moderate
-        continue-on-error: true
-
-      - name: Check for vulnerabilities
-        run: |
-          if [ $(npm audit --json | jq '.metadata.vulnerabilities.moderate + .metadata.vulnerabilities.high + .metadata.vulnerabilities.critical') -gt 0 ]; then
-            echo "::warning::Security vulnerabilities found. Please review npm audit output."
-          fi
+      # No install before it: npm audits the lockfile. A high or critical advisory
+      # in production fails, and so does a registry that gives no answer in three
+      # attempts; two calls with their pauses take 6.5 minutes at most. The
+      # selftest watches this step too.
+      - name: Audit production dependencies (CI-06)
+        run: npm run audit:gate
 
   # GUARD-07 (D-01): the only required check. The main ruleset requires CI OK
   # and nothing else, so it must turn red whenever any job above fails.
