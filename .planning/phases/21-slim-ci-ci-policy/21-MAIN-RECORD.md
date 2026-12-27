@@ -1,6 +1,6 @@
 # Phase 21: What Happened on `main`
 
-Everything here was read from GitHub's API, the run logs and the live site on 2026-12-27. All times are UTC. Nothing on `main` was re-run or promoted for it. One workflow was started there after Tim's OK: "Full suite", once.
+Everything here was read from GitHub's API, the run logs and the live site on 2026-12-27. All times are UTC. Nothing on `main` was re-run or promoted for it. One workflow was started there: "Full suite", twice, once on each merge commit and each time after Tim's own OK.
 
 Merge commit: #178, `1089c3d02b87786d474b2ba73a2e735d087f110e`, merged 2026-12-27T22:25:48Z, a merge commit with the parents `d5ce656` and `3f5fce3`
 
@@ -19,6 +19,12 @@ Full suite start (Tim, 2026-12-27): "Yes", his whole reply to "May I start the "
 First full suite on main: red, run 52182001518 on 1089c3d02b87786d474b2ba73a2e735d087f110e, attempt 1; four of five jobs green, Performance Budgets failed. It is no phase-close record, so success criterion 4 stays open until a full run is green
 
 Photo budget gate (Tim, 2026-12-28): "yes, accept the preview too and open the draft pull request", his whole reply to "Should I use option A, and may I push the fix to a new branch and open a separate draft pull request to `main` for it?"; option A was "The check also accepts this photo's own preview". Draft pull request: #180
+
+Second merge: #180, `8fa447ee8d1417e43114cf4fc8daefa14cce90e4`, merged 2026-12-27T23:23:57Z, a merge commit with the parents `1089c3d` and `dc48d01`; its CI is green (run 52187691428, attempt 1); production waited from 23:24:39Z, `CI OK` ended 23:27:17Z, released 23:27:19Z
+
+Second full suite start (Tim, 2026-12-28 his time): "merged #180, and yes to the full suite", his whole reply to "After your merge, may I start the "Full suite" workflow with all parts once on `main`?"
+
+Full suite record: run 52188086895 on 8fa447ee8d1417e43114cf4fc8daefa14cce90e4, chromium 804, firefox 712, webkit 710, Visual Regression PASS, photo 4156 ms, Home 3080 ms, 23 minutes
 
 ## The Merge Commit's CI
 
@@ -93,6 +99,39 @@ Checked on this computer with the same profile and seven cold loads of the exist
 
 A repeat without a fix can pass or fail by chance. The fix needs its own pull request, then a new full run on `main` with a new OK.
 
+## The Second Merge
+
+`CI OK` held production again. The statuses with the context `Vercel` on the merge commit of #180:
+
+| Time (UTC) | State | Text |
+|------------|-------|------|
+| 23:23:59 | pending | Vercel is deploying your app |
+| 23:24:39 | pending | Waiting for checks to complete |
+| 23:27:19 | success | Deployment has completed |
+
+Production waited 160 s, and the release came 2 s after `CI OK` ended. The GitHub deployment 8890442321 (Production) was created at 23:27:19Z. The live service worker still had the old hash `2ac251d4a21f828e` at 23:24:46Z and the new one, `1c830c780e450bda`, at 23:27:20Z; `service-worker.prod` passed against the new release.
+
+Its CI took 198 s to the end of `CI OK`, with 440 job-seconds: `jest 2950 + e2e 877 = 3827 (baseline 3827)`, selftest 456/456, client JS 1,841,772 B in 24 files, smoke 25 passed.
+
+## The Green Full Suite
+
+Run 52188086895, "Full suite (all)", started by hand at 23:27:34Z and finished at 23:50:49Z, attempt 1. On the same commit only `ci.yml` reported `CI OK` (run 52187691428). This run is the phase's record for success criterion 4.
+
+| Job | Result | Details |
+|-----|--------|---------|
+| E2E Tests (chromium) | success | 804 passed |
+| E2E Tests (firefox) | success | 712 passed |
+| E2E Tests (webkit) | success | 710 passed |
+| Visual Regression | success | 140 passed |
+| Performance Budgets | success | Home 3,080 ms and 449,467 B; photo page 4,156 ms, 4,600 ms allowed |
+
+| Run | 1 | 2 | 3 | 4 | 5 |
+|-----|---|---|---|---|---|
+| Photo LCP | 4,156 ms | 4,156 ms | 4,152 ms | 4,156 ms | 4,156 ms |
+| LCP element | AVIF 1600 | AVIF 1600 | AVIF 1600 | AVIF 1600 | AVIF 1600 |
+
+**What this doesn't show.** The large AVIF (`r004-011-1600.02d567de4f.avif`) won all five times, so the gate would have passed here without #180 as well. That it accepts the WebP preview is proven by the unit tests in `lib/__tests__/photo-lcp-gate.test.ts`, not by this run.
+
 ## Left for Tim
 
 Nothing here was written to:
@@ -102,5 +141,5 @@ Nothing here was written to:
 
 ## Not Observed
 
-- Two merges shortly after one another, each with its own CI run: there was one merge.
+- Two merges shortly after one another: #178 and #180 came 58 minutes apart. Each got its own CI run and its own `CI OK`, but the runs didn't overlap, so nothing shows that neither would cancel the other.
 - The first monthly Dependabot pull requests: they come on the first of a month.
