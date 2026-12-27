@@ -16,7 +16,7 @@
 #   - a need passes when its result is "success";
 #   - dependency-review may be "skipped" when the event is not pull_request,
 #     because its job-level `if:` runs it on PRs only;
-#   - a heavy job (the six ids in the list below) may be "skipped" only when
+#   - a heavy job (the four ids in the list below) may be "skipped" only when
 #     `changes` reported docs_only "true" (scripts/ci/classify-changes.mjs);
 #   - anything else fails: "failure", "cancelled" (a cancelled or superseded
 #     run never reports green) and any other "skipped".
@@ -38,6 +38,6 @@ else
       or (.key == "dependency-review" and .value.result == "skipped" and $event != "pull_request")
       or ($docs
           and .value.result == "skipped"
-          and (.key | IN("lint-and-typecheck", "unit-tests", "e2e-tests", "visual-regression", "build", "security-audit")))
+          and (.key | IN("lint-and-typecheck", "unit-tests", "build-and-smoke", "security-audit")))
     )
 end

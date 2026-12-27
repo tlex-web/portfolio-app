@@ -158,16 +158,19 @@ if (only === undefined || only === '' || only?.startsWith('--')) {
 
 // scripts/ci/ci-ok.jq: the CI OK verdict over toJSON(needs) (GUARD-07, GUARD-08)
 const CI_OK_JQ = path.join(repoRoot, 'scripts', 'ci', 'ci-ok.jq');
-const CI_JOBS = ['lint-and-typecheck', 'unit-tests', 'e2e-tests', 'visual-regression', 'build', 'dependency-review', 'security-audit'];
+const CI_JOBS = ['lint-and-typecheck', 'unit-tests', 'build-and-smoke', 'dependency-review', 'security-audit'];
 /** The jobs a docs-only diff skips (D-08); dependency-review is not one of them. */
 const HEAVY_JOBS = CI_JOBS.filter((id) => id !== 'dependency-review');
 /**
  * A `needs` object for ci.yml: the `changes` job (result "success", output
  * docs_only `docsOnly`; null gives it no outputs, as a failed job has) plus
- * the seven jobs, every result "success" unless overridden. An override
- * `changes: null` leaves the `changes` entry out.
+ * the five jobs, every result "success" unless overridden. An override
+ * `changes: null` leaves the `changes` entry out. One for an unknown id throws,
+ * because it would change nothing and the case would test "all success".
  */
 const needsOf = (overrides = {}, docsOnly = 'false') => {
+  const unknown = Object.keys(overrides).filter((id) => id !== 'changes' && !CI_JOBS.includes(id));
+  if (unknown.length > 0) throw new Error(`needsOf: no ci.yml job with the id ${unknown.join(', ')}`);
   const needs = {};
   if (overrides.changes !== null) {
     needs.changes = { result: overrides.changes ?? 'success', outputs: docsOnly === null ? {} : { docs_only: docsOnly } };
@@ -265,8 +268,8 @@ function classifyCase(paths, opts, expected) {
   return expectEqual(`${label}.docsOnly`, result.docsOnly, expected);
 }
 
-// app/globals.css vs DOCS_ONLY_FILES (13 WR-02): a diff of only those files skips build and visual
-// regression, so none may be a Tailwind source. The scan is Tailwind's own, set up the way
+// app/globals.css vs DOCS_ONLY_FILES (13 WR-02): a diff of only those files skips the build,
+// so none may be a Tailwind source. The scan is Tailwind's own, set up the way
 // @tailwindcss/postcss sets it up (its automatic root, **/* at the directory next build runs in,
 // plus the stylesheet's compiled @source entries), with the plugin's own node and oxide packages.
 const GLOBALS_CSS = path.join(repoRoot, 'app', 'globals.css');
@@ -2547,9 +2550,17 @@ function linesInOrder(output, fragments) {
   return from === lines.length ? null : `"${lines.at(-1)}" follows the verdict`;
 }
 
-// The CI wiring of that check: the cases above prove the script, these prove that CI runs it.
+// The CI wiring of the client-JS check and of the smoke suite: these prove that ci.yml runs both.
 const BUDGET_RUN = 'npm run budget:client-js';
 const BUDGET_SCRIPT = 'node scripts/ci/check-client-js.mjs';
+const SMOKE_RUN = 'npx playwright test --project=smoke --fail-on-flaky-tests';
+/**
+ * The steps of ci.yml that must run. `step` names one in messages, `run` is its exact run line,
+ * `afterBuild` says that it has to follow npm run build in the same job, and `script` is the
+ * package.json script behind it with its exact command, where there is one.
+ */
+const BUDGET_GATE = { step: 'budget step', run: BUDGET_RUN, afterBuild: true, script: { name: 'budget:client-js', command: BUDGET_SCRIPT } };
+const SMOKE_GATE = { step: 'smoke step', run: SMOKE_RUN, afterBuild: true };
 /** The key of a YAML line (quoted or not) as [, indent, name, value], or null. */
 const yamlKey = (line) => /^( *)["']?([\w-]+)["']?:(?: +(.*))?$/.exec(line);
 /** `lines` cut before every line that starts a block at the indent of the first one. */
@@ -2575,11 +2586,11 @@ function yamlBody(lines, indent, name) {
   return body;
 }
 /**
- * The problems with how ci.yml and package.json run the client-JS budget; [] when some job in
- * ci-ok.needs runs exactly BUDGET_RUN, unconditionally, after its build. No job id is fixed, so
- * the step may move. Comment lines are dropped first: a commented-out step is no step.
+ * The problems with how ci.yml and package.json run `gate`; [] when some job in ci-ok.needs runs
+ * exactly its run line, unconditionally, and after the build if the gate asks for that. No job id
+ * is fixed, so the step may move. Comment lines are dropped first: a commented-out step is no step.
  */
-function clientJsWiringProblems(workflow, pkg) {
+function gateWiringProblems(workflow, pkg, gate) {
   const lines = workflow.split(/\r?\n/).map((l) => l.replace(/(^|\s)#.*$/, '').trimEnd()).filter(Boolean);
   const jobs = yamlBlocks(yamlBody(lines, 0, 'jobs')?.slice(1) ?? []).map(([head, ...body]) => ({
     id: yamlKey(head)?.[2],
@@ -2589,7 +2600,7 @@ function clientJsWiringProblems(workflow, pkg) {
   const ciOk = jobs.find((j) => j.id === 'ci-ok');
   const needs = (ciOk && yamlBody(ciOk.body, ciOk.indent, 'needs'))?.join(' ').match(/[\w-]+/g) ?? [];
   const problems = [];
-  if (pkg.scripts?.['budget:client-js'] !== BUDGET_SCRIPT) problems.push(`package.json budget:client-js is not "${BUDGET_SCRIPT}"`);
+  if (gate.script && pkg.scripts?.[gate.script.name] !== gate.script.command) problems.push(`package.json ${gate.script.name} is not "${gate.script.command}"`);
   const found = [];
   for (const job of jobs) {
     let built = false;
@@ -2603,26 +2614,76 @@ function clientJsWiringProblems(workflow, pkg) {
         .join('\n')
         .replace(/^(["'])(.*)\1$/, '$2');
       if (run === 'npm run build') built = true;
-      if (run !== BUDGET_RUN) continue;
+      if (run !== gate.run) continue;
       const faults = [];
-      if (!built) faults.push('does not come after npm run build');
+      if (gate.afterBuild && !built) faults.push('does not come after npm run build');
       for (const key of ['if', 'continue-on-error']) {
         if (yamlBody(step, indent, key)) faults.push(`has ${key}:`);
       }
       if (yamlBody(job.body, job.indent, 'continue-on-error')) faults.push('is in a job with continue-on-error:');
       if (!needs.includes(job.id)) faults.push('is in a job that ci-ok does not need');
-      found.push(faults.map((fault) => `the budget step in ${job.id} ${fault}`));
+      found.push(faults.map((fault) => `the ${gate.step} in ${job.id} ${fault}`));
     }
   }
-  if (found.length === 0) problems.push(`no step runs exactly "${BUDGET_RUN}"`);
+  if (found.length === 0) problems.push(`no step runs exactly "${gate.run}"`);
   else if (!found.some((faults) => faults.length === 0)) problems.push(...found.flat());
   return problems;
 }
 /** The real ci.yml (with LF endings) and package.json. */
-const clientJsWiring = () => ({
+const gateWiring = () => ({
   workflow: fs.readFileSync(CI_YML, 'utf-8').replace(/\r\n/g, '\n'),
   pkg: JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8')),
 });
+/** The problems with `gate` in the real ci.yml, read with LF and with CRLF endings, as text or null. */
+function realGateProblems(gate) {
+  const { workflow, pkg } = gateWiring();
+  const problems = [workflow, workflow.replace(/\n/g, '\r\n')].flatMap((text) => gateWiringProblems(text, pkg, gate));
+  return problems.length ? problems.join('; ') : null;
+}
+/**
+ * Copies of `workflow` (LF endings) in which the step of `gate` is lost or no longer counts, by
+ * label, and `renamed`, a copy in which only its job has another id. `weakerRuns` adds run lines of
+ * this gate, by label. Null when the workflow has no such run line.
+ */
+function gateCopies(workflow, gate, weakerRuns) {
+  const line = new RegExp(`^( *(?:- )?)run: ${gate.run}$`, 'm').exec(workflow);
+  if (!line) return null;
+  const [run, lead] = line;
+  const steps = [...workflow.matchAll(/^( *)- .*\n(?:\1 .*\n|\n)*/gm)];
+  const step = steps.find((s) => s.index <= line.index && line.index < s.index + s[0].length);
+  const build = steps.findLast((s) => s.index < step.index && /run: npm run build\n/.test(s[0]));
+  const jobs = [...workflow.slice(0, line.index).matchAll(/^  ([\w-]+):$/gm)];
+  const id = jobs.at(-1)[1];
+  const word = new RegExp(`(?<![\\w-])${id}(?![\\w-])`);
+  const addLine = (extra) => workflow.replace(run, () => `${run}\n${' '.repeat(lead.length)}${extra}`);
+  const editRun = (to) => workflow.replace(run, () => `${lead}${to}`);
+  const lost = {
+    'step deleted': workflow.replace(step[0], ''),
+    'step commented out': editRun(`# run: ${gate.run}`),
+    ...Object.fromEntries(Object.entries(weakerRuns).map(([label, weaker]) => [label, editRun(`run: ${weaker}`)])),
+    piped: editRun(`run: ${gate.run} | tee report.txt`),
+    'piped on a continuation line': addLine('  | tee report.txt'),
+    'failure ignored': editRun(`run: ${gate.run} || true`),
+    'continue-on-error on the step': addLine('continue-on-error: true'),
+    'if on the step': addLine('if: false'),
+    'continue-on-error on the job': workflow.replace(jobs.at(-1)[0], (head) => `${head}\n    continue-on-error: true`),
+    'step before the build': build && workflow.replace(step[0], '').replace(build[0], () => step[0] + build[0]),
+    'job not in ci-ok.needs': workflow.replace(/^  ci-ok:\n[\s\S]*/m, (ciOk) =>
+      ciOk.replace(/needs:[^\n]*/, (needs) => needs.replace(new RegExp(`${word.source},? *`), ''))),
+  };
+  const renamed = workflow
+    .replace(jobs.at(-1)[0], '  moved-job:')
+    .replace(/^ +needs:.*$/gm, (needs) => needs.replace(word, 'moved-job'));
+  return { lost, renamed };
+}
+/** Which lost copy of `gate` nobody would notice, or null. An edit that changes nothing would prove nothing, so it fails too. */
+function unnoticedLoss(workflow, pkg, gate, lost) {
+  for (const [label, text] of Object.entries(lost)) {
+    if (!text || text === workflow) return `${label}: the mutation changed nothing`;
+    if (gateWiringProblems(text, pkg, gate).length === 0) return `${label}: not reported`;
+  }
+  return null;
+}
 
 const cases = [
   {
@@ -3249,54 +3310,33 @@ const cases = [
   },
   {
     name: 'client-js: ci.yml runs the budget check after the build, in a job CI OK needs (PERF-03)',
-    fn: () => {
-      const { workflow, pkg } = clientJsWiring();
-      const problems = [workflow, workflow.replace(/\n/g, '\r\n')].flatMap((text) => clientJsWiringProblems(text, pkg));
-      return problems.length ? problems.join('; ') : null;
-    },
+    fn: () => realGateProblems(BUDGET_GATE),
   },
   {
     name: 'client-js: a lost or weakened budget step is reported, a renamed job is not (PERF-03)',
     fn: () => {
-      const { workflow, pkg } = clientJsWiring();
-      const line = /^( *(?:- )?)run: npm run budget:client-js$/m.exec(workflow);
-      if (!line) return 'no run line to mutate';
-      const [run, lead] = line;
-      const steps = [...workflow.matchAll(/^( *)- .*\n(?:\1 .*\n|\n)*/gm)];
-      const step = steps.find((s) => s.index <= line.index && line.index < s.index + s[0].length);
-      const build = steps.findLast((s) => s.index < step.index && /run: npm run build\n/.test(s[0]));
-      const jobs = [...workflow.slice(0, line.index).matchAll(/^  ([\w-]+):$/gm)];
-      const id = jobs.at(-1)[1];
-      const word = new RegExp(`(?<![\\w-])${id}(?![\\w-])`);
-      const addLine = (extra) => workflow.replace(run, () => `${run}\n${' '.repeat(lead.length)}${extra}`);
-      const editRun = (to) => workflow.replace(run, () => `${lead}${to}`);
-      const lost = {
-        'step deleted': workflow.replace(step[0], ''),
-        'step commented out': editRun(`# run: ${BUDGET_RUN}`),
-        'report-only': editRun(`run: ${BUDGET_RUN} -- --report-only`),
-        piped: editRun(`run: ${BUDGET_RUN} | tee report.txt`),
-        'piped on a continuation line': addLine('  | tee report.txt'),
-        'failure ignored': editRun(`run: ${BUDGET_RUN} || true`),
-        'continue-on-error on the step': addLine('continue-on-error: true'),
-        'if on the step': addLine('if: false'),
-        'continue-on-error on the job': workflow.replace(jobs.at(-1)[0], (head) => `${head}\n    continue-on-error: true`),
-        'step before the build': build && workflow.replace(step[0], '').replace(build[0], () => step[0] + build[0]),
-        'job not in ci-ok.needs': workflow.replace(/^  ci-ok:\n[\s\S]*/m, (ciOk) =>
-          ciOk.replace(/needs:[^\n]*/, (needs) => needs.replace(new RegExp(`${word.source},? *`), ''))),
-      };
-      // An edit that changes nothing would prove nothing, so it fails the case.
-      for (const [label, text] of Object.entries(lost)) {
-        if (!text || text === workflow) return `${label}: the mutation changed nothing`;
-        if (clientJsWiringProblems(text, pkg).length === 0) return `${label}: not reported`;
-      }
+      const { workflow, pkg } = gateWiring();
+      const copies = gateCopies(workflow, BUDGET_GATE, { 'report-only': `${BUDGET_RUN} -- --report-only` });
+      if (!copies) return 'no run line to mutate';
+      const unnoticed = unnoticedLoss(workflow, pkg, BUDGET_GATE, copies.lost);
+      if (unnoticed) return unnoticed;
       const script = { scripts: { ...pkg.scripts, 'budget:client-js': `${BUDGET_SCRIPT} --report-only` } };
-      if (clientJsWiringProblems(workflow, script).length === 0) return 'changed package script: not reported';
-      const renamed = workflow
-        .replace(jobs.at(-1)[0], '  moved-budget:')
-        .replace(/^ +needs:.*$/gm, (needs) => needs.replace(word, 'moved-budget'));
-      if (renamed === workflow) return 'renamed job: the mutation changed nothing';
-      const problems = clientJsWiringProblems(renamed, pkg);
+      if (gateWiringProblems(workflow, script, BUDGET_GATE).length === 0) return 'changed package script: not reported';
+      if (copies.renamed === workflow) return 'renamed job: the mutation changed nothing';
+      const problems = gateWiringProblems(copies.renamed, pkg, BUDGET_GATE);
       return problems.length ? `renamed job: ${problems.join('; ')}` : null;
+    },
+  },
+  {
+    name: 'smoke-step: ci.yml runs the smoke suite after the build, in a job CI OK needs (CI-03)',
+    fn: () => realGateProblems(SMOKE_GATE),
+  },
+  {
+    name: 'smoke-step: a lost or weakened smoke step is reported (CI-03)',
+    fn: () => {
+      const { workflow, pkg } = gateWiring();
+      const copies = gateCopies(workflow, SMOKE_GATE, { 'flaky tests allowed': SMOKE_RUN.replace(' --fail-on-flaky-tests', '') });
+      return copies ? unnoticedLoss(workflow, pkg, SMOKE_GATE, copies.lost) : 'no run line to mutate';
     },
   },
   {
@@ -3944,7 +3984,7 @@ const cases = [
     fn: () => ciOkCase('push', needsOf({ 'dependency-review': 'skipped' }), 0),
   },
   {
-    name: 'ci-ok.jq: pull_request, all seven success passes',
+    name: 'ci-ok.jq: pull_request, all five success passes',
     fn: () => ciOkCase('pull_request', needsOf(), 0),
   },
   {
@@ -3952,16 +3992,16 @@ const cases = [
     fn: () => ciOkCase('pull_request', needsOf({ 'dependency-review': 'skipped' }), 1),
   },
   {
-    name: 'ci-ok.jq: e2e-tests failure fails',
-    fn: () => ciOkCase('push', needsOf({ 'dependency-review': 'skipped', 'e2e-tests': 'failure' }), 1),
+    name: 'ci-ok.jq: build-and-smoke failure fails',
+    fn: () => ciOkCase('push', needsOf({ 'dependency-review': 'skipped', 'build-and-smoke': 'failure' }), 1),
   },
   {
     name: 'ci-ok.jq: unit-tests cancelled fails (a cancelled re-run never reports green)',
     fn: () => ciOkCase('pull_request', needsOf({ 'unit-tests': 'cancelled' }), 1),
   },
   {
-    name: 'ci-ok.jq: build skipped on push fails (only dependency-review may skip)',
-    fn: () => ciOkCase('push', needsOf({ 'dependency-review': 'skipped', build: 'skipped' }), 1),
+    name: 'ci-ok.jq: build-and-smoke skipped on push fails (only dependency-review may skip)',
+    fn: () => ciOkCase('push', needsOf({ 'dependency-review': 'skipped', 'build-and-smoke': 'skipped' }), 1),
   },
   {
     name: 'ci-ok.jq: an empty needs object fails',
@@ -3972,7 +4012,7 @@ const cases = [
     fn: () => ciOkCase('pull_request', needsOf({ changes: null }), 1),
   },
   {
-    name: 'ci-ok.jq: docs-only pull_request with the six heavy jobs skipped passes',
+    name: 'ci-ok.jq: docs-only pull_request with the four heavy jobs skipped passes',
     fn: () => ciOkCase('pull_request', needsOf(allHeavy('skipped'), 'true'), 0),
   },
   {
@@ -3980,16 +4020,16 @@ const cases = [
     fn: () => ciOkCase('push', needsOf({ ...allHeavy('skipped'), 'dependency-review': 'skipped' }, 'true'), 0),
   },
   {
-    name: 'ci-ok.jq: docs-only with e2e-tests failure fails',
-    fn: () => ciOkCase('pull_request', needsOf({ ...allHeavy('skipped'), 'e2e-tests': 'failure' }, 'true'), 1),
+    name: 'ci-ok.jq: docs-only with build-and-smoke failure fails',
+    fn: () => ciOkCase('pull_request', needsOf({ ...allHeavy('skipped'), 'build-and-smoke': 'failure' }, 'true'), 1),
   },
   {
     name: 'ci-ok.jq: changes failure with the heavy jobs skipped fails',
     fn: () => ciOkCase('pull_request', needsOf({ ...allHeavy('skipped'), changes: 'failure' }, null), 1),
   },
   {
-    name: 'ci-ok.jq: docs_only "false" with e2e-tests skipped fails',
-    fn: () => ciOkCase('pull_request', needsOf({ 'e2e-tests': 'skipped' }, 'false'), 1),
+    name: 'ci-ok.jq: docs_only "false" with build-and-smoke skipped fails',
+    fn: () => ciOkCase('pull_request', needsOf({ 'build-and-smoke': 'skipped' }, 'false'), 1),
   },
   {
     name: 'ci-ok.jq: docs-only does not excuse dependency-review skipped on a pull_request',

@@ -5,7 +5,7 @@
  * (GUARD-08, D-08, D-09)
  *
  * A diff is docs-only when every changed path is under `.planning/` or is one
- * of the exact files in DOCS_ONLY_FILES. Then the six heavy CI jobs skip and
+ * of the exact files in DOCS_ONLY_FILES. Then the four heavy CI jobs skip and
  * scripts/ci/ci-ok.jq accepts those skips. Anything it cannot be sure of runs
  * the full CI:
  *   - an empty list (nothing to classify, or the diff could not be read);

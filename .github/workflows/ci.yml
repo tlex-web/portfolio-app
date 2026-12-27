@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   # GUARD-08 (D-08, D-09): the docs-only fast path. This job classifies the
-  # diff; the six heavy jobs below carry `if: needs.changes.outputs.docs_only
+  # diff; the four heavy jobs below carry `if: needs.changes.outputs.docs_only
   # != 'true'`, and scripts/ci/ci-ok.jq accepts their skips only when this job
   # succeeded with docs_only "true". Anything it cannot classify (no base, a
   # failed compare call, an empty or 300-file list, any path outside the D-09
@@ -104,10 +104,18 @@ jobs:
             exit 1
           fi
 
-  # Job budgets (13 WR-05) sit well above the observed runs (lint about 1.5 min,
-  # unit tests 2, build 1.2, security audit 1, dependency review a few seconds).
-  # They make a hung step fail CI OK instead of holding it pending for GitHub's
-  # 360-minute default.
+  # Every pull request and every release waits for the jobs below, so only the
+  # basics and one build with the Chromium smoke suite run here (CI-01). The
+  # E2E suite in three engines, the visual regression and the performance
+  # budgets are in full-suite.yml, which starts by hand; scripts/README.md says
+  # when to run it.
+
+  # Job budgets (13 WR-05) sit well above the runs observed on 2026-12-27: lint
+  # 2 to 3 minutes, unit tests 1 to 1.5, security audit 8 to 15 seconds,
+  # dependency review 8 to 9. For build-and-smoke only its parts were known: 35
+  # to 46 seconds for the old build job, about 95 for the smoke tests. The
+  # budgets make a hung step fail CI OK instead of holding it pending for
+  # GitHub's 360-minute default.
   # check-ci-gate.mjs rule 16 requires a timeout-minutes on every job.
   lint-and-typecheck:
     name: Lint and Type Check
@@ -176,131 +184,26 @@ jobs:
           name: codecov-umbrella
           fail_ci_if_error: false
 
-  # One leg per Playwright engine since Phase 17 (D-25): the single job running
-  # all three engines took 27-40 minutes, and the region and photo routes would
-  # push it past 45. The legs run in parallel, so the wall-clock time is the
-  # slowest leg. The job name stays literal (check-ci-gate.mjs rule 18 forbids
-  # an expression in a job name); GitHub appends the matrix value itself, so
-  # the checks read "E2E Tests (chromium)", "E2E Tests (firefox)" and
-  # "E2E Tests (webkit)". fail-fast is off so a red leg does not cancel the
-  # others and one run shows every engine. needs.e2e-tests.result is the
-  # aggregate of every leg (any failed leg makes it "failure"), so ci-ok.needs
-  # and the IN(...) list in scripts/ci/ci-ok.jq keep the one id unchanged.
-  e2e-tests:
-    name: E2E Tests
+  # One build, checked twice: its client JS against the budget, then the running
+  # app by the smoke suite (CI-03: the 25 tests tagged @smoke, pinned in
+  # scripts/guards/smoke-tests.json). It needs only `changes`, so it runs beside
+  # lint and the unit tests. Next writes NEXT_PUBLIC_* variables and the
+  # deployment id into the chunks, so set none of them here: the byte sum would
+  # change without a code change.
+  build-and-smoke:
+    name: Build and Smoke
     runs-on: ubuntu-latest
     needs: [changes]
     if: needs.changes.outputs.docs_only != 'true'
-    timeout-minutes: 60
+    timeout-minutes: 15
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        project: [chromium, firefox, webkit]
     # The image carries the browsers and their system packages, so nothing comes from
-    # the Ubuntu mirrors: 'playwright install --with-deps' once spent 55 of this job's
-    # 60 minutes on them (run 42223932292). The tag must equal the lockfile
-    # @playwright/test version (enforced by scripts/guards/check-install-parity.mjs).
-    container:
-      image: mcr.microsoft.com/playwright:v1.66.1-noble
-      options: --ipc=host
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Verify lockfile install
-        run: npm ls --depth=0
-
-      - name: Run Playwright tests
-        run: npx playwright test --project="$PW_PROJECT" --fail-on-flaky-tests
-        env:
-          # The matrix value reaches the shell through env only, never as an
-          # expression inside the run block (substituted before the shell runs).
-          PW_PROJECT: ${{ matrix.project }}
-          # The container runs as root and Actions points HOME at a directory the runner
-          # user owns; Firefox refuses to start as root with a HOME it does not own.
-          HOME: /root
-          RESEND_API_KEY: dummy_key_for_tests
-          FEEDBACK_RECIPIENT_EMAIL: test@example.com
-          FEEDBACK_FROM_EMAIL: noreply@example.com
-
-      - name: Upload Playwright report
-        uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          # One artifact per leg: upload-artifact rejects a second artifact
-          # with the same name in one run.
-          name: playwright-report-${{ matrix.project }}
-          path: playwright-report/
-          retention-days: 30
-
-  # GUARD-02: compares every route against the committed -linux.png baselines
-  # (e2e/visual/README.md). The job name is what scripts/ci/check-visual-run.mjs
-  # looks up. The update mode stays "none" (never the missing or all modes): a
-  # missing or differing PNG must fail the run.
-  visual-regression:
-    name: Visual Regression
-    runs-on: ubuntu-latest
-    needs: [changes]
-    if: needs.changes.outputs.docs_only != 'true'
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    # The tag must equal the lockfile @playwright/test version
+    # the Ubuntu mirrors. The tag must equal the lockfile @playwright/test version
     # (enforced by scripts/guards/check-install-parity.mjs).
     container:
       image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --ipc=host
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Verify lockfile install
-        run: npm ls --depth=0
-
-      - name: Compare visual snapshots
-        run: npx playwright test --project=visual-dark --project=visual-light --update-snapshots=none
-        env:
-          CI: '1'
-          RESEND_API_KEY: dummy_key_for_tests
-          FEEDBACK_RECIPIENT_EMAIL: test@example.com
-          FEEDBACK_FROM_EMAIL: noreply@example.com
-
-      - name: Upload visual diffs
-        uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: visual-diff
-          path: test-results/
-          retention-days: 14
-
-  build:
-    name: Build Application
-    runs-on: ubuntu-latest
-    needs: [changes, lint-and-typecheck, unit-tests]
-    if: needs.changes.outputs.docs_only != 'true'
-    timeout-minutes: 20
-    permissions:
-      contents: read
 
     steps:
       - uses: actions/checkout@v7
@@ -330,12 +233,25 @@ jobs:
       - name: Check client JS budget (PERF-03)
         run: npm run budget:client-js
 
-      - name: Upload build artifacts
+      # The selftest watches this step and the one above: `npm run lint` fails
+      # when either is lost, skipped, piped or allowed to fail.
+      - name: Run smoke tests
+        run: npx playwright test --project=smoke --fail-on-flaky-tests
+        env:
+          # Start the app built above. Without this Playwright builds again, which
+          # fails in the same checkout.
+          PW_PREBUILT: '1'
+          RESEND_API_KEY: dummy_key_for_tests
+          FEEDBACK_RECIPIENT_EMAIL: test@example.com
+          FEEDBACK_FROM_EMAIL: noreply@example.com
+
+      - name: Upload Playwright report
         uses: actions/upload-artifact@v7
+        if: failure()
         with:
-          name: nextjs-build
-          path: .next/
-          retention-days: 7
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
 
   dependency-review:
     name: Dependency Review
@@ -394,7 +310,7 @@ jobs:
     name: CI OK
     runs-on: ubuntu-latest
     if: always()
-    needs: [changes, lint-and-typecheck, unit-tests, e2e-tests, visual-regression, build, dependency-review, security-audit]
+    needs: [changes, lint-and-typecheck, unit-tests, build-and-smoke, dependency-review, security-audit]
     timeout-minutes: 5
     permissions:
       contents: read
