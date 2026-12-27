@@ -28,8 +28,8 @@ Requirements for milestone v2.2 Survey Refinements. Each maps to exactly one roa
 - [ ] **DEPS-07**: The milestone line includes `main`'s Dependabot updates since the v2.1 close tip (motion 15.0.3, Next 16.5.3 and the rest), with the full three-engine CI and visual regression green on it
 - [ ] **DEPS-08**: Playwright is upgraded to 1.66.x together with every container tag in one commit and re-baselined alone before any intended visual change; the `@firefox-43967` tags are removed once Firefox passes those five tests, or kept with a recorded reason
 - [x] **DEPS-09**: The development-only npm advisories are fixed where an update or override exists; any left are recorded with a reason
-- [ ] **PERF-03**: Client JS is measured by a committed script against a new base and cap, set after the upgrades and before any feature adds client code, with a per-feature allowance; exceeding the cap fails CI
-- [ ] **PERF-04**: The photo page has an LCP budget (median of five runs on the on-demand perf profile) that the full suite enforces
+- [x] **PERF-03**: Client JS is measured by a committed script against a new base and cap, set after the upgrades and before any feature adds client code, with a per-feature allowance; exceeding the cap fails CI
+- [x] **PERF-04**: The photo page has an LCP budget (median of five runs on the on-demand perf profile) that the full suite enforces
 
 ### Cleanup
 
@@ -123,8 +123,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DEPS-07 | Phase 20 | Pending |
 | DEPS-08 | Phase 20 | Pending |
 | DEPS-09 | Phase 20 | Complete |
-| PERF-03 | Phase 20 | Pending |
-| PERF-04 | Phase 20 | Pending |
+| PERF-03 | Phase 20 | Complete |
+| PERF-04 | Phase 20 | Complete |
 | CLEAN-02 | Phase 21 | Pending |
 | CLEAN-03 | Phase 21 | Pending |
 | CLEAN-04 | Phase 23 | Pending |

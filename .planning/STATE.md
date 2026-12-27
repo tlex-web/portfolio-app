@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 20
 current_phase_name: Toolchain & Baselines
 status: executing
-stopped_at: Completed 20-08-PLAN.md
-last_updated: "2026-12-27T01:52:02.809Z"
+stopped_at: Completed 20-09-PLAN.md
+last_updated: "2026-12-27T02:21:57.609Z"
 last_activity: 2026-12-26
 last_activity_desc: Phase 20 execution started
-state_head: b19794286bd8ad6ec9e13744d579204f648a143b
+state_head: 7fba41e56dc34c1101e482b0d96a1fcd97a1131c
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 10
-  completed_plans: 8
-  percent: 13
+  completed_plans: 9
+  percent: 15
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-26)
 ## Current Position
 
 Phase: 20 (Toolchain & Baselines) — EXECUTING
-Plan: 9 of 10
+Plan: 10 of 10
 Status: In progress
 Last activity: 2026-12-26 — Phase 20 execution started
 
-Progress: [█░░░░░░░░░] 13%
+Progress: [██░░░░░░░░] 15%
 
 ## Performance Metrics
 
@@ -53,6 +53,7 @@ Progress: [█░░░░░░░░░] 13%
 | Phase 20 P06 | 7 min | 3 tasks | 4 files |
 | Phase 20 P07 | 8 min | 2 tasks | 7 files |
 | Phase 20 P08 | 32 min | 3 tasks | 1 files |
+| Phase 20 P09 | 28 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -83,6 +84,9 @@ Recent decisions affecting current work:
 - [Phase 20]: 20-08: Tim set the client-JS base and cap to 1,841,772 B in 24 files, with no allowance line yet ("A1 and B1", 2026-12-27); measured by CI run 52037099794 on 19d6bb7
 - [Phase 20]: 20-08: Tim set the photo LCP budget to 4,600 ms ("A1 and B1", 2026-12-27) for a measured median of 4,160 ms, perf run 52039294942 on the same commit
 - [Phase 20]: 20-08: Home passes the unchanged HOME-08 limits on Playwright 1.66 with 3,064 ms and 449,467 B; one of the three approved dispatches is left (perf, for 20-09)
+- [Phase 20]: 20-09: the client-JS cap (1,841,772 B) is enforced in the CI build job without --report-only; CI run 52041122086 on 9272e16 is exactly at the cap, so one more byte fails CI
+- [Phase 20]: 20-09: the photo LCP budget (4,600 ms) is a gate of the on-demand perf suite; perf run 52043158294 on 9272e16 passed with 4,168 ms, and Home passed HOME-08 with 3,080 ms and 449,467 B
+- [Phase 20]: 20-09: all three approved dispatches of the phase are used (visual 52024456268, perf 52039294942 and 52043158294); a further one needs a new question to Tim
 
 ### Pending Todos
 
@@ -152,8 +156,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T01:52:02.735Z
-Stopped at: Completed 20-08-PLAN.md
+Last session: 2026-12-27T02:21:57.563Z
+Stopped at: Completed 20-09-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
