@@ -875,7 +875,7 @@ const FORBIDDEN_ON_FORMS = [
   ['an event at column 0 of a flow list', 'on: [push, pull_request,\nworkflow_dispatch]', ['workflow_dispatch']],
   ['an event in a flow map', 'on: { push: {}, pull_request: {}, workflow_dispatch: {} }', ['workflow_dispatch']],
   ['a bare last event in a flow map that closes at column 0', 'on: {\n  push: {},\n  pull_request: {},\n  workflow_dispatch\n}', ['workflow_dispatch']],
-  ['an event below a branches list that closes at column 0', 'on:\n  push:\n    branches: [main\n]\n  pull_request:\n  workflow_dispatch:', ['workflow_dispatch']],
+  ['an event below a branches list that closes at column 0', 'on:\n  push:\n  pull_request:\n    branches: [main\n]\n  workflow_dispatch:', ['workflow_dispatch']],
   ['an event name that only starts like an allowed one', `${BOTH_TRIGGERS_BLOCK}\n  push-x:`, ['push-x:']],
   ['an explicit key', `${BOTH_TRIGGERS_BLOCK}\n  ? workflow_dispatch`, ['? workflow_dispatch']],
   ['a merge key', `${BOTH_TRIGGERS_BLOCK}\n  <<: *manual`, ['<<: *manual']],
