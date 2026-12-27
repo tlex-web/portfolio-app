@@ -40,6 +40,13 @@ import { evaluate, rememberSkipped, runsOf } from '../ci/check-visual-run.mjs';
 import { evaluateSnapshotChanges, snapshotDiffArgs } from '../ci/check-snapshot-commit.mjs';
 import { DOCS_ONLY_FILES, classify } from '../ci/classify-changes.mjs';
 import { evaluate as evaluateClientJs, walk as walkClientJs } from '../ci/check-client-js.mjs';
+import {
+  MAX_EXCEPTION_DAYS,
+  evaluate as evaluateAudit,
+  main as runAuditGate,
+  readReport,
+  unexplained,
+} from '../ci/audit-gate.mjs';
 import { boxes, checkMp4 } from './lib/mp4-boxes.mjs';
 import { extractRunBlock, runStep } from './lib/workflow-shell.mjs';
 import { LEGACY_DEAD_FILES, assertNoImporters, isLegacyDeadFile } from './lib/legacy-dead-files.mjs';
@@ -61,6 +68,7 @@ const SERVED = path.join(here, 'check-served-images.mjs');
 // GUARD_SELFTEST_CI_GATE points the ci-gate cases at a mutated copy of the guard, to prove they can fail (GUARD-12).
 const CI_GATE = process.env.GUARD_SELFTEST_CI_GATE ?? path.join(here, 'check-ci-gate.mjs');
 const CLIENT_JS = path.join(repoRoot, 'scripts', 'ci', 'check-client-js.mjs');
+const AUDIT_GATE = path.join(repoRoot, 'scripts', 'ci', 'audit-gate.mjs');
 const cig = (name) => path.join(fixtures, 'ci-gate', name);
 const con = (name) => path.join(fixtures, 'contrast', name);
 const idf = (name) => path.join(fixtures, 'identity', name);
@@ -2550,6 +2558,107 @@ function linesInOrder(output, fragments) {
   return from === lines.length ? null : `"${lines.at(-1)}" follows the verdict`;
 }
 
+// audit-gate.mjs (CI-06): the reports are npm's own shapes, trimmed, in audit-gate/reports.json. The pure
+// functions get today's date and the maximum days as arguments; the runs get a stub in place of npm, so no
+// case asks the registry.
+const auditTempRoots = [];
+/** A fresh copy of the fixture reports by name, so a case may change one. */
+const auditReports = () => JSON.parse(fs.readFileSync(path.join(fixtures, 'audit-gate', 'reports.json'), 'utf-8'));
+const AUDIT_TODAY = '2026-03-10';
+/** An entry for the only advisory of prod-high, 30 days long and valid on AUDIT_TODAY, changed by `patch`. */
+const auditException = (patch = {}) => ({
+  ghsa: 'GHSA-2p57-rm9w-gvfp',
+  package: 'ip',
+  reason: 'selftest',
+  added: '2026-03-01',
+  expires: '2026-03-31',
+  ...patch,
+});
+/** The two advisories of form-data in the report two-advisories, as entries. */
+const FORM_DATA_EXCEPTIONS = ['GHSA-fjxv-7rqg-78g4', 'GHSA-hmw2-7cc7-3qxx'].map((ghsa) =>
+  auditException({ ghsa, package: 'form-data' })
+);
+/** evaluate() for the reports `production` and `full` (names, or the reports themselves) on AUDIT_TODAY. */
+function judgeAudit(production, { full = production, exceptions = [], maxDays = 30 } = {}) {
+  const reports = auditReports();
+  const pick = (report) => (typeof report === 'string' ? reports[report] : report);
+  return evaluateAudit({ production: pick(production), full: pick(full), exceptions, today: AUDIT_TODAY, maxDays });
+}
+/** The ids of some advisories, in order. */
+const auditIds = (advisories) => advisories.map((a) => a.id).join(' ');
+/** Null when a list with these entries has one problem, which starts with `start`, and excepts nothing. */
+function exceptionProblem(entry, start, maxDays) {
+  const v = judgeAudit('prod-high', { exceptions: [entry], maxDays });
+  return v.problems.length === 1 && v.problems[0].startsWith(start) && v.blocking.length === 1
+    ? null
+    : `${JSON.stringify(entry)}: ${JSON.stringify(v)}`;
+}
+/** A stand-in for npm: answers the n-th call of a kind with the n-th text, always exits 1, and hangs on null. */
+const NPM_STUB = `const fs = require('fs');
+const path = require('path');
+const file = (name) => path.join(__dirname, name);
+const kind = process.argv.includes('--omit=dev') ? 'production' : 'full';
+fs.appendFileSync(file('calls.txt'), kind + '\\n');
+const n = fs.readFileSync(file('calls.txt'), 'utf-8').split('\\n').filter((l) => l === kind).length;
+const answers = JSON.parse(fs.readFileSync(file('answers.json'), 'utf-8'))[kind];
+const answer = answers[Math.min(n, answers.length) - 1];
+if (answer === null) setTimeout(() => {}, 60000);
+else process.stdout.write(answer);
+process.exitCode = 1;
+`;
+/**
+ * A temp folder with the stub, its answers and an exception list. `production` and `full` hold one answer per
+ * call: a report name, a text as it is, or null for no answer; the last one repeats. `exceptions` is the parsed
+ * list, a text, or null for no file.
+ */
+function auditStub({ production, full = production, exceptions = [] }) {
+  const root = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-selftest-')), 'root');
+  auditTempRoots.push(root);
+  const reports = auditReports();
+  const texts = (answers) => answers.map((a) => (a !== null && Object.hasOwn(reports, a) ? JSON.stringify(reports[a]) : a));
+  putFiles(root, {
+    'npm-stub.cjs': NPM_STUB,
+    'calls.txt': '',
+    'answers.json': JSON.stringify({ production: texts(production), full: texts(full) }),
+  });
+  if (exceptions !== null) {
+    putFiles(root, { 'exceptions.json': typeof exceptions === 'string' ? exceptions : JSON.stringify(exceptions) });
+  }
+  return {
+    npm: path.join(root, 'npm-stub.cjs'),
+    args: ['--exceptions', path.join(root, 'exceptions.json')],
+    /** How often each report was asked for, as "production N, full N". */
+    calls: () => {
+      const lines = fs.readFileSync(path.join(root, 'calls.txt'), 'utf-8').split('\n');
+      return ['production', 'full'].map((kind) => `${kind} ${lines.filter((l) => l === kind).length}`).join(', ');
+    },
+  };
+}
+/**
+ * Runs the gate against a stub and compares the exit code, the calls (when given), one text that some output
+ * line starts with per `lines`, and the first word of the last line. `also(output)` may add an error text.
+ */
+async function auditRun(answers, { code, last, calls, lines = [], options, also }) {
+  const stub = auditStub(answers);
+  const output = [];
+  const exit = await runAuditGate(stub.args, {
+    npm: stub.npm,
+    backoffMs: 0,
+    today: AUDIT_TODAY,
+    log: (line) => output.push(line),
+    ...options,
+  });
+  const text = output.join('\n');
+  const missing = lines.find((start) => !text.split('\n').some((l) => l.startsWith(start)));
+  const error =
+    expectEqual('exit code', exit, code) ??
+    (calls ? expectEqual('calls', stub.calls(), calls) : null) ??
+    (missing ? `no line starts with "${missing}"` : null) ??
+    expectEqual('last line', output.at(-1)?.split(' ')[0], last) ??
+    also?.(text);
+  return error ? `${error}\n${text}` : null;
+}
+
 // The CI wiring of the client-JS check and of the smoke suite: these prove that ci.yml runs both.
 const BUDGET_RUN = 'npm run budget:client-js';
 const BUDGET_SCRIPT = 'node scripts/ci/check-client-js.mjs';
@@ -3340,6 +3449,394 @@ const cases = [
     },
   },
   {
+    name: 'audit-gate: a clean report passes, whatever the exit code of npm is (D-31)',
+    fn: () =>
+      auditRun({ production: ['clean'] }, {
+        code: 0,
+        last: 'OK',
+        calls: 'production 1, full 1',
+        also: (text) => (text.includes('::warning::') ? 'a clean report warns' : null),
+      }),
+  },
+  {
+    name: 'audit-gate: a production high fails and names id and package, and is never asked for again (D-31)',
+    fn: () =>
+      auditRun({ production: ['prod-high'] }, {
+        code: 1,
+        last: 'FAIL',
+        calls: 'production 1, full 1',
+        lines: ['blocking: high GHSA-2p57-rm9w-gvfp ip: '],
+      }),
+  },
+  {
+    name: 'audit-gate: a production critical fails and names id and package (D-31)',
+    fn: () =>
+      auditRun({ production: ['prod-critical'] }, {
+        code: 1,
+        last: 'FAIL',
+        calls: 'production 1, full 1',
+        lines: ['blocking: critical GHSA-xvch-5gv4-984h minimist: '],
+      }),
+  },
+  {
+    name: 'audit-gate: a production moderate passes with a warning (D-31)',
+    fn: () =>
+      auditRun({ production: ['prod-moderate'] }, {
+        code: 0,
+        last: 'OK',
+        lines: ['production: moderate GHSA-p8p7-x288-28g6 request: ', '::warning::production advisories below high (1): GHSA-p8p7-x288-28g6 (request)'],
+      }),
+  },
+  {
+    name: 'audit-gate: a high in development only passes with a warning (D-31)',
+    fn: () =>
+      auditRun({ production: ['clean'], full: ['dev-only'] }, {
+        code: 0,
+        last: 'OK',
+        lines: ['development: high GHSA-grv7-fg5c-xmjg braces: ', '::warning::development advisories (1): GHSA-grv7-fg5c-xmjg (braces)'],
+      }),
+  },
+  {
+    name: 'audit-gate: a failed production call is tried three times and exits 2 (D-31)',
+    fn: () =>
+      auditRun({ production: ['failed-call'] }, {
+        code: 2,
+        last: 'ERROR',
+        calls: 'production 3, full 0',
+        also: (text) => (text.includes('500 Internal Server Error') ? null : "npm's reason is not printed"),
+      }),
+  },
+  {
+    name: 'audit-gate: a failed call that recovers on the second try gives the verdict of the report (D-31)',
+    fn: async () =>
+      (await auditRun({ production: ['failed-call', 'clean'], full: ['clean'] }, { code: 0, last: 'OK', calls: 'production 2, full 1' })) ??
+      auditRun({ production: ['failed-call', 'prod-high'], full: ['prod-high'] }, { code: 1, last: 'FAIL', calls: 'production 2, full 1' }),
+  },
+  {
+    name: 'audit-gate: an answer that is no JSON counts as a failed call (D-31)',
+    fn: () => auditRun({ production: ['<html>502 Bad Gateway</html>'] }, { code: 2, last: 'ERROR', calls: 'production 3, full 0' }),
+  },
+  {
+    name: 'audit-gate: a valid exception lets its advisory pass and still lists it (D-31)',
+    fn: () =>
+      auditRun({ production: ['prod-high'], exceptions: [auditException()] }, {
+        code: 0,
+        last: 'OK',
+        lines: ['excepted: high GHSA-2p57-rm9w-gvfp ip: '],
+      }),
+  },
+  {
+    name: 'audit-gate: an exception that expired yesterday fails, one that expires today passes (D-31)',
+    fn: async () =>
+      (await auditRun({ production: ['prod-high'], exceptions: [auditException({ expires: '2026-03-09' })] }, {
+        code: 1,
+        last: 'FAIL',
+        lines: ['problem: exceptions[0].expires ', 'blocking: high '],
+      })) ??
+      auditRun({ production: ['prod-high'], exceptions: [auditException({ expires: AUDIT_TODAY })] }, { code: 0, last: 'OK' }),
+  },
+  {
+    name: 'audit-gate: an exception without a reason fails and is named by its index and field (D-31)',
+    fn: async () =>
+      (await auditRun({ production: ['prod-high'], exceptions: [auditException({ reason: undefined })] }, {
+        code: 1,
+        last: 'FAIL',
+        lines: ['problem: exceptions[0].reason '],
+      })) ?? exceptionProblem(auditException({ reason: '  ' }), 'exceptions[0].reason '),
+  },
+  {
+    name: 'audit-gate: a failed call for the development findings only warns, and hides no production finding (D-29)',
+    fn: async () =>
+      (await auditRun({ production: ['clean'], full: ['failed-call'] }, {
+        code: 0,
+        last: 'OK',
+        calls: 'production 1, full 3',
+        lines: ['::warning::the development findings are unknown'],
+      })) ?? auditRun({ production: ['prod-high'], full: ['failed-call'] }, { code: 1, last: 'FAIL', calls: 'production 1, full 3' }),
+  },
+  {
+    name: 'audit-gate: {} and an empty output count as a failed call',
+    fn: async () => {
+      for (const answer of ['{}', '']) {
+        const error = await auditRun({ production: [answer] }, { code: 2, last: 'ERROR', calls: 'production 3, full 0' });
+        if (error) return `${JSON.stringify(answer)}: ${error}`;
+      }
+      return null;
+    },
+  },
+  {
+    // Every attempt hangs, so a slow start of the stub can't change the verdict.
+    name: 'audit-gate: a call that hangs past its time limit is stopped and counts as failed',
+    fn: () =>
+      auditRun({ production: [null] }, {
+        code: 2,
+        last: 'ERROR',
+        options: { timeoutMs: 300, attempts: 2 },
+        also: (text) => (text.includes('no answer within 0.3 s') && text.includes('after 2 attempts') ? null : 'the time limit is not named'),
+      }),
+  },
+  {
+    name: 'audit-gate: readReport takes a report and refuses every other shape with a reason',
+    fn: () => {
+      const reports = auditReports();
+      for (const name of ['clean', 'prod-high', 'dev-only', 'two-advisories']) {
+        if (!readReport(JSON.stringify(reports[name])).report) return `${name} was refused`;
+      }
+      const bad = {
+        ...Object.fromEntries(['null', '[]', '7', 'npm error', '{"error":{"code":"ENOLOCK","summary":"no lockfile"}}'].map((t) => [t, t])),
+        'the failed call': JSON.stringify(reports['failed-call']),
+        'a report with an error key': JSON.stringify({ ...reports.clean, error: { summary: '', detail: '' } }),
+        'a report without vulnerabilities': JSON.stringify({ ...reports.clean, vulnerabilities: undefined }),
+        'a report without metadata.vulnerabilities': JSON.stringify({ ...reports.clean, metadata: {} }),
+      };
+      for (const [label, text] of Object.entries(bad)) {
+        const { report, failed } = readReport(text);
+        if (report || typeof failed !== 'string' || failed === '') return `${label}: ${JSON.stringify({ report, failed })}`;
+      }
+      return expectEqual('ENOLOCK reason', readReport(bad['{"error":{"code":"ENOLOCK","summary":"no lockfile"}}']).failed, 'no lockfile');
+    },
+  },
+  {
+    name: 'audit-gate: an exception takes out one advisory, a second one of the same package still fails',
+    fn: () => {
+      const [first, second] = FORM_DATA_EXCEPTIONS;
+      return (
+        expectEqual('no exception', auditIds(judgeAudit('two-advisories').blocking), `${first.ghsa} ${second.ghsa}`) ??
+        expectEqual('first excepted', auditIds(judgeAudit('two-advisories', { exceptions: [first] }).blocking), second.ghsa) ??
+        expectEqual('second excepted', auditIds(judgeAudit('two-advisories', { exceptions: [second] }).blocking), first.ghsa) ??
+        expectEqual(
+          'the same id for another package',
+          auditIds(judgeAudit('two-advisories', { exceptions: [{ ...first, package: 'request' }, second] }).blocking),
+          first.ghsa
+        )
+      );
+    },
+  },
+  {
+    name: 'audit-gate: a parent package needs no exception of its own',
+    fn: () => {
+      const v = judgeAudit('two-advisories', { exceptions: FORM_DATA_EXCEPTIONS });
+      return v.blocking.length === 0 && v.problems.length === 0 && v.warnings.length === 0 && v.excepted.length === 2
+        ? null
+        : JSON.stringify(v);
+    },
+  },
+  {
+    name: 'audit-gate: an exception of exactly the maximum days is valid, one day more is not',
+    fn: async () => {
+      // Without a maxDays option, so MAX_EXCEPTION_DAYS decides.
+      const length = (days) => {
+        const expires = new Date(Date.parse(`${AUDIT_TODAY}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+        return { production: ['prod-high'], exceptions: [auditException({ added: AUDIT_TODAY, expires })] };
+      };
+      return (
+        (await auditRun(length(MAX_EXCEPTION_DAYS), { code: 0, last: 'OK' })) ??
+        auditRun(length(MAX_EXCEPTION_DAYS + 1), { code: 1, last: 'FAIL', lines: ['problem: exceptions[0].expires '] })
+      );
+    },
+  },
+  {
+    name: 'audit-gate: an entry with a missing or wrong field, a date that is none or a future start is invalid',
+    fn: () => {
+      for (const [patch, field] of [
+        [{ ghsa: undefined }, 'ghsa'],
+        [{ ghsa: 'GHSA-2p57' }, 'ghsa'],
+        [{ ghsa: 'x GHSA-2p57-rm9w-gvfp' }, 'ghsa'],
+        [{ package: '' }, 'package'],
+        [{ package: 7 }, 'package'],
+        [{ added: undefined }, 'added'],
+        [{ added: '2026-02-30' }, 'added'],
+        [{ added: '2026-03-01T00:00:00Z' }, 'added'],
+        [{ added: '2026-03-11' }, 'added'],
+        [{ expires: undefined }, 'expires'],
+        [{ expires: '2026-13-01' }, 'expires'],
+        [{ expires: '31.03.2026' }, 'expires'],
+      ]) {
+        const error = exceptionProblem(auditException(patch), `exceptions[0].${field} `);
+        if (error) return error;
+      }
+      for (const entry of [null, 'GHSA-2p57-rm9w-gvfp', []]) {
+        const error = exceptionProblem(entry, 'exceptions[0]');
+        if (error) return error;
+      }
+      return null;
+    },
+  },
+  {
+    name: 'audit-gate: the same advisory listed twice is invalid, and the second entry is named',
+    fn: () => {
+      const { problems } = judgeAudit('prod-high', { exceptions: [auditException(), auditException({ reason: 'again' })] });
+      return problems.length === 1 && problems[0].startsWith('exceptions[1].ghsa ') ? null : JSON.stringify(problems);
+    },
+  },
+  {
+    name: 'audit-gate: with a maximum of 0 days every entry fails',
+    fn: () =>
+      exceptionProblem(auditException(), 'exceptions[0]', 0) ??
+      exceptionProblem(auditException({ added: AUDIT_TODAY, expires: AUDIT_TODAY }), 'exceptions[0]', 0),
+  },
+  {
+    name: 'audit-gate: an entry that matches no production advisory is a warning',
+    fn: () => {
+      for (const [production, full] of [
+        ['clean', 'clean'],
+        ['clean', 'prod-high'],
+      ]) {
+        const v = judgeAudit(production, { full, exceptions: [auditException()] });
+        const said = v.warnings.filter((w) => w.includes('GHSA-2p57-rm9w-gvfp (ip)') && w.startsWith('exceptions without a production advisory'));
+        if (v.problems.length || v.blocking.length || said.length !== 1) return `${production}, ${full}: ${JSON.stringify(v)}`;
+      }
+      return null;
+    },
+  },
+  {
+    name: 'audit-gate: an exception whose advisory has a fix by now is a warning',
+    fn: () => {
+      const exceptions = [auditException()];
+      const before = judgeAudit('prod-high', { exceptions });
+      if (before.warnings.length) return `without a fix: ${JSON.stringify(before.warnings)}`;
+      for (const fix of [true, { name: 'ip', version: '3.0.0', isSemVerMajor: true }]) {
+        const report = auditReports()['prod-high'];
+        report.vulnerabilities.ip.fixAvailable = fix;
+        const v = judgeAudit(report, { exceptions });
+        if (v.problems.length || v.blocking.length || v.warnings.length !== 1 || !v.warnings[0].endsWith('GHSA-2p57-rm9w-gvfp (ip)')) {
+          return `${JSON.stringify(fix)}: ${JSON.stringify(v)}`;
+        }
+      }
+      return null;
+    },
+  },
+  {
+    name: 'audit-gate: a high or critical package without such an advisory behind it fails',
+    fn: async () => {
+      const reports = auditReports();
+      const names = unexplained(reports['broken-via']).join(' ');
+      const explained = ['prod-high', 'prod-critical', 'prod-moderate', 'two-advisories'].filter((n) => unexplained(reports[n]).length);
+      const lost = [
+        ['a via that points nowhere', { via: ['gone'] }],
+        ['no via', { via: undefined }],
+        ['only a moderate advisory', { via: [{ ...reports['prod-high'].vulnerabilities.ip.via[0], severity: 'moderate' }] }],
+      ].filter(([, patch]) => {
+        const report = auditReports()['prod-high'];
+        Object.assign(report.vulnerabilities.ip, patch);
+        return judgeAudit(report).problems.length !== 1;
+      });
+      return (
+        expectEqual('broken-via', names, 'form-data request') ??
+        (explained.length ? `reported although explained: ${explained.join(' ')}` : null) ??
+        (lost.length ? `not reported: ${lost.map(([label]) => label).join(', ')}` : null) ??
+        auditRun({ production: ['broken-via'] }, { code: 1, last: 'FAIL', lines: ['problem: '] })
+      );
+    },
+  },
+  {
+    name: 'audit-gate: a severity that npm does not use today fails, on the advisory and on the package',
+    fn: () => {
+      const report = auditReports()['prod-moderate'];
+      report.vulnerabilities.request.severity = 'severe';
+      const onPackage = judgeAudit(report);
+      report.vulnerabilities.request.via[0].severity = 'severe';
+      const onBoth = judgeAudit(report);
+      return onPackage.problems.length === 1 && onBoth.blocking.length === 1 ? null : JSON.stringify({ onPackage, onBoth });
+    },
+  },
+  {
+    name: 'audit-gate: findings are listed by severity, id and package in any input order',
+    fn: () => {
+      const all = Object.values(auditReports()).flatMap((r) => Object.values(r.vulnerabilities ?? {}));
+      // The same id for two packages, so the package decides.
+      const twin = structuredClone(all.find((v) => v.name === 'ip'));
+      Object.assign(twin, { name: 'ip-twin' });
+      Object.assign(twin.via[0], { name: 'ip-twin' });
+      const listed = (entries) => {
+        const report = { vulnerabilities: Object.fromEntries(entries.map((v) => [v.name, v])) };
+        const v = judgeAudit(report);
+        return [...v.blocking, ...v.below].map((a) => `${a.severity} ${a.id} ${a.package}`).join('\n');
+      };
+      const broken = auditReports()['broken-via'].vulnerabilities;
+      const entries = [...all.filter((v) => v.via.some((via) => via.title) && !Object.values(broken).includes(v)), twin];
+      const want = [
+        'critical GHSA-fjxv-7rqg-78g4 form-data',
+        'critical GHSA-xvch-5gv4-984h minimist',
+        'high GHSA-2p57-rm9w-gvfp ip',
+        'high GHSA-2p57-rm9w-gvfp ip-twin',
+        'high GHSA-grv7-fg5c-xmjg braces',
+        'high GHSA-hmw2-7cc7-3qxx form-data',
+        'moderate GHSA-p8p7-x288-28g6 request',
+      ].join('\n');
+      return expectEqual('as given', listed(entries), want) ?? expectEqual('reversed', listed(entries.toReversed()), want);
+    },
+  },
+  {
+    // GitHub reads `::` at the start of a line and `##[` anywhere in it as a command.
+    name: 'audit-gate: text of an advisory never starts a line and holds no workflow command (T-21-36)',
+    fn: async () => {
+      const report = auditReports()['prod-high'];
+      const [via] = report.vulnerabilities.ip.via;
+      via.title = '::error::one\n::add-mask::two\r\n##[add-mask]three\u2028::stop-commands::four\u001b[2K';
+      via.name = 'ip\n::error::five';
+      const check = (text) => {
+        const bad = text.split(/[\r\n\u2028]/).find((l) => (l.startsWith('::') && !l.startsWith('::warning::')) || l.includes('##['));
+        if (bad) return `a command got through: ${JSON.stringify(bad)}`;
+        if (text.includes('\u001b')) return 'a control character got through';
+        const titled = text.split('\n').find((l) => l.startsWith('::warning::') && l.includes('stop-commands'));
+        return titled ? `a warning holds the title: ${titled}` : null;
+      };
+      const failedCall = JSON.stringify({ message: 'boom\n::error::six ##[error]seven', error: {} });
+      return (
+        (await auditRun({ production: [JSON.stringify(report)] }, { code: 1, last: 'FAIL', also: check })) ??
+        (await auditRun({ production: ['clean'], full: [JSON.stringify(report)] }, { code: 0, last: 'OK', also: check })) ??
+        (await auditRun({ production: [failedCall] }, { code: 2, last: 'ERROR', also: check })) ??
+        auditRun({ production: ['clean'], full: [failedCall] }, { code: 0, last: 'OK', also: check })
+      );
+    },
+  },
+  {
+    name: 'audit-gate: a missing, unreadable or wrongly shaped exception list exits 2 before npm is asked',
+    fn: async () => {
+      for (const exceptions of [null, '', '[', '{}', 'null']) {
+        const error = await auditRun({ production: ['clean'], exceptions }, { code: 2, last: 'ERROR', calls: 'production 0, full 0' });
+        if (error) return `${JSON.stringify(exceptions)}: ${error}`;
+      }
+      return null;
+    },
+  },
+  {
+    name: 'audit-gate: an unknown argument exits 2',
+    guard: AUDIT_GATE,
+    args: ['--exception'],
+    expectExit: 2,
+    expectOutput: ['unknown argument --exception', 'usage:'],
+  },
+  {
+    name: 'audit-gate: a flag without its value exits 2',
+    guard: AUDIT_GATE,
+    args: ['--exceptions'],
+    expectExit: 2,
+    expectOutput: ['--exceptions needs a value', 'usage:'],
+  },
+  {
+    name: 'audit-gate: started as a script it asks the npm that runs it, and without one it exits 2 and names the npm script',
+    fn: () => {
+      const stub = auditStub({ production: ['prod-high'] });
+      const start = (npm) => {
+        const env = { ...process.env };
+        delete env.npm_execpath;
+        if (npm) env.npm_execpath = npm;
+        const r = spawnSync(process.execPath, [AUDIT_GATE, ...stub.args], { encoding: 'utf-8', env });
+        return { status: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+      };
+      const withNpm = start(stub.npm);
+      const without = start(null);
+      return (
+        expectEqual('exit code with npm', withNpm.status, 1) ??
+        expectEqual('calls', stub.calls(), 'production 1, full 1') ??
+        expectEqual('exit code without npm', without.status, 2) ??
+        (without.out.includes('npm run audit:gate') ? null : `no hint in ${JSON.stringify(without.out)}`)
+      );
+    },
+  },
+  {
     // A link to a copy, never to the repo: the cleanup loop deletes recursively.
     name: 'scripts/ci: every script runs through a linked folder (20 WR-04)',
     fn: () => {
@@ -3348,10 +3845,13 @@ const cases = [
       const copy = path.join(root, 'ci');
       const link = path.join(root, 'link');
       fs.cpSync(path.join(repoRoot, 'scripts', 'ci'), copy, { recursive: true });
+      // audit-gate.mjs takes its retry from the terrain scripts, one folder up and across.
+      fs.mkdirSync(path.join(root, 'terrain'));
+      fs.copyFileSync(path.join(repoRoot, 'scripts', 'terrain', 'fetch-retry.mjs'), path.join(root, 'terrain', 'fetch-retry.mjs'));
       fs.symlinkSync(copy, link, 'junction');
       const scripts = fs.readdirSync(copy).filter((name) => name.endsWith('.mjs'));
       const problems = [];
-      for (const name of ['check-client-js.mjs', 'check-snapshot-commit.mjs', 'check-visual-run.mjs', 'classify-changes.mjs']) {
+      for (const name of ['audit-gate.mjs', 'check-client-js.mjs', 'check-snapshot-commit.mjs', 'check-visual-run.mjs', 'classify-changes.mjs']) {
         if (!scripts.includes(name)) problems.push(`${name} is not in scripts/ci`);
       }
       for (const name of scripts) {
@@ -5265,7 +5765,7 @@ function report(index, c, problems, output) {
   }
 }
 
-for (const file of [lowerUpdateBaseline, raiseUpdateBaseline, raisePaletteRatchet, lowerPaletteRatchet, pngIgnoredRoot, pngStrayRoot, classnamesMovedRoot, classnamesMovedChangedRoot, classnamesUnchangedRoot, snapshotMergeRoot, parityGoodRoot, parityBadRoot, parityNestedFloorRoot, parityUnflooredLineRoot, ciGateRenamedRoot, ciGateNoChangesNeedRoot, ciGateUnconditionedRoot, ciGatePathsIgnoreRoot, photoDataControlRoot, photoDataOffsetRoot, photoDataRomeRoot, photoDataHomeCauseRoot, photoDataGpsRoot, photoDataOffPlateRoot, photoDataAerialAltRoot, photoDataDjiGroundRoot, photoDataGroundSourceRoot, photoMapMissingRoot, photoMapOrphanRoot, photoMapDuplicateRoot, photoMapUnknownRegionRoot, photoMapUnknownPlateRoot, photoMapCountryRoot, photoMapMovedRoot, photoDeriveRoot, exifMappedRoot, exifUnmappedRoot, exifDuplicateRoot, terrainFixtureRoot, terrainLaeaRoot, terrainStripRoot, terrainStripBandRoot, terrainUnreadableRoot, terrainMissingRoot, terrainRemoveRoot, terrainDropCheckRoot, terrainDropWriteRoot, fetchOutRoot, ...testCountTempFiles, ...ciGateTempRoots, ...clientJsTempRoots, ...ciScriptTempRoots, ...telemetryTempRoots, ...privacyTempRoots]) {
+for (const file of [lowerUpdateBaseline, raiseUpdateBaseline, raisePaletteRatchet, lowerPaletteRatchet, pngIgnoredRoot, pngStrayRoot, classnamesMovedRoot, classnamesMovedChangedRoot, classnamesUnchangedRoot, snapshotMergeRoot, parityGoodRoot, parityBadRoot, parityNestedFloorRoot, parityUnflooredLineRoot, ciGateRenamedRoot, ciGateNoChangesNeedRoot, ciGateUnconditionedRoot, ciGatePathsIgnoreRoot, photoDataControlRoot, photoDataOffsetRoot, photoDataRomeRoot, photoDataHomeCauseRoot, photoDataGpsRoot, photoDataOffPlateRoot, photoDataAerialAltRoot, photoDataDjiGroundRoot, photoDataGroundSourceRoot, photoMapMissingRoot, photoMapOrphanRoot, photoMapDuplicateRoot, photoMapUnknownRegionRoot, photoMapUnknownPlateRoot, photoMapCountryRoot, photoMapMovedRoot, photoDeriveRoot, exifMappedRoot, exifUnmappedRoot, exifDuplicateRoot, terrainFixtureRoot, terrainLaeaRoot, terrainStripRoot, terrainStripBandRoot, terrainUnreadableRoot, terrainMissingRoot, terrainRemoveRoot, terrainDropCheckRoot, terrainDropWriteRoot, fetchOutRoot, ...testCountTempFiles, ...ciGateTempRoots, ...clientJsTempRoots, ...ciScriptTempRoots, ...auditTempRoots, ...telemetryTempRoots, ...privacyTempRoots]) {
   if (file) fs.rmSync(path.dirname(file), { recursive: true, force: true });
 }
 
