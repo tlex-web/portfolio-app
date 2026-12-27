@@ -98,6 +98,7 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
+- [Phase 20 review] Four warnings about the new budget gates, to fix with their move in Phase 21: the photo LCP gate passes on an error page (WR-01), nothing guards the client-JS step in ci.yml (WR-02), `perPhaseAllowanceBytes` is not enforced (WR-03), and the script is silent when started through a symlink (WR-04). `20-REVIEW.md` also lists what would break silently when the steps move.
 - [Phase 20] The development-only npm advisories, fixed and left open, are listed in `.planning/phases/20-toolchain-baselines/20-ADVISORIES.md` (none left open on 2026-12-27). Phase 21's audit gate (CI-06) starts from that list.
 - [Production] The daily "Upstash keep-alive" run has failed since 2026-12-24 (last success 2026-12-23): the limiter's host name does not resolve (curl exit 6, run 51943189647). The production limiter fails closed (GUARD-09), so the contact form very likely answers every send with 503. Found on 2026-12-27 while closing Phase 20; no send was tested. Tim checks the database in the Upstash console.
 - [Phases 22-25] Home has 19,303 B of JS transfer left under the HOME-08 limit (449,467 of 468,770 B, perf run 52039294942), down from 30,823 B at the end of v2.1. All feature phases share this room. HOME-08 counts transferred bytes and runs only in the `perf` suite; the 4,096 B allowance per phase counts raw file bytes. The cause of the +11,520 B was not analysed (`20-08-SUMMARY.md`).
