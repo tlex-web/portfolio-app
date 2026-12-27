@@ -99,9 +99,10 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-- [Phase 20 review] Four warnings about the new budget gates, to fix with their move in Phase 21: the photo LCP gate passes on an error page (WR-01), nothing guards the client-JS step in ci.yml (WR-02), `perPhaseAllowanceBytes` is not enforced (WR-03), and the script is silent when started through a symlink (WR-04). `20-REVIEW.md` also lists what would break silently when the steps move.
+- [Phase 20 review] Three warnings about the new budget gates, to fix with their move in Phase 21: the photo LCP gate passes on an error page (WR-01), `perPhaseAllowanceBytes` is not enforced (WR-03, before Phase 22 adds the first allowance line), and the script is silent when started through a symlink (WR-04). They are the open gaps G4, G2 and G3 of `20-VALIDATION.md` and keep it at `nyquist_compliant: false`. WR-02 is closed by two selftest cases (`e225406`): moving the client-JS step is fine, losing or weakening it fails lint. `20-REVIEW.md` also lists what would break silently when the steps move.
+- [Phase 20] `20-VERIFICATION.md` reads `stale` since `e225406`, because it covers `scripts/guards/selftest.mjs`. That commit only adds tests, so the `passed` result of 2026-12-27 stands.
 - [Phase 20] The development-only npm advisories, fixed and left open, are listed in `.planning/phases/20-toolchain-baselines/20-ADVISORIES.md` (none left open on 2026-12-27). Phase 21's audit gate (CI-06) starts from that list.
-- [Production] The daily "Upstash keep-alive" run has failed since 2026-12-24 (last success 2026-12-23): the limiter's host name does not resolve (curl exit 6, run 51943189647). The production limiter fails closed (GUARD-09), so the contact form very likely answers every send with 503. Found on 2026-12-27 while closing Phase 20; no send was tested. Tim checks the database in the Upstash console.
+- [Production] The daily "Upstash keep-alive" run has failed since 2026-12-24 (last success 2026-12-23): the limiter's host name does not resolve (curl exit 6, run 51943189647). The production limiter fails closed (GUARD-09), so the contact form very likely answers every send with 503. Found on 2026-12-27 while closing Phase 20; no send was tested. Cause (Tim, 2026-12-27: the database "deactivated itself"): the job sent only `PING`, with success on every day from 2026-11-13 to 2026-12-23, and Upstash removed the database anyway. Its FAQ gives about 30 days without requests, with warning emails after 15 and 22 days, and a backup. Draft pull request #176 switches the job to a daily `SET` (Tim: "Write a key daily"), which needs the full token. Still needed from Tim: a new database, its URL and token in Vercel and in the GitHub secrets, a redeploy, and one green manual run.
 - [Phases 22-25] Home has 19,303 B of JS transfer left under the HOME-08 limit (449,467 of 468,770 B, perf run 52039294942), down from 30,823 B at the end of v2.1. All feature phases share this room. HOME-08 counts transferred bytes and runs only in the `perf` suite; the 4,096 B allowance per phase counts raw file bytes. The cause of the +11,520 B was not analysed (`20-08-SUMMARY.md`).
 
 Carried from v2.1, with the phase that closes each:
@@ -167,7 +168,6 @@ Resume file: None
 
 ## Operator Next Steps
 
-- Tim: look at the Upstash database behind the contact form's limiter (see Blockers/Concerns)
-- Tim: Phase 20 is verified; once the checks of its last push are green, mark pull request #175 ready and merge it with a merge commit; it deploys to production
-- Then `/gsd-discuss-phase 21`, on a branch cut from `main` after that merge
-- After the Phase 20 pull request is merged, check that Dependabot has closed #173 (Playwright 1.66.1) by itself. If it is still open a day later, Tim closes it (20-CONTEXT D-09)
+- Tim: create a new Upstash database, put its URL and full token in Vercel and in the GitHub secrets, redeploy, merge #176 and start "Upstash keep-alive" once by hand (see Blockers/Concerns)
+- Then `/gsd-discuss-phase 21`. #175 is merged (`96a22b7`, 2026-12-27); the commits after it (two selftest cases, `20-VALIDATION.md`, these notes) are not on `main`, so cut the Phase 21 branch from this branch's tip or merge them first
+- The Phase 20 pull request is merged: check that Dependabot has closed #173 (Playwright 1.66.1) by itself. If it is still open a day later, Tim closes it (20-CONTEXT D-09)
