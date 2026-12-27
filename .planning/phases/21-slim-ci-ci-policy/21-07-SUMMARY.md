@@ -20,9 +20,9 @@ actuals:
   tokens: 65000    # chars/4; the diff is counted (43,720 chars), the files read and the command output are estimated
   basis: touched
   tasks: 3
-  commits: 3       # measured before this SUMMARY's own commit
+  commits: 5       # measured; one of them is the first version of this SUMMARY (55469ad)
 plan_head_before: 21f2e27da7273cb3a11840652341a2137914e6b3
-plan_head_after: 8fc1327ca3f6fdfd3954aa2a05f38a670d4b76fb
+plan_head_after: 0a298c309f417c3c5e50b613a477901f63db4b65
 
 tech-stack:
   added: []
@@ -85,7 +85,7 @@ coverage:
     human_judgment: true
     rationale: "This plan pushes nothing, so the step has only run under the stub gh. The phase's own pull request is its first real run."
 
-duration: 23min
+duration: 26min
 completed: 2026-12-27
 ---
 
@@ -95,9 +95,9 @@ completed: 2026-12-27
 
 ## Performance
 
-- **Duration:** 23 min
+- **Duration:** 26 min
 - **Started:** 2026-12-27T17:42:49Z
-- **Completed:** 2026-12-27T18:06:00Z
+- **Completed:** 2026-12-27T18:09:10Z
 - **Tasks:** 3 of 3
 - **Files:** 5 changed, none new
 
@@ -114,6 +114,8 @@ completed: 2026-12-27
 1. **Task 1: A case for every message that has none** - `ec9dbd5` (test)
 2. **Task 2: Only push and pull_request, no concurrency** - `92638e3` (feat)
 3. **Task 3: The pull request title check** - `8fc1327` (ci)
+
+After the first version of this SUMMARY, `0a298c3` (test) corrected one case of Task 2; see "Issues Encountered".
 
 ## Verification Results
 
@@ -132,7 +134,7 @@ completed: 2026-12-27
 
 ## Red Before the Change
 
-**Task 2.** 31 of the 117 cases were red against the old guard, and `check tdd-red-evidence` answered `RED_EVIDENCE_OK`. In 23 of them the guard had accepted a forbidden trigger or a `concurrency` key with exit 0, which includes the 13 forms of the research. One more case was red because a valid list closed at column 0 was rejected. The remaining seven failed already but did not name the new rule.
+**Task 2.** The first run had 31 of 117 cases red, and `check tdd-red-evidence` answered `RED_EVIDENCE_OK`. Against the final 119 cases the old guard has 32 red. In 25 of them the guard had accepted a forbidden trigger or a `concurrency` key with exit 0, which includes the 13 forms of the research. One more case was red because a valid list closed at column 0 was rejected. The remaining six failed already but did not name the new rule.
 
 **Task 3.** All 12 title cases were red because the step did not exist (`RED_EVIDENCE_OK`). That proves little about each case, so 14 single faults were put into copies of the finished step afterwards: each marker removed, no space in the trailer, letter case, the brackets, a printed title, `eval`, no `-e` for jq, an expression in the shell text and a swallowed API failure. Each one turned at least one case red.
 
@@ -149,7 +151,7 @@ The plan words one commit per task and every commit has to pass lint, which runs
 
 **1. [Rule 2 - Missing Critical] The researched reader patch still lost event names at column 0**
 - **Found during:** Task 2
-- **Issue:** The patch pushes the last name when the closing bracket is outside the block. `on: [push, pull_request,` with `workflow_dispatch]` on the next line at column 0, and a `workflow_dispatch:` below a `branches: [main` list that closes at column 0, would still have passed. js-yaml reads the event in both.
+- **Issue:** The patch pushes the last name when the closing bracket is outside the block. `on: [push, pull_request,` with `workflow_dispatch]` on the next line at column 0, and a `workflow_dispatch:` below a `branches: [main` list that closes at column 0, would still have passed. js-yaml reads the event in both forms.
 - **Fix:** `readOnBlock` goes on while a flow bracket is open, and over block-list items at column 0, so the reader sees the real names. The planned extra push after the loop has no case left to cover and was not added.
 - **Files modified:** scripts/guards/check-ci-gate.mjs, scripts/guards/selftest.mjs
 - **Verification:** both forms have a case; without the new condition the cases go red
@@ -162,6 +164,7 @@ The plan words one commit per task and every commit has to pass lint, which runs
 
 ## Issues Encountered
 
+- The case for an event below a `branches` list was first written with `pull_request` after the list. The old guard failed that form through rule 8, so the case did not show the gap. With `pull_request` above the list the old guard exits 0, and the case now has that form.
 - The temporary red-evidence folder `.gsd/` was deleted after use without a look at whether it held records of earlier plans. Git never tracked it, and the SUMMARY files are the lasting record.
 
 ## User Setup Required
@@ -177,5 +180,5 @@ None.
 
 ## Self-Check: PASSED
 
-- The three commits are ancestors of `HEAD` and delete no file.
+- The commits are ancestors of `HEAD` and delete no file.
 - Known stubs: none.
