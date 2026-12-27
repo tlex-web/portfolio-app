@@ -4,7 +4,7 @@ slug: "toolchain-baselines"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
 status: validated
-nyquist_compliant: false
+nyquist_compliant: true
 wave_0_complete: true
 created: "2026-12-26"
 validated: "2026-12-27"
@@ -93,8 +93,8 @@ Audited on 2026-12-27 on the merged code (`main` = `96a22b7`, same tree as `a4c5
 | DEPS-07 | `npm run guard:parity` and the full CI on every push. The merge itself is a fact in git: nothing of `origin/main` is missing | COVERED |
 | DEPS-08 | `npm run guard:parity` (4 container tags equal the lockfile's 1.66.1), Visual Regression over 70 baselines, 712 Firefox tests in the list and no exclusion for issue 43967 left | COVERED |
 | DEPS-09 | `npm audit` 0 with and without development packages. The CI audit step only warns today; CI-06 (Phase 21) makes it fail | COVERED |
-| PERF-03 | 17 `client-js:` selftest cases for the script, the strict step in the CI `build` job, and since this audit two selftest cases that fail when the step is lost or weakened (G1) | PARTIAL: G2 and G3 open |
-| PERF-04 | The gate in `e2e/perf/photo-baseline.spec.ts`, started by hand with the `perf` suite | PARTIAL: G4 open; the full suite runs the gate only after Phase 21 |
+| PERF-03 | 24 `client-js:` selftest cases: the script, the allowance rule (G2), and the strict step in the CI `build` job, which can't be lost or weakened (G1). The case `scripts/ci: every script runs through a linked folder` covers a start through a link (G3) | COVERED |
+| PERF-04 | `lib/__tests__/photo-lcp-gate.test.ts` (16 tests) proves in every CI run on code that the gate fails on each fault. The gate itself, `e2e/perf/photo-baseline.spec.ts`, runs in the "Performance Budgets" job of `full-suite.yml`, which is started by hand (G4) | COVERED |
 | SEO-05 | `lib/__tests__/metadata.test.ts` pins the text; `e2e/seo.spec.ts` reads it from the served Home page | COVERED |
 | CLEAN-05 | None; the outcome is a record in PROJECT.md | MANUAL |
 | CLEAN-06 | None; the outcome is a waived row in WINDOWS.md (0 open) | MANUAL |
@@ -104,11 +104,11 @@ Audited on 2026-12-27 on the merged code (`main` = `96a22b7`, same tree as `a4c5
 | Gap | Requirement | What was not tested | Outcome |
 |-----|-------------|---------------------|---------|
 | G1 (WR-02) | PERF-03 | Nothing noticed when the CI step was deleted or made report-only | Resolved by this audit: two `client-js:` cases read the real `ci.yml` and `package.json` (304/304). Both fail on a copy with the step deleted and on one with `--report-only` |
-| G2 (WR-03) | PERF-03 | `perPhaseAllowanceBytes` is not enforced: one allowance line of 999,999 bytes passes | Phase 21 (Tim, 2026-12-27). Needs a script change, and has to land before Phase 22 adds the first allowance line |
-| G3 (WR-04) | PERF-03 | The script exits 0 without output when it is started through a linked folder | Phase 21 (Tim, 2026-12-27). Needs a script change |
-| G4 (WR-01) | PERF-04 | The gate passes on an error page, a missing image or another photo | Phase 21 (Tim, 2026-12-27). Needs a spec change and a hand-started perf run |
+| G2 (WR-03) | PERF-03 | `perPhaseAllowanceBytes` is not enforced: one allowance line of 999,999 bytes passes | Resolved in 21-01 (`379119d`): the `client-js:` cases for a line one byte over the allowance, a line without a phase, a line without a reason and a second line for one phase each expect an invalid budget. All four were red against the old script; a line of exactly 4,096 B stays valid. `node scripts/guards/selftest.mjs --only client-js:` gives 24/24 |
+| G3 (WR-04) | PERF-03 | The script exits 0 without output when it is started through a linked folder | Resolved in 21-01 (`379119d`): the case `scripts/ci: every script runs through a linked folder` starts each script there through a link and fails when one ends without output. All four scripts did so before the fix. `node scripts/guards/selftest.mjs --only scripts/ci:` gives 1/1 |
+| G4 (WR-01) | PERF-04 | The gate passes on an error page, a missing image or another photo | Resolved in 21-01 (`6d9ea6f`): `lib/__tests__/photo-lcp-gate.test.ts` (16/16) has one test per fault: a status of 500, no response, another page, another photo, a text as LCP element, a missing run. 21-04 proved the gate in the container: run 52144189157, five runs, each with status 200, median 4,164 ms of 4,600 ms |
 
-Tim chose "G1 now, rest in Phase 21" on 2026-12-27. `nyquist_compliant` stays `false` until G2 to G4 are closed.
+Tim chose "G1 now, rest in Phase 21" on 2026-12-27. `nyquist_compliant` was set to `true` on 2026-12-27, when G2 and G3 were closed by 21-01 and G4 by 21-01 with the container run of 21-04. The PERF-03 and PERF-04 rows above describe the checks as of that day.
 
 ---
 
@@ -141,7 +141,7 @@ Tim chose "G1 now, rest in Phase 21" on 2026-12-27. `nyquist_compliant` stays `f
 - [x] Wave 0 covers all MISSING references
 - [x] No watch-mode flags
 - [ ] Feedback latency < 120s (measured 2026-12-27: 86 s with lint and type check split into parallel parts, about 145 s one after another; the guard selftest alone takes 86 s)
-- [ ] `nyquist_compliant: true` set in frontmatter (after Phase 21 closes G2 to G4)
+- [x] `nyquist_compliant: true` set in frontmatter (2026-12-27, after 21-01 and 21-04 closed G2 to G4)
 
 **Approval:** validated 2026-12-27, partial. Tim: "G1 now, rest in Phase 21"
 
@@ -152,3 +152,13 @@ Tim chose "G1 now, rest in Phase 21" on 2026-12-27. `nyquist_compliant` stays `f
 | Gaps found | 4 |
 | Resolved | 1 |
 | Escalated | 3 |
+
+## Validation Audit 2026-12-27, after 21-01 and 21-04
+
+The three gaps the audit above left to Phase 21.
+
+| Metric | Count |
+|---|---|
+| Gaps found | 3 |
+| Resolved | 3 |
+| Escalated | 0 |
