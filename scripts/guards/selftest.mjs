@@ -58,7 +58,8 @@ const PALETTE = path.join(here, 'check-palette.mjs');
 const CONTRAST = path.join(here, 'check-contrast.mjs');
 const IDENTITY = path.join(here, 'check-identity.mjs');
 const SERVED = path.join(here, 'check-served-images.mjs');
-const CI_GATE = path.join(here, 'check-ci-gate.mjs');
+// GUARD_SELFTEST_CI_GATE points the ci-gate cases at a mutated copy of the guard, to prove they can fail (GUARD-12).
+const CI_GATE = process.env.GUARD_SELFTEST_CI_GATE ?? path.join(here, 'check-ci-gate.mjs');
 const CLIENT_JS = path.join(repoRoot, 'scripts', 'ci', 'check-client-js.mjs');
 const cig = (name) => path.join(fixtures, 'ci-gate', name);
 const con = (name) => path.join(fixtures, 'contrast', name);
@@ -665,13 +666,34 @@ const tempCiEdit = (edit) => {
   ciGateTempRoots.push(root);
   return root;
 };
-/** A temp copy of the good fixture plus one extra workflow `.github/workflows/<file>` holding `text`. */
-const tempExtraWorkflow = (file, text) => {
+/** A temp copy of the good fixture as it is. */
+const tempGoodRoot = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guard-selftest-'));
   const root = path.join(dir, 'root');
   fs.cpSync(cig('good'), root, { recursive: true });
-  fs.writeFileSync(path.join(root, '.github', 'workflows', file), text);
   ciGateTempRoots.push(root);
+  return root;
+};
+/** A temp copy of the good fixture plus one extra workflow `.github/workflows/<file>` holding `text`. */
+const tempExtraWorkflow = (file, text) => {
+  const root = tempGoodRoot();
+  fs.writeFileSync(path.join(root, '.github', 'workflows', file), text);
+  return root;
+};
+/** A temp copy of the good fixture with `edit` applied to scripts/ci/ci-ok.jq, and `editCi` to ci.yml when given. */
+const tempJqEdit = (edit, editCi) => {
+  const root = editCi ? tempCiEdit(editCi) : tempGoodRoot();
+  const file = path.join(root, 'scripts', 'ci', 'ci-ok.jq');
+  const before = fs.readFileSync(file, 'utf-8');
+  const after = edit(before);
+  if (after === before) throw new Error('tempJqEdit: the edit changed nothing');
+  fs.writeFileSync(file, after);
+  return root;
+};
+/** A temp copy of the good fixture with a folder named broken.yml among the workflows: it is listed and can't be read. */
+const tempFolderWorkflow = () => {
+  const root = tempGoodRoot();
+  fs.mkdirSync(path.join(root, '.github', 'workflows', 'broken.yml'));
   return root;
 };
 /** A workflow with one job, scoped and timed, whose name is `name` under the key `key` (rules 5 and 18). */
@@ -754,6 +776,9 @@ const fullSuiteCase = (name, edit, expectExit, expectOutput) =>
     expectExit,
     expectOutput,
   );
+
+/** Adds the unknown id `ghost` to the ci-ok job's block list of needs. */
+const ghostNeed = (text) => text.replace(/^ {6}- changes(\r?\n)/m, '$&      - ghost$1');
 
 const CI_GATE_PARSER_CASES = [
   ciGateCase('a ci.yml job without timeout-minutes fails rule 16 (13 WR-05)', () => tempCiEdit((text) => text.replace(BUILD_TIMEOUT, '$1')), 1, [
@@ -975,6 +1000,79 @@ const CI_GATE_PARSER_CASES = [
       'ci-skip-relay.yml: expression job name: .github/workflows/ci-skip-relay.yml (job relay)',
       'ci-gate: 2 failure(s)',
     ],
+  ),
+  // Phase 21 (GUARD-12, D-26): the messages no case noticed, one case each, and both usage errors.
+  ciGateCase(
+    'rule 10: a ci-ok.jq with two IN(...) calls fails (GUARD-12)',
+    () => tempJqEdit((text) => text.replace('IN("build")', 'IN("build") or IN("build")')),
+    1,
+    ['ci-ok.jq: has 2 IN(...) calls; the heavy-job list must be exactly one', 'ci-gate: 1 failure(s)'],
+  ),
+  ciGateCase('a ci.yml whose jobs: key is quoted fails as a workflow without jobs (GUARD-12)', () => tempCiEdit((text) => text.replace(/^jobs:/m, '"jobs":')), 1, [
+    'ci.yml: has no jobs under a top-level "jobs:" key',
+    'ci-gate: 1 failure(s)',
+  ]),
+  ciGateCase(
+    'rule 2: a ci-ok job whose name only contains CI OK fails (GUARD-12)',
+    () => tempCiEdit((text) => text.replace(/^ {4}name: CI OK(?=\r?$)/m, '    name: CI OK (all)')),
+    1,
+    ['ci.yml: ci-ok is named "CI OK (all)", expected exactly "CI OK"', 'ci-gate: 1 failure(s)'],
+  ),
+  ciGateCase(
+    'rule 2: the CI OK job under the id gate fails for the id and for the name (GUARD-12)',
+    () => tempCiEdit((text) => text.replace(/^ {2}ci-ok:/m, '  gate:')),
+    1,
+    ['ci.yml: no job has id ci-ok', 'ci.yml: the job named CI OK has id gate, expected ci-ok', 'ci-gate: 2 failure(s)'],
+  ),
+  ciGateCase('rule 3: an unknown id in ci-ok needs fails (GUARD-12)', () => tempCiEdit(ghostNeed), 1, ['ci.yml: ci-ok needs lists unknown job ghost', 'ci-gate: 1 failure(s)']),
+  ciGateCase('rule 3: an unknown id in ci-ok needs fails in a CRLF copy too (GUARD-12)', () => tempCrlfRoot(ghostNeed), 1, [
+    'ci.yml: ci-ok needs lists unknown job ghost',
+    'ci-gate: 1 failure(s)',
+  ]),
+  ciGateCase('a ci.yml without an on: block fails (GUARD-12)', () => tempOnForm(''), 1, ['ci.yml: has no top-level on: block', 'ci-gate: 1 failure(s)']),
+  ciGateCase('a workflow that is listed but cannot be read fails (GUARD-12)', tempFolderWorkflow, 1, ['broken.yml: cannot be read', 'ci-gate: 1 failure(s)']),
+  {
+    name: 'ci-gate: --root without a value fails with the usage error (GUARD-12)',
+    guard: CI_GATE,
+    args: ['--root'],
+    expectExit: 1,
+    expectOutput: ['ci-gate: --root needs a directory'],
+  },
+  {
+    name: 'ci-gate: an unknown argument fails with the usage error (GUARD-12)',
+    guard: CI_GATE,
+    args: ['--root', cig('good'), '--bogus'],
+    expectExit: 1,
+    expectOutput: ['ci-gate: unknown argument --bogus'],
+  },
+  // The word boundaries of rule 11: neither name is the banned event.
+  ciGateCase('rule 11: an event name with a prefix joined by _ passes (GUARD-12)', () => tempExtraWorkflow('other.yml', labelsWorkflow('on:\n  x_pull_request_target:')), 0, [
+    'ci-gate: OK',
+  ]),
+  ciGateCase('rule 11: an event name with a plural s passes (GUARD-12)', () => tempExtraWorkflow('other.yml', labelsWorkflow('on:\n  pull_request_targets:')), 0, ['ci-gate: OK']),
+  // Weaker readings that no case noticed: write as a whole word, the jq list as a set, and rule 4 on run: text only.
+  ciGateCase(
+    'rule 6: a scope value that only starts with write passes (GUARD-12)',
+    () => tempExtraWorkflow('other.yml', namedJobWorkflow('Other').replace('contents: read', 'checks: writer')),
+    0,
+    ['ci-gate: OK'],
+  ),
+  ciGateCase('rule 10: a ci-ok.jq list that names an id twice passes (GUARD-12)', () => tempJqEdit((text) => text.replace('IN("build")', 'IN("build", "build")')), 0, ['ci-gate: OK']),
+  ciGateCase(
+    'rule 10: a ci-ok.jq list in another order than the jobs passes (GUARD-12)',
+    () =>
+      tempJqEdit(
+        (text) => text.replace('IN("build")', 'IN("dependency-review", "build")'),
+        (text) => text.replace(/^ {4}if: github\.event_name == 'pull_request'(\r?\n)/m, "    needs: [changes]$1    if: needs.changes.outputs.docs_only != 'true'$1"),
+      ),
+    0,
+    ['ci-gate: OK'],
+  ),
+  ciGateCase(
+    'rule 4: the jq command in an env value but in no run: fails (GUARD-12)',
+    () => tempCiEdit((text) => text.replace(/^ {8}run: printf .*jq .*?(?=\r?$)/m, '          CHECK: jq -e -f scripts/ci/ci-ok.jq\n        run: echo done')),
+    1,
+    ['ci.yml: ci-ok does not run jq with -f scripts/ci/ci-ok.jq', 'ci-gate: 1 failure(s)'],
   ),
   // Phase 21 (D-24): the manual full suite can't report the required check, and the guard says so on the real file.
   fullSuiteCase('as committed passes', null, 0, ['ci-gate: OK']),
