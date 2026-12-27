@@ -53,7 +53,7 @@ Requirements: CI-01 to CI-08, GUARD-11, GUARD-12, CLEAN-02, CLEAN-03.
 - **D-12:** The client-JS step stays exactly `npm run budget:client-js`: no pipe, no `continue-on-error`, no `if:`. The two selftest cases that watch the step (`e225406`) follow it to the new job.
 - **D-13:** The cap has 0 B of room, and its base was measured on the bare `ubuntu-latest` runner, not in the container. The first push must show 1,841,772 B in 24 files again. If the figure differs with no code change, stop and ask Tim: a base reset is his (20 D-21).
 - **D-14:** The `nextjs-build` upload goes, since it never uploaded anything (20-REVIEW IN-04). The Playwright report is uploaded only when the job fails.
-- **D-15:** The docs-only fast path and its file list don't change. `.github/dependabot.yml`, the new workflow and the new scripts count as code.
+- **D-15:** The docs-only fast path and its file list don't change. `.github/dependabot.yml`, the new workflow and the new scripts count as code. Tim changed this for pushes to `main` on 2026-12-27 (21-REVIEW CR-01), which now always run all checks: "yes, run all checks on every push to main, A".
 
 ### Full suite (CI-04)
 - **D-16:** New file `.github/workflows/full-suite.yml`, workflow name "Full suite", started by `workflow_dispatch` only, top-level `permissions: contents: read`, no secrets. The job names are "E2E Tests" (matrix over three engines), "Visual Regression" and "Performance Budgets". The E2E and visual steps move over unchanged, with `--fail-on-flaky-tests`, `--update-snapshots=none` and their timeouts.
