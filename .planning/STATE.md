@@ -4,12 +4,12 @@ milestone: v2.2
 milestone_name: Survey Refinements
 current_phase: 21
 current_phase_name: Slim CI & CI Policy
-status: planned
+status: executing
 stopped_at: "Phase 21 planned: 14 plans in 10 waves, checked; 21-02 waits for Tim's five answers"
-last_updated: "2026-12-27T15:10:48.542Z"
+last_updated: "2026-12-27T16:24:12.949Z"
 last_activity: 2026-12-27
-last_activity_desc: "Completed quick task 261227-hp0: fix the service worker build hash on Vercel"
-state_head: 72b179f06aa86376111ed58520deef4b05d6a91c
+last_activity_desc: Phase 21 execution started
+state_head: 9f6925db4bff9cf9d0fb8198d0def8d1953cdee8
 progress:
   total_phases: 6
   completed_phases: 1
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-27)
 
 **Core value:** A portfolio that is visually memorable and distinctive (not another generic Tailwind site) while being stable and well-maintained under the hood.
-**Current focus:** Phase 21 — Slim CI & CI Policy, once pull request #175 (Phase 20) is on `main`
+**Current focus:** Phase 21 — Slim CI & CI Policy
 
 ## Current Position
 
-Phase: 21 (Slim CI & CI Policy) — READY TO EXECUTE
-Plan: Not started
-Status: Ready to execute
-Last activity: 2026-12-27 - Completed quick task 261227-hp0: fix the service worker build hash on Vercel
+Phase: 21 (Slim CI & CI Policy) — EXECUTING
+Plan: 1 of 14
+Status: Executing Phase 21
+Last activity: 2026-12-27 — Phase 21 execution started
 
 Progress: [██░░░░░░░░] 17%
 
