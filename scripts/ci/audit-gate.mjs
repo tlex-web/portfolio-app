@@ -49,8 +49,9 @@
  *
  * Exit code:
  *   0  passed, with or without warnings
- *   1  a high or critical advisory in production, an invalid exception, or a package that npm calls
- *      high or critical without such an advisory behind it (then this script misread the report)
+ *   1  a high or critical advisory in production, an invalid exception, a package that npm calls
+ *      high or critical without such an advisory behind it, or totals that count more such packages
+ *      than the report lists (in the last two cases this script misread the report)
  *   2  the production call failed, the exception list can't be read, the script wasn't started with
  *      npm run, or a wrong argument; never a pass
  */
@@ -142,6 +143,12 @@ export function unexplained(report) {
     .sort();
 }
 
+/** How many high and critical packages the report's own totals count beyond the ones it lists; 0 with today's npm. */
+function unlisted(report) {
+  const { high = 0, critical = 0 } = report.metadata?.vulnerabilities ?? {};
+  return high + critical - Object.values(report.vulnerabilities).filter((vuln) => blocks(vuln.severity)).length;
+}
+
 /** The UTC day of a YYYY-MM-DD date as a number of days, or null when the text is no such date. */
 function dayOf(date) {
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
@@ -197,6 +204,8 @@ export function evaluate({ production, full, exceptions, today, maxDays }) {
   for (const name of unexplained(production)) {
     problems.push(`npm calls ${name} ${production.vulnerabilities[name].severity}, but no such advisory is behind it; the report was misread`);
   }
+  const missing = unlisted(production);
+  if (missing > 0) problems.push(`npm counts ${missing} high or critical package(s) that the report does not list; the report was misread`);
 
   const advisories = advisoriesOf(production);
   const known = new Set(advisories.map((a) => keyOf(a.id, a.package)));

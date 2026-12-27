@@ -3773,6 +3773,31 @@ const cases = [
     },
   },
   {
+    name: 'audit-gate: totals that name more high or critical packages than the entries fail, no other mismatch does (21 IN-02)',
+    fn: async () => {
+      const withTotals = (name, totals) => {
+        const report = auditReports()[name];
+        Object.assign(report.metadata.vulnerabilities, totals);
+        return report;
+      };
+      for (const [name, totals, want] of [
+        ['clean', { high: 3, total: 3 }, 1],
+        ['clean', { critical: 1, total: 1 }, 1],
+        ['prod-high', { high: 2, total: 2 }, 1],
+        ['prod-moderate', { moderate: 0, high: 1 }, 1],
+        ['clean', { moderate: 3, total: 3 }, 0],
+        ['clean', { total: 3 }, 0],
+        ['prod-high', { high: 0, total: 0 }, 0],
+        ['prod-high', { high: 0, critical: 1 }, 0],
+      ]) {
+        const { problems } = judgeAudit(withTotals(name, totals), { full: 'clean' });
+        if (problems.length !== want) return `${name} ${JSON.stringify(totals)}: ${JSON.stringify(problems)}`;
+      }
+      const answer = JSON.stringify(withTotals('clean', { high: 3, total: 3 }));
+      return auditRun({ production: [answer] }, { code: 1, last: 'FAIL', calls: 'production 1, full 1', lines: ['problem: npm counts 3 '] });
+    },
+  },
+  {
     name: 'audit-gate: a severity that npm does not use today fails, on the advisory and on the package',
     fn: () => {
       const report = auditReports()['prod-moderate'];
