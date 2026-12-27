@@ -16,7 +16,7 @@ A portfolio that is visually memorable and distinctive — not another generic T
 
 ## Current Milestone: v2.2 Survey Refinements
 
-Started 2026-12-26, numbered from Phase 20. The close of v2.1 (draft PR #170) had not merged into `main` yet, so the planning commits sit on `gsd/v2.2-survey-refinements`, cut from the close tip `d01bdcb`.
+Started 2026-12-26, numbered from Phase 20. The close of v2.1 (PR #170) merged into `main` on 2026-12-27 (`67b5962`), after the milestone had started, so the planning commits sit on `gsd/v2.2-survey-refinements`, cut from the close tip `d01bdcb`.
 
 **Goal:** Cut the CI pipeline down to what a portfolio site needs, close every item left open by v2.1, and ship the photo features the site can deliver without new content.
 
@@ -171,7 +171,7 @@ Known tech debt, from the v2.1 audit (full list in `.planning/milestones/v2.1-MI
 - Redo the drone-loop transfer projection from 2027-01-19; today it rests on 0 recorded `/photos` views
 - `DIAGONAL_REGION_PLATES` is hard-coded for Zermatt and Ortler; a further region may need a row
 - The production limit probe doesn't print which request got the 429; some `check-ci-gate.mjs` failures have no selftest case
-- 11 CodeQL alerts (tests, the guard selftest and one offline script) and 4 moderate development-only Dependabot alerts are open
+- 11 CodeQL alerts (tests, the guard selftest and one offline script) and 3 moderate development-only Dependabot alerts are open on `main` (glob and minimatch; Phase 20 fixes all three, so they close once its pull request is merged)
 - About 24 `ci/*` branches remain on origin, for Tim to delete
 - The `THREE.Clock` warning in the console on Home's 3D path is kept (re-checked on 2026-12-27 with three 0.187.0 and @react-three/fiber 9.8.2). three deprecated `Clock` in r183, and React Three Fiber creates one per canvas (`events-*.esm.js`, `new THREE.Clock()`). No stable release drops it: https://github.com/pmndrs/react-three-fiber/issues/3741 was closed with "Clock is removed in v10", and v10 is a beta. Re-check when 10.0.0 is stable with a React 19.3 peer range
 - Carried from v2.0: 08 review CR-01 (accepted, D-12)

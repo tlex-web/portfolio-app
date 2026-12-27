@@ -94,8 +94,8 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-- [Milestone] Tim merges the v2.1 close PR #170 (draft) into `main` before the first v2.2 pull request (Phase 20's).
 - [Phase 20] The development-only npm advisories, fixed and left open, are listed in `.planning/phases/20-toolchain-baselines/20-ADVISORIES.md` (none left open on 2026-12-27). Phase 21's audit gate (CI-06) starts from that list.
+- [Production] The daily "Upstash keep-alive" run has failed since 2026-12-24 (last success 2026-12-23): the limiter's host name does not resolve (curl exit 6, run 51943189647). The production limiter fails closed (GUARD-09), so the contact form very likely answers every send with 503. Found on 2026-12-27 while closing Phase 20; no send was tested. Tim checks the database in the Upstash console.
 - [Phases 22-25] Home has 19,303 B of JS transfer left under the HOME-08 limit (449,467 of 468,770 B, perf run 52039294942), down from 30,823 B at the end of v2.1. All feature phases share this room. HOME-08 counts transferred bytes and runs only in the `perf` suite; the 4,096 B allowance per phase counts raw file bytes. The cause of the +11,520 B was not analysed (`20-08-SUMMARY.md`).
 
 Carried from v2.1, with the phase that closes each:
@@ -161,5 +161,4 @@ Resume file: None
 
 ## Operator Next Steps
 
-- Tim: merge the v2.1 close PR #170 into `main` before the Phase 20 pull request
 - After the Phase 20 pull request is merged, check that Dependabot has closed #173 (Playwright 1.66.1) by itself. If it is still open a day later, Tim closes it (20-CONTEXT D-09)
