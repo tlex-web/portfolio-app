@@ -5,11 +5,11 @@ milestone_name: Survey Refinements
 current_phase: 21
 current_phase_name: Slim CI & CI Policy
 status: executing
-stopped_at: "Phase 21: #178 merged as 1089c3d and released after CI OK; 21-14 Task 1 done (21-MAIN-RECORD.md); waiting for Tim's OK to start Full suite on main"
-last_updated: "2026-12-27T22:32:16.237Z"
+stopped_at: "Phase 21: 21-14 Task 2 stopped, first full suite on main red in the photo budget gate; waiting for Tim's choice A, B or C"
+last_updated: "2026-12-27T22:56:42.537Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 21 execution started
-state_head: aefa88ab631b9328176493295513dba5af8eb758
+state_head: f3d4b5f92ee9cc50281a82e08ef2cee8c6517648
 progress:
   total_phases: 6
   completed_phases: 1
@@ -153,6 +153,7 @@ Carried from v2.1, with the phase that closes each:
 - [Phase 16] WR-05's BEV scale assertion has not run against a live tile yet; it runs on the next `terrain:fetch:bev`.
 - [Milestone] No commit on `main` has had a failed `CI OK` since the production gate exists, so a red one being held back has not been observed. A pending one was held for 22 minutes on 2026-12-20. (CI-02 in Phase 21 observes the hold on its own merge commit.)
 - [Phase 21 review] Resolved on 2026-12-27: Tim decided CR-01 with "yes, run all checks on every push to main, A", so the docs-only fast path counts for pull requests and other branches only (`b599f39`). All warnings of `21-REVIEW.md` are fixed (`21-REVIEW-FIX.md`); IN-04 is open in the phase folder's `deferred-items.md`.
+- [Phase 21] The first full suite on `main` (run 52182001518 on 1089c3d) is red in Performance Budgets only: in 2 of 5 runs the LCP element was the photo page's own 1024 WebP preview, not the 1600 AVIF that the gate of 21-01 expects. The time is within budget (median 4,164 of 4,600 ms). Tim is asked for: A (recommended) accept that preview file too, B measure the large picture itself, C run again without a fix. A and B need their own pull request with code, his merge (it releases), and then a new OK for one more full run. 21-14 Tasks 2 and 3 wait for a green run.
 
 ### Quick Tasks Completed
 
@@ -206,9 +207,9 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T22:32:15.673Z
-Stopped at: Phase 21: #178 merged as 1089c3d and released after CI OK; 21-14 Task 1 done (21-MAIN-RECORD.md); waiting for Tim's OK to start Full suite on main
-Resume file: .planning/phases/21-slim-ci-ci-policy/21-14-PLAN.md
+Last session: 2026-12-27T22:56:41.184Z
+Stopped at: Phase 21: 21-14 Task 2 stopped, first full suite on main red in the photo budget gate; waiting for Tim's choice A, B or C
+Resume file: .planning/phases/21-slim-ci-ci-policy/21-MAIN-RECORD.md
 
 ## Operator Next Steps
 
