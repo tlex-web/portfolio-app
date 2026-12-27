@@ -1,5 +1,5 @@
 // Service Worker for Portfolio App
-// Build hash and precache URLs injected by scripts/inject-build-hash.mjs during postbuild
+// Build hash and precache URLs injected by scripts/inject-build-hash.mjs before `next build` (npm prebuild)
 
 const BUILD_HASH = '__BUILD_HASH__';
 const STATIC_CACHE = `static-${BUILD_HASH}`;
@@ -8,7 +8,7 @@ const DYNAMIC_CACHE = `dynamic-${BUILD_HASH}`;
 
 // Content-hashed same-origin URLs from data/generated/precache.json (the footer
 // contour strip, so /offline keeps its band, and the hero contour, so its
-// edge-art sheet renders on a first offline visit; D-12). Postbuild replaces the
+// edge-art sheet renders on a first offline visit; D-12). The script replaces the
 // whole comment-plus-[] token with the JSON array; uninjected it is a valid
 // empty list.
 const PRECACHE = /*__PRECACHE_URLS__*/[];

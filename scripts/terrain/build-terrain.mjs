@@ -24,7 +24,7 @@
  *        shades with the scaled cell size (never resize a float raster with sharp)
  *     -> summit DEM sample (bilinear at pixel centres on the native grid) and UV
  *     -> data/generated/terrain.ts (scalars and hashed URLs only)
- *     -> data/generated/precache.json (the strip URL; postbuild injects it into
+ *     -> data/generated/precache.json (the strip URL; prebuild injects it into
  *        public/service-worker.js so /offline keeps its footer band)
  *
  * Contours: d3-contour rings -> open runs (no segment along the raster border,
@@ -170,7 +170,7 @@ const PUBLIC_REL = 'public/terrain';
 const PUBLIC_DIR = path.join(ROOT, PUBLIC_REL);
 const META_REL = 'data/generated/terrain.ts';
 const META_PATH = path.join(ROOT, META_REL);
-/** Same-origin URLs the service worker precaches (postbuild injects them, SHELL-04). */
+/** Same-origin URLs the service worker precaches (prebuild injects them, SHELL-04). */
 const PRECACHE_REL = 'data/generated/precache.json';
 const PRECACHE_PATH = path.join(ROOT, PRECACHE_REL);
 /** Every plate's 2D sheet (scalars and hashed URLs), keyed by plate id. */

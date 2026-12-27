@@ -26,7 +26,7 @@
  *
  * The committed public/service-worker.js is evaluated against stubs for `self`,
  * `caches` and `fetch` (the harness from service-worker-media.test.ts), with
- * the two postbuild tokens replaced the way scripts/inject-build-hash.mjs does.
+ * the two build placeholders replaced the way scripts/inject-build-hash.mjs does.
  */
 import fs from 'node:fs';
 import path from 'node:path';
