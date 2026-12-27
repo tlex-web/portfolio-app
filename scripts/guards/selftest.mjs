@@ -2751,6 +2751,8 @@ function yamlBody(lines, indent, name) {
   }
   return body;
 }
+/** True when the `defaults` key at `indent` among `lines` sets a shell, in block or flow notation. */
+const hasDefaultShell = (lines, indent) => /(?<![\w-])shell["']? *:/.test(yamlBody(lines, indent, 'defaults')?.join('\n') ?? '');
 /**
  * The problems with how ci.yml and package.json run `gate`; [] when some job in ci-ok.needs runs
  * exactly its run line, unconditionally, and after the build if the gate asks for that. No job id
@@ -2787,6 +2789,8 @@ function gateWiringProblems(workflow, pkg, gate) {
         if (yamlBody(step, indent, key)) faults.push(`has ${key}:`);
       }
       if (yamlBody(job.body, job.indent, 'continue-on-error')) faults.push('is in a job with continue-on-error:');
+      if (hasDefaultShell(job.body, job.indent)) faults.push('is in a job with a default shell (defaults: run: shell:)');
+      if (hasDefaultShell(lines, 0)) faults.push('is in a workflow with a default shell (defaults: run: shell:)');
       if (!needs.includes(job.id)) faults.push('is in a job that ci-ok does not need');
       found.push(faults.map((fault) => `the ${gate.step} in ${job.id} ${fault}`));
     }
@@ -2833,6 +2837,11 @@ function gateCopies(workflow, gate, weakerRuns) {
     'continue-on-error on the step': addLine('continue-on-error: true'),
     'if on the step': addLine('if: false'),
     'a shell of its own on the step': addLine('shell: bash -c "bash {0} || true"'),
+    // `defaults: run: shell:` does the same as `shell` on the step, from two places and in two notations.
+    'a default shell on the job': workflow.replace(jobs.at(-1)[0], (head) => `${head}\n    defaults:\n      run:\n        shell: bash -c "bash {0} || true"`),
+    'a default shell on the job, as a flow map': workflow.replace(jobs.at(-1)[0], (head) => `${head}\n    defaults: { run: { "shell": 'bash -c "bash {0} || true"' } }`),
+    'a default shell in the workflow': workflow.replace(/^jobs:$/m, (key) => `defaults:\n  run:\n    shell: bash -c "bash {0} || true"\n${key}`),
+    'a default shell in the workflow, as a flow map': workflow.replace(/^jobs:$/m, (key) => `defaults: { run: { shell: 'bash -c "bash {0} || true"' } }\n${key}`),
     'continue-on-error on the job': workflow.replace(jobs.at(-1)[0], (head) => `${head}\n    continue-on-error: true`),
     ...(gate.afterBuild && { 'step before the build': build && workflow.replace(step[0], '').replace(build[0], () => step[0] + build[0]) }),
     'job not in ci-ok.needs': workflow.replace(/^  ci-ok:\n[\s\S]*/m, (ciOk) =>
