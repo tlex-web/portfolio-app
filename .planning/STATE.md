@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 21
 current_phase_name: Slim CI & CI Policy
 status: executing
-stopped_at: "Executing Phase 21: 21-01 to 21-09 done; 21-10 (the slim CI on GitHub) next"
-last_updated: "2026-12-27T19:21:46.912Z"
+stopped_at: "Executing Phase 21: 21-01 to 21-10 done; 21-11 (audit gate) next"
+last_updated: "2026-12-27T19:31:30.878Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 21 execution started
-state_head: b23f4cb90003fa82a43e33ee1bf3a1ed0d366e91
+state_head: e6701f9690f63d869f92c505b5fba0d74d97b407
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 24
-  completed_plans: 19
-  percent: 27
+  completed_plans: 20
+  percent: 29
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-27)
 ## Current Position
 
 Phase: 21 (Slim CI & CI Policy) — EXECUTING
-Plan: 10 of 14
+Plan: 11 of 14
 Status: In progress
 Last activity: 2026-12-27 — Phase 21 execution started
 
-Progress: [███░░░░░░░] 27%
+Progress: [███░░░░░░░] 29%
 
 ## Performance Metrics
 
@@ -64,6 +64,7 @@ Progress: [███░░░░░░░] 27%
 | Phase 21 P07 | 26 min | 3 tasks | 5 files |
 | Phase 21 P08 | 24 min | 3 tasks | 9 files |
 | Phase 21 P09 | 31 min | 3 tasks | 7 files |
+| Phase 21 P10 | 9 min | 2 tasks | 0 files |
 
 ## Accumulated Context
 
@@ -121,6 +122,7 @@ Recent decisions affecting current work:
 - [Phase 21]: 21-09: the last green run of the old pipeline is CI run 52154761687 on 1118af7 (chromium 804, firefox 712, webkit 710, Visual Regression PASS); it also proves the changed 404 test in Firefox and WebKit, so WINDOWS.md row 8 is closed
 - [Phase 21]: 21-09: `ci.yml` is cut in one commit (1a48f38) to changes, lint-and-typecheck, unit-tests, build-and-smoke, security-audit, dependency-review and ci-ok; `ci-ok.jq` accepts no skip it did not accept before, and lint fails when the smoke or budget step is lost or weakened
 - [Phase 21]: 21-09: scripts/README.md says how to free a stuck release; a re-run on `main` and a Force Promote both release to production, so Tim starts them or allows exactly that one
+- [Phase 21]: 21-10: the slim pipeline is proven on GitHub: green in run 52159091823 on ab60e23 (224 s to `CI OK`, 453 job-seconds, 25 smoke tests, 1,841,772 B of client JS in 24 files in the container too), and red in run 52159603986, where one deliberately failing smoke test failed Build and Smoke and `CI OK`
 
 ### Pending Todos
 
@@ -193,8 +195,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T19:21:46.658Z
-Stopped at: Executing Phase 21: 21-01 to 21-09 done; 21-10 (the slim CI on GitHub) next
+Last session: 2026-12-27T19:31:30.647Z
+Stopped at: Executing Phase 21: 21-01 to 21-10 done; 21-11 (audit gate) next
 Resume file: None
 
 ## Operator Next Steps

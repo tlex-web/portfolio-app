@@ -143,7 +143,7 @@ Plans:
   3. On this phase's own merge into `main`, Vercel holds production until the merge commit's own `CI OK` turns green and then promotes it. The hold and the release are observed and recorded, and `CI OK` is still the only required check.
   4. The full suite (every Playwright test in three engines, the visual regression and the budget specs) runs green from its own hand-started workflow on `main` and never reports `CI OK`. The guard enforces that shape: it rejects a `ci.yml` with any trigger besides `push` and `pull_request`, a `concurrency` setting that can cancel a run on `main`, and any other workflow reporting `CI OK`, and every failure message of `check-ci-gate.mjs` has a selftest case. The baseline workflow and the zero-diff tooling work against the full suite, a written list says when to run it, no test was deleted, and the ratchet still counts every test.
   5. The audit gate fails `CI OK` on a high or critical advisory in production dependencies and on a failed audit call (after retrying call errors only), and only warns on development findings; a fixture selftest proves each case. Dependabot opens grouped monthly pull requests for npm and GitHub Actions, with security updates still immediate, Playwright on its own and no `reviewers` key. The 11 CodeQL alerts are fixed or dismissed with a reason, the limit probe prints which request got the 429 and its `Retry-After`, and the leftover `ci/*` branches are deleted after Tim's OK at that point, with the `ci/**` trigger kept.
-**Plans**: 9/14 plans executed in 10 waves (one plan at a time in one worktree; 21-02 asks Tim once, and 21-01, 21-03, 21-05, 21-06, 21-07 and 21-08 don't need his answers)
+**Plans**: 10/14 plans executed in 10 waves (one plan at a time in one worktree; 21-02 asks Tim once, and 21-01, 21-03, 21-05, 21-06, 21-07 and 21-08 don't need his answers)
 
 Plans:
 **Wave 1**
@@ -170,7 +170,7 @@ Plans:
 - [x] 21-09-PLAN.md — A last green run of the old pipeline, then the cut of `ci.yml` in one commit with a watch on the smoke step, and the documentation with the steps for a stuck release
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 21-10-PLAN.md — The slim pipeline proven by a green push and by a deliberately red smoke test; the client-JS figure from the container
+- [x] 21-10-PLAN.md — The slim pipeline proven by a green push and by a deliberately red smoke test; the client-JS figure from the container
 - [ ] 21-11-PLAN.md — The audit gate with its expiring exception list, and the dependency-review severity
 - [ ] 21-12-PLAN.md — Monthly grouped Dependabot updates, and Tim's rules on record
 
@@ -304,7 +304,7 @@ Plans:
 | 19. Drone Loops | v2.1 | 8/8 | Complete | 2026-12-19 |
 | 19.1. Close gap: GUARD-08 — remove the skip relay | v2.1 | 2/2 | Complete | 2026-12-20 |
 | 20. Toolchain & Baselines | v2.2 | 10/10 | Complete    | 2026-12-27 |
-| 21. Slim CI & CI Policy | v2.2 | 9/14 | In Progress | - |
+| 21. Slim CI & CI Policy | v2.2 | 10/14 | In Progress | - |
 | 22. Region Page Refinements | v2.2 | 0/TBD | Not started | - |
 | 23. Lightbox, Enquiry & Rights | v2.2 | 0/TBD | Not started | - |
 | 24. Overview Borders & Morph | v2.2 | 0/TBD | Not started | - |
