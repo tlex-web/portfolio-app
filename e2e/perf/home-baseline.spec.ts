@@ -29,7 +29,7 @@ import { test, expect, devices, type Page } from '@playwright/test';
  *     '3d' means the stage stayed 3D.
  *
  * Run only through the `perf` project, in the Playwright container:
- *   Actions -> "Update visual baselines" -> suite `perf`
+ *   Actions -> "Full suite" -> part `perf`
  * The JSON is written to HOME08_OUT (default test-results/home-baseline.json);
  * e2e/perf/home-baseline.json is the CI-recorded copy, committed by hand.
  * `next start` gzips while Vercel serves brotli, so Phase 9 must compare

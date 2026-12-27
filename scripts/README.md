@@ -154,6 +154,34 @@ A new `ci.yml` job must join `ci-ok.needs` in the same commit. A new heavy job a
 - `same-classnames.mjs`: proves a refactor left every `className` literal unchanged. A moved or renamed file is paired with its old path, and a run against a ref that compared no file fails.
 - `scripts/ci/check-client-js.mjs` (`budget:client-js`, CI build job): the raw byte sum of every `.js` file below `.next/static/chunks`, checked against the cap in `scripts/ci/client-js-budget.json` (the base plus its allowance lines). It exits 0 within the cap, 1 over it (the last line names the overage in bytes) and 2 when the chunks folder is missing or empty, the budget is missing or invalid, or an argument is wrong. `--report-only` prints the same report and exits 0 over the cap or without a budget file. It needs a build, so it is not part of `npm run lint`. Run `rm -rf .next/static` before a local build, because old chunks stay there and inflate the sum, and `git restore public/service-worker.js` after it. A local figure is information only: the Linux build in CI is the one that counts.
 
+## Full suite (manual)
+
+`.github/workflows/full-suite.yml` runs the checks that are too slow for every pull request. It starts by hand only and isn't part of `CI OK`, so it blocks no merge by itself. Start it on a branch, or in the browser under Actions, "Full suite", "Run workflow":
+
+```bash
+gh workflow run full-suite.yml --ref BRANCH -f part=all
+gh run list --workflow full-suite.yml --branch BRANCH --limit 1   # the run id
+gh run view RUN_ID --json displayTitle,headSha,conclusion,jobs    # what a record needs
+```
+
+GitHub offers the start once the file is on `main`, and the branch needs the file as well, so it must contain Phase 21.
+
+| `part` | Runs |
+|--------|------|
+| `all` (default) | everything below, five jobs |
+| `e2e` | E2E Tests in Chromium, Firefox and WebKit, one job each; a flaky test fails its job |
+| `visual` | Visual Regression against the committed PNGs (`e2e/visual/README.md`) |
+| `perf` | Performance Budgets: the Home measurement (HOME-08) and the photo page's LCP budget (PERF-04) |
+
+**What counts as a record:** a green run named "Full suite (all)" with all five jobs successful, noted with its run id and SHA. A run with another part ends green too, because its other jobs are skipped, so it is never a record of the full suite.
+
+Run it with `all`:
+
+- before merging an upgrade of Next, React, Playwright, motion or Three, and before merging any Dependabot major; a monthly group that moves one of these packages counts
+- after a risky change to the lightbox, the proxy, the CSP, the service worker, the terrain build or view transitions
+- once at the close of every feature phase, recorded in its VERIFICATION with run id and SHA
+- when a smoke failure looks like an engine problem
+
 ## Adding New Scripts
 
 To add a new utility script:

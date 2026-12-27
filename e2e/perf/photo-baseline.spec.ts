@@ -29,9 +29,8 @@ import { photoGateProblems, type PhotoGateBaseline, type PhotoGateSample } from 
  * Saalfelden and the photo page, so the log line shows which image each number
  * belongs to. `runId` is the GitHub Actions run the numbers come from.
  *
- * On demand only, through the `perf` project ("Update visual baselines", suite
- * perf), never in the functional or visual runs; Phase 21 moves it to the full
- * suite. The JSON is written to PHOTO_LCP_OUT (default
+ * On demand only, through the `perf` project ("Full suite", part perf), never in
+ * the functional or visual runs. The JSON is written to PHOTO_LCP_OUT (default
  * test-results/photo-baseline.json), attached to the test, and summarised in one
  * 'PHOTO-LCP:' log line, all before the gate, so a failing run keeps its evidence.
  * PHOTO_LCP_RUNS=1 is for a local look and fails the gate on purpose: it takes

@@ -75,8 +75,9 @@ update run on visual-light would overwrite the dark files with light output.
   files under `e2e/`, and `check-snapshot-commit.mjs` rejects any non-Linux
   PNG in a commit. It checks a merge commit against its first parent, so
   every PNG the merge brings in counts.
-- The CI compare job never uses `--update-snapshots=missing` or `all`. Under CI
-  the config sets `updateSnapshots: 'none'`, so a missing PNG fails the run.
+- The comparing job, **Visual Regression** of the "Full suite" workflow, never
+  uses `--update-snapshots=missing` or `all`. Under CI the config sets
+  `updateSnapshots: 'none'`, so a missing PNG fails the run.
 - Snapshot names are explicit arrays (`['photos', '375-reduced.png']`), stored
   as `routes.spec.ts-snapshots/<route>/<width>-<mode>-<project>-linux.png`.
   Retitling or reordering tests does not orphan files.
@@ -91,75 +92,81 @@ update run on visual-light would overwrite the dark files with light output.
   itself stays in the shot; the control bar is reviewed live, not in
   baselines.
 
-`<NN>` below is the plan number (`ci/07-05` for plan 07-05). `ci/**` pushes run
-the CI workflow.
+## Branches
+
+Both procedures below work on a throwaway branch `ci/NN-MM`, named after the plan
+(phase NN, plan MM). It is always a new branch and a plain push. The next push of
+the same plan takes a letter: `ci/NN-MMb`, then `ci/NN-MMc`. The push starts CI
+but not "Full suite"; the comparison is started by hand.
+
+The branch must contain `.github/workflows/full-suite.yml`, so it must be cut
+from a commit that has Phase 21. In the commands, `SHA` is the pushed commit.
 
 ## Zero-diff gate
 
 For a plan whose change must not move a single pixel:
 
-1. The executor commits.
-2. Tim pushes from the executor's working directory:
-   `git push --force origin HEAD:refs/heads/ci/07-NN`
-3. The executor runs
-   `node scripts/ci/check-visual-run.mjs --sha <HEAD> --wait 30`
-   and needs exit 0 (`PASS <job url>`). Exit 1 is a pixel diff; exit 2 means
-   the job is still pending, missing, or the API could not be read. Set
-   `GITHUB_TOKEN` for long waits (the anonymous API allows 60 requests/hour).
-4. The executor also runs
-   `node scripts/ci/check-snapshot-commit.mjs --sha HEAD --none`
-   to prove no PNG changed.
+1. Commit, then push the commit to a new branch:
+   `git push origin HEAD:refs/heads/ci/NN-MM`
+2. Start the comparison on that branch:
+   `gh workflow run full-suite.yml --ref ci/NN-MM -f part=visual`
+3. Wait for the result:
+   `node scripts/ci/check-visual-run.mjs --sha SHA --wait 30`
+   needs exit 0 (`PASS <job url>`). Exit 1 is a pixel diff or a cancelled job.
+   Exit 2 means the job is still pending, never ran, or the API could not be
+   read. A later e2e or perf run on the same commit does not change the answer.
+   Set `GITHUB_TOKEN` for long waits (the anonymous API allows 60 requests an
+   hour).
+4. Prove that the commit changed no PNG:
+   `node scripts/ci/check-snapshot-commit.mjs --sha SHA --none`
 
 A failure is never re-baselined in a zero-diff step. The code is fixed until
-the pixels match.
+the pixels match, and the fix goes to a new branch letter.
+
+For a commit from before Phase 21, CI made the comparison: add
+`--workflow ci.yml` in step 3 and skip step 2.
 
 ## Intentional re-baseline
 
 For a plan that is meant to change some screenshots:
 
-1. The executor commits, with the reason for the visual change in the commit
-   body and the expected PNG list in the plan.
-2. Tim pushes to `ci/07-NN`:
-   `git push --force origin HEAD:refs/heads/ci/07-NN`
-3. Tim runs **Actions -> Update visual baselines -> Run workflow** on
-   `ci/07-NN` with suite `visual` (update_mode `changed`, or `all` for a full
-   regeneration).
-4. Tim downloads the `visual-baselines` artifact and unzips it into
-   `e2e/visual/routes.spec.ts-snapshots/`, overwriting existing files. The
-   zip's contents (the route folders `home/`, `photos/`, `photo/`,
-   `region/`, `lightbox/`, ...) go directly into
-   that folder. Windows "Extract all" adds a wrapper folder named after the
-   zip (`visual-baselines/`); do not keep it.
-5. Tim reviews `git status --short e2e/visual` against the plan's expected
-   list and opens the changed PNGs.
-6. Tim commits by hand:
-   `git add e2e/visual && git commit --amend --no-edit`
-   then force-pushes to `ci/07-NN` again.
-7. The executor verifies the changed set, for example
-   `node scripts/ci/check-snapshot-commit.mjs --sha HEAD --some --allow photos`
+1. Commit, with the reason for the visual change in the commit body and the
+   expected PNG list in the plan. Push the commit to a new branch:
+   `git push origin HEAD:refs/heads/ci/NN-MM`
+2. Start **Update visual baselines** on that branch, always with `--ref`
+   (`gh` starts on `main` without it, and the browser dialog preselects `main`):
+   `gh workflow run visual-baselines.yml --ref ci/NN-MM -f update_mode=changed`
+   `changed` rewrites only the pictures that differ; `all` regenerates every
+   one.
+3. Download the artifact into the snapshot folder. `-D` extracts its contents
+   (the route folders `home/`, `photos/`, `region/`, ...) without a wrapper
+   folder:
+
+   ```bash
+   gh run list --workflow visual-baselines.yml --branch ci/NN-MM --limit 1   # note the run id; gh run watch <id> to follow it
+   gh run download <id> -n visual-baselines -D e2e/visual/routes.spec.ts-snapshots
+   ```
+
+   If `gh run download` refuses to overwrite existing files, download to a temp
+   folder and copy only the changed PNGs into place. After a download in the
+   browser, Windows "Extract all" adds a folder named after the zip
+   (`visual-baselines/`); do not keep it.
+4. Tim reviews `git status --short e2e/visual` against the plan's expected list
+   and opens the changed PNGs. The workflow uploads the whole
+   `routes.spec.ts-snapshots/` folder, so a stray subfolder committed there comes
+   back in the artifact; look for anything outside the list.
+5. Tim commits the PNGs by hand, nobody else does:
+   `git add e2e/visual && git commit`
+6. Push that commit to the next branch letter and compare it:
+   `git push origin HEAD:refs/heads/ci/NN-MMb`
+   `gh workflow run full-suite.yml --ref ci/NN-MMb -f part=visual`
+   `node scripts/ci/check-visual-run.mjs --sha SHA --wait 30`
+7. Verify the changed set of the PNG commit, for example
+   `node scripts/ci/check-snapshot-commit.mjs --sha SHA --some --allow photos`
    (repeat `--allow` per folder; the 18-20 viewer re-baseline is
    `--allow photo --allow lightbox`; add `--allow-deletions` only when the plan
    deletes PNGs, as 18-28 does for the retired `photos-grid` and
-   `photos-carousel` folders with `--allow photos --allow-deletions`), and the green CI
-   run with `node scripts/ci/check-visual-run.mjs --sha <HEAD> --wait 30`.
-
-### With the GitHub CLI (optional, replaces steps 3-4)
-
-The browser dialog defaults to `main` and Windows "Extract all" adds a wrapper
-folder; both went wrong once in 07-04. `gh` avoids both, because `--ref` is
-explicit and `-D` extracts the artifact's contents with no wrapper:
-
-```bash
-gh workflow run visual-baselines.yml --ref ci/07-NN -f suite=visual -f update_mode=changed
-gh run list --workflow visual-baselines.yml --branch ci/07-NN --limit 1   # note the run id; gh run watch <id> to follow it
-gh run download <id> -n visual-baselines -D e2e/visual/routes.spec.ts-snapshots
-```
-
-If `gh run download` refuses to overwrite existing files, download to a temp
-folder and copy only the changed PNGs into place. The workflow uploads the
-whole `routes.spec.ts-snapshots/` folder, so a stray subfolder committed there
-comes back in the artifact; check `git status --short e2e/visual` for anything
-outside the expected list.
+   `photos-carousel` folders with `--allow photos --allow-deletions`).
 
 ## Running locally
 
