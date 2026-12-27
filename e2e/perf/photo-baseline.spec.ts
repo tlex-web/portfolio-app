@@ -20,8 +20,9 @@ import { regionPhotoViews } from '@/lib/regions';
  *   - the film-scan photo page (the one Zermatt photo with a film line),
  * and records the last `largest-contentful-paint` entry of each; the medians
  * over the runs are `regionLcpMs`, `loopRegionLcpMs` and `photoLcpMs`.
- * `loopRegionLcpFile` names the Saalfelden LCP element's file, so the log line
- * shows which image the number belongs to.
+ * `loopRegionLcpFile` and `photoLcpFile` name the LCP element's file on the
+ * Saalfelden and the photo page, so the log line shows which image each number
+ * belongs to. `runId` is the GitHub Actions run the numbers come from.
  *
  * On demand only, through the `perf` project, never in the functional or
  * visual runs. 18-29's declared dispatch ("Update visual baselines", suite
@@ -59,6 +60,7 @@ interface Sample {
   loopRegionLcpMs: number;
   loopRegionLcpFile: string;
   photoLcpMs: number;
+  photoLcpFile: string;
 }
 
 interface Lcp {
@@ -134,6 +136,7 @@ test('region and photo page mobile LCP (record-only)', async ({ browser }, testI
       loopRegionLcpMs: loopRegion.ms,
       loopRegionLcpFile: loopRegion.file,
       photoLcpMs: photo.ms,
+      photoLcpFile: photo.file,
     });
   }
 
@@ -165,11 +168,13 @@ test('region and photo page mobile LCP (record-only)', async ({ browser }, testI
     // One name when every run agrees; the distinct names joined with '+' if not.
     loopRegionLcpFile: [...new Set(samples.map((s) => s.loopRegionLcpFile))].join('+'),
     photoLcpMs: median(samples.map((s) => s.photoLcpMs)),
+    photoLcpFile: [...new Set(samples.map((s) => s.photoLcpFile))].join('+'),
     runs: RUNS,
     samples,
     pages: { region: REGION_PATH, loopRegion: LOOP_REGION_PATH, photo: photoPath },
     profile: PROFILE,
     commit: process.env.GITHUB_SHA ?? 'local',
+    runId: process.env.GITHUB_RUN_ID ?? 'local',
     playwrightVersion,
     browserVersion: browser.version(),
     containerTag: process.env.PW_CONTAINER_TAG ?? 'local',
@@ -189,7 +194,7 @@ test('region and photo page mobile LCP (record-only)', async ({ browser }, testI
   console.log(
     `PHOTO-LCP: region ${result.regionLcpMs.toFixed(0)} ms, ` +
       `saalfelden ${result.loopRegionLcpMs.toFixed(0)} ms [${result.loopRegionLcpFile}], ` +
-      `photo ${result.photoLcpMs.toFixed(0)} ms ` +
+      `photo ${result.photoLcpMs.toFixed(0)} ms [${result.photoLcpFile}] ` +
       `(median of ${RUNS}; ${REGION_PATH}, ${LOOP_REGION_PATH}, ${photoPath}) -> ${out}`
   );
 });
