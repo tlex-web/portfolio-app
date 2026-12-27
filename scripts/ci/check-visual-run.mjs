@@ -103,6 +103,14 @@ export function rememberSkipped(fetchJobs, job) {
   };
 }
 
+/** The MISSING line. The start command fits only this job of this workflow, so other calls go without it. */
+export function missingLine({ workflow, job, sha }) {
+  const line = `MISSING no "${job}" job ran in ${workflow} for ${sha}`;
+  return workflow === 'full-suite.yml' && job === 'Visual Regression'
+    ? `${line}; start it with: gh workflow run full-suite.yml --ref BRANCH -f part=visual`
+    : line;
+}
+
 function parseArgs(argv) {
   const args = { sha: null, job: 'Visual Regression', workflow: 'full-suite.yml', wait: 0 };
   const valued = { '--sha': 'sha', '--job': 'job', '--workflow': 'workflow', '--wait': 'wait' };
@@ -195,11 +203,7 @@ async function main() {
     if (Date.now() + POLL_MS > deadline) {
       if (error) console.log(`ERROR ${error}`);
       else if (result.outcome === 'pending') console.log(`PENDING ${result.run.html_url}`);
-      else {
-        console.log(
-          `MISSING no "${args.job}" job ran in ${args.workflow} for ${sha}; start it with: gh workflow run full-suite.yml --ref BRANCH -f part=visual`,
-        );
-      }
+      else console.log(missingLine({ ...args, sha }));
       process.exit(2);
     }
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));

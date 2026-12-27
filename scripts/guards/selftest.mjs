@@ -36,7 +36,7 @@ import crypto from 'crypto';
 import { createRequire } from 'module';
 import proj4 from 'proj4';
 import sharp from 'sharp';
-import { evaluate, rememberSkipped, runsOf } from '../ci/check-visual-run.mjs';
+import { evaluate, missingLine, rememberSkipped, runsOf } from '../ci/check-visual-run.mjs';
 import { evaluateSnapshotChanges, snapshotDiffArgs } from '../ci/check-snapshot-commit.mjs';
 import { DOCS_ONLY_FILES, classify } from '../ci/classify-changes.mjs';
 import { evaluate as evaluateClientJs, walk as walkClientJs } from '../ci/check-client-js.mjs';
@@ -3177,6 +3177,18 @@ const cases = [
       return (
         expectEqual('outcomes', outcomes.join(','), 'pending,pending,pending,pending') ??
         expectEqual('runs asked about', asked.join(','), '202,201,201,202,201,201')
+      );
+    },
+  },
+  {
+    name: 'visual-run: MISSING names the start command only for Visual Regression in full-suite.yml (21 IN-01)',
+    fn: () => {
+      const line = (over) => missingLine({ ...VISUAL_JOB, sha: 'abc', ...over });
+      const plain = (job, workflow) => `MISSING no "${job}" job ran in ${workflow} for abc`;
+      return (
+        expectEqual('default', line(), `${plain('Visual Regression', 'full-suite.yml')}; start it with: gh workflow run full-suite.yml --ref BRANCH -f part=visual`) ??
+        expectEqual('--workflow ci.yml', line({ workflow: 'ci.yml' }), plain('Visual Regression', 'ci.yml')) ??
+        expectEqual('--job', line({ job: 'Performance Budgets' }), plain('Performance Budgets', 'full-suite.yml'))
       );
     },
   },
