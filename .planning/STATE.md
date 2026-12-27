@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 20
 current_phase_name: Toolchain & Baselines
 status: executing
-stopped_at: Completed 20-03-PLAN.md
-last_updated: "2026-12-27T00:06:16.458Z"
+stopped_at: Completed 20-04-PLAN.md
+last_updated: "2026-12-27T00:26:57.952Z"
 last_activity: 2026-12-26
 last_activity_desc: Phase 20 execution started
-state_head: 4bbdd34cc878050ec465f533eeceea2cd02f7641
+state_head: c99991cd9b7467aa8f07906ce2511b3141ff4543
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 10
-  completed_plans: 3
-  percent: 5
+  completed_plans: 4
+  percent: 7
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-26)
 ## Current Position
 
 Phase: 20 (Toolchain & Baselines) — EXECUTING
-Plan: 4 of 10
+Plan: 5 of 10
 Status: In progress
 Last activity: 2026-12-26 — Phase 20 execution started
 
-Progress: [█░░░░░░░░░] 5%
+Progress: [█░░░░░░░░░] 7%
 
 ## Performance Metrics
 
@@ -48,6 +48,7 @@ Progress: [█░░░░░░░░░] 5%
 | Phase 20 P01 | 28 min | 2 tasks | 2 files |
 | Phase 20 P02 | 45 min | 3 tasks | 6 files |
 | Phase 20 P03 | 69 min | 2 tasks | 71 files |
+| Phase 20 P04 | 19 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -67,6 +68,7 @@ Recent decisions affecting current work:
 - [Phase 20]: 20-02: Playwright is 1.66.1 in one commit (4d3d69e) with its four container tags and the floor; no test expectation had to change locally
 - [Phase 20]: 20-03: Tim accepted all 70 changed baselines on 2026-12-27 ("yes") and committed them as fee6069; Chromium 161 draws letters differently, and in two pictures the altitude rail's tick marks also move one pixel. CI run 52026537864 on ci/20-03b proves them
 - [Phase 20]: 20-03: one of the three approved dispatches is used (visual, run 52024456268); the two perf dispatches are left for 20-08 and 20-09
+- [Phase 20]: 20-04: no test keeps the @firefox-43967 tag; all five pass in Firefox on Playwright 1.66.1 (CI run 52029448510 on ci/20-04, 712 Firefox tests), and FIREFOX_ONLY_TAGS and FIREFOX_INVERT are gone
 
 ### Pending Todos
 
@@ -135,8 +137,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T00:06:16.423Z
-Stopped at: Completed 20-03-PLAN.md
+Last session: 2026-12-27T00:26:57.916Z
+Stopped at: Completed 20-04-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
