@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 1
+open_count: 0
 waived_count: 2
-fixed_count: 5
+fixed_count: 6
 total_count: 8
-last_updated: 2026-12-27T18:39:57.280Z
+last_updated: 2026-12-27T19:12:38.072Z
 ---
 
 # Broken Windows Ledger
@@ -22,7 +22,7 @@ last_updated: 2026-12-27T18:39:57.280Z
 | 5 | 11 | stub | components/projects/DemoTerminal.tsx |  | No D-04 risk badge in the terminal body and no grade sentence in the sr-only text yet; 11-03 adds both | waived | void: D-04 retired by D-24; the D-26 note line replaces the badge (11-03) | 2026-11-01T15:23:59.895Z | 2026-11-01T20:27:49.330Z |
 | 6 | 11 | stub | components/projects/CaseStudy.tsx |  | CaseStudy slots problem, pipeline, safety/privacy, metrics, stack, next-steps return null until 11-11 and 11-13 add renderers (data already complete) | fixed |  | 2026-11-01T21:13:56.063Z | 2026-11-01T22:25:38.526Z |
 | 7 | 11 | stub | components/projects/sections/Demo.tsx |  | Demo returns null for coin-flip until its clip and renderer land in 11-15/11-16 | fixed |  | 2026-11-01T21:13:56.571Z | 2026-11-02T02:24:34.868Z |
-| 8 | 21 | unrun-verify | e2e/not-found.spec.ts |  | 21-08 Task 2: the three-engine run of the known-slug test ran in Chromium only; firefox-1589 and webkit-2413 of Playwright 1.66.1 are not installed on this machine. 21-09 Task 1 runs all three engines in CI | open |  | 2026-12-27T18:39:57.280Z |  |
+| 8 | 21 | unrun-verify | e2e/not-found.spec.ts |  | 21-08 Task 2: the three-engine run of the known-slug test ran in Chromium only; firefox-1589 and webkit-2413 of Playwright 1.66.1 are not installed on this machine. 21-09 Task 1 runs all three engines in CI | fixed |  | 2026-12-27T18:39:57.280Z | 2026-12-27T19:12:38.072Z |
 
 ````json
 [
@@ -124,10 +124,10 @@ last_updated: 2026-12-27T18:39:57.280Z
     "file": "e2e/not-found.spec.ts",
     "line": null,
     "description": "21-08 Task 2: the three-engine run of the known-slug test ran in Chromium only; firefox-1589 and webkit-2413 of Playwright 1.66.1 are not installed on this machine. 21-09 Task 1 runs all three engines in CI",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-12-27T18:39:57.280Z",
-    "resolved_at": null,
+    "resolved_at": "2026-12-27T19:12:38.072Z",
     "milestone": "v2.2"
   }
 ]
