@@ -70,7 +70,7 @@ Full details: [milestones/v2.1-ROADMAP.md](milestones/v2.1-ROADMAP.md)
 
 **Execution order:** 20 → 21 → 22 → 23 → 24 → 25, one at a time. Phase 20 upgrades the toolchain and fixes the measuring points while every push still runs the full three-engine CI with visual regression. Phase 21 cuts CI and merges alone. It closes only after two observations on `main`: Vercel holding production on its merge commit until that commit's own `CI OK`, and the first hand-started full-suite run. Phase 22 adds the view-transition name registry and the thumbnail grid that Phases 23 and 24 reuse. Phase 24 needs only Phase 22 and could run before Phase 23 if Tim prefers. Phase 25 is last and waits for 2027-01-19, when 30 days of traffic exist for the transfer re-projection. If Phase 24 closes earlier, Phase 25 waits and nothing else is blocked.
 
-- [ ] **Phase 20: Toolchain & Baselines** - `main`'s Dependabot updates and Playwright 1.66 proven under the full three-engine CI, dev-only advisories fixed, a committed client-JS cap and a photo-page LCP budget, plus the meta description, `THREE.Clock` and real-Safari leftovers
+- [x] **Phase 20: Toolchain & Baselines** - `main`'s Dependabot updates and Playwright 1.66 proven under the full three-engine CI, dev-only advisories fixed, a committed client-JS cap and a photo-page LCP budget, plus the meta description, `THREE.Clock` and real-Safari leftovers (completed 2026-12-27)
 - [ ] **Phase 21: Slim CI & CI Policy** - Basics plus a Chromium smoke suite on every pull request and `main` push in about 5 minutes, the full suite on demand, a stricter `CI OK` guard and audit gate, monthly grouped Dependabot, and the CodeQL, limit-probe and `ci/*` branch leftovers
 - [ ] **Phase 22: Region Page Refinements** - The Pause control on the first screen, a sticky mini plate, a contact-sheet grid toggle and tag filters that appear only when useful, all server-first
 - [ ] **Phase 23: Lightbox, Enquiry & Rights** - "Ask about this photo", an image-rights page with `license` in every photo's JSON-LD, and a lightbox thumbnail index for large regions
@@ -90,7 +90,7 @@ Full details: [milestones/v2.1-ROADMAP.md](milestones/v2.1-ROADMAP.md)
   3. `npm audit` lists no development-only advisory that has an update or override available, and each one left is recorded with a reason.
   4. A committed script measures client JS against a new base and cap with a per-feature allowance, and a build over the cap fails CI. The photo page has an LCP budget (median of five runs on the on-demand perf profile) that the full suite enforces.
   5. The Home and default meta descriptions describe the Alps-wide album, not only "the Matterhorn region". The R3F `THREE.Clock` warning is gone after the upgrades or kept with a recorded reason, and the real-Safari Tab check in `WINDOWS.md` is run, or retired with Tim's recorded reason.
-**Plans**: 10/10 plans executed in 10 waves (serial: one worktree, one lockfile, and D-03's fixed order)
+**Plans**: 10/10 plans complete in 10 waves (serial: one worktree, one lockfile, and D-03's fixed order)
 
 Plans:
 **Wave 1**
@@ -267,7 +267,7 @@ Plans:
 | 18. Immersive Survey Layout | v2.1 | 29/29 | Complete | 2026-11-26 |
 | 19. Drone Loops | v2.1 | 8/8 | Complete | 2026-12-19 |
 | 19.1. Close gap: GUARD-08 — remove the skip relay | v2.1 | 2/2 | Complete | 2026-12-20 |
-| 20. Toolchain & Baselines | v2.2 | 10/10 | In Progress | - |
+| 20. Toolchain & Baselines | v2.2 | 10/10 | Complete    | 2026-12-27 |
 | 21. Slim CI & CI Policy | v2.2 | 0/TBD | Not started | - |
 | 22. Region Page Refinements | v2.2 | 0/TBD | Not started | - |
 | 23. Lightbox, Enquiry & Rights | v2.2 | 0/TBD | Not started | - |

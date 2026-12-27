@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 milestone: v2.2
 milestone_name: Survey Refinements
-current_phase: 20
-current_phase_name: Toolchain & Baselines
-status: verifying
-stopped_at: "Paused after 20-VERIFICATION (human_needed): ask Tim to confirm, then close Phase 20 and push to #175"
-last_updated: "2026-12-27T03:28:43.954Z"
-last_activity: 2026-12-26
-last_activity_desc: Phase 20 execution started
-state_head: c806f11cd84ce950c37895043169153ddf395c1c
+current_phase: 21
+current_phase_name: Slim CI & CI Policy
+status: planning
+stopped_at: "Phase 20 closed after Tim's \"pass\"; #175 waits for its checks and his merge, then discuss Phase 21"
+last_updated: "2026-12-27T10:04:27.110Z"
+last_activity: 2026-12-27
+last_activity_desc: Phase 20 complete, transitioned to Phase 21
+state_head: 38766d3efa1312ae6719d50378635c25131dd91e
 progress:
   total_phases: 6
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 10
   completed_plans: 10
   percent: 17
@@ -22,17 +22,17 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-26)
+See: .planning/PROJECT.md (updated 2026-12-27)
 
 **Core value:** A portfolio that is visually memorable and distinctive (not another generic Tailwind site) while being stable and well-maintained under the hood.
-**Current focus:** Phase 20 — Toolchain & Baselines
+**Current focus:** Phase 21 — Slim CI & CI Policy, once pull request #175 (Phase 20) is on `main`
 
 ## Current Position
 
-Phase: 20 (Toolchain & Baselines) — EXECUTING
-Plan: 10 of 10
-Status: Phase complete — ready for verification
-Last activity: 2026-12-26 — Phase 20 execution started
+Phase: 21 — Slim CI & CI Policy
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-27 — Phase 20 complete, transitioned to Phase 21
 
 Progress: [██░░░░░░░░] 17%
 
@@ -91,6 +91,7 @@ Recent decisions affecting current work:
 - [Phase 20]: 20-10: Tim merged #170 as 67b5962 and allowed the phase branch, its draft pull request, later commits of this phase and re-runs of flaky or runner failures ("yes", 2026-12-27)
 - [Phase 20]: 20-10: draft pull request #175 is open to main with all 16 checks green on 0dac823; Tim merges it with a merge commit, which deploys to production
 - [Phase 20]: 20-10: the known-good heavy baseline before the CI cut is CI run 52044682777 on 411cae4 (chromium 804, firefox 712, webkit 710, Visual Regression PASS) (D-35)
+- [Phase 20]: UAT: Tim confirmed the four facts and accepted the two conclusions of 20-VERIFICATION.md ("pass", 2026-12-27), so the report is `passed` and the phase is closed
 
 ### Pending Todos
 
@@ -160,12 +161,13 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T03:28:43.864Z
-Stopped at: Paused after 20-VERIFICATION (human_needed): ask Tim to confirm, then close Phase 20 and push to #175
+Last session: 2026-12-27T10:04:27.022Z
+Stopped at: Phase 20 closed after Tim's "pass"; #175 waits for its checks and his merge, then discuss Phase 21
 Resume file: None
 
 ## Operator Next Steps
 
 - Tim: look at the Upstash database behind the contact form's limiter (see Blockers/Concerns)
-- Tim: after Phase 20 is verified, mark pull request #175 ready and merge it with a merge commit; it deploys to production
+- Tim: Phase 20 is verified; once the checks of its last push are green, mark pull request #175 ready and merge it with a merge commit; it deploys to production
+- Then `/gsd-discuss-phase 21`, on a branch cut from `main` after that merge
 - After the Phase 20 pull request is merged, check that Dependabot has closed #173 (Playwright 1.66.1) by itself. If it is still open a day later, Tim closes it (20-CONTEXT D-09)
