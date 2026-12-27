@@ -44,11 +44,20 @@ const prod = !!process.env.CI || !!process.env.PW_PROD;
  * Local opt-in for per-task checks (12-VALIDATION "Execution notes"): with
  * PW_PROD=1 PW_REUSE=1, Playwright uses the production server already
  * answering on port 3000 (started from `npm run build` then `npm run start`)
- * and builds only when none answers. Ignored whenever CI is set, so CI, the full
- * suite and the visual-baseline workflow always build fresh; a reused run never
- * writes a snapshot (the server may be serving an older build).
+ * and builds only when none answers. Ignored whenever CI is set, so a CI run
+ * never tests a server it did not start itself; a reused run never writes a
+ * snapshot (the server may be serving an older build).
  */
 const reuse = !process.env.CI && !!process.env.PW_REUSE;
+
+/**
+ * The CI smoke job sets PW_PREBUILT=1, because it built the app in an earlier
+ * step: the web server then only starts that build (D-11). Counts only while CI
+ * is set. The full suite and the visual-baseline workflow leave it unset and
+ * build for themselves. A second build in the same checkout would fail in
+ * `prebuild`, and a start without a build fails too, so a wrong value never passes.
+ */
+const prebuilt = !!process.env.CI && process.env.PW_PREBUILT === '1';
 
 /**
  * @prod-only tests need a production build (the service worker registers only
@@ -115,6 +124,18 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], serviceWorkers: 'block' },
     },
 
+    // The smoke suite (CI-03): the tests with the details tag `{ tag: '@smoke' }`,
+    // run in Chromium for every code change. The full suite runs the same tests.
+    // The pattern keeps its at sign, because Playwright also matches it against the
+    // project name.
+    {
+      name: 'smoke',
+      testIgnore: [VISUAL, PERF],
+      grep: /@smoke/,
+      grepInvert: CHROMIUM_INVERT,
+      use: { ...devices['Desktop Chrome'], serviceWorkers: 'block' },
+    },
+
     {
       name: 'firefox',
       testIgnore: [VISUAL, PERF],
@@ -159,14 +180,20 @@ export default defineConfig({
       retries: 0,
       use: { ...devices['Desktop Chrome'], serviceWorkers: 'block' },
     },
+
+    // For listings only, never for a run: test-count.mjs sets PW_LIST_ALL. Playwright
+    // leaves a test that every project excludes out of its listing, so this project
+    // has no filter and makes such a test show up (D-07).
+    ...(process.env.PW_LIST_ALL ? [{ name: 'every-test' }] : []),
   ],
 
   /* Run a server before starting the tests.
    * Production build in CI (and with PW_PROD) to avoid HMR WebSocket
    * connections that prevent 'networkidle' from ever resolving, and so that
-   * screenshots match what ships. Dev server otherwise. */
+   * screenshots match what ships; with PW_PREBUILT the build is already there.
+   * Dev server otherwise. */
   webServer: {
-    command: prod ? 'npm run build && npm run start' : 'npm run dev',
+    command: prebuilt ? 'npm run start' : prod ? 'npm run build && npm run start' : 'npm run dev',
     url: 'http://localhost:3000',
     reuseExistingServer: !prod || reuse,
     timeout: prod ? 240000 : 120000, // 4 min for build+start, 2 min for dev

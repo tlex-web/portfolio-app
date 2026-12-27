@@ -129,7 +129,7 @@ test.describe('Audit: every route at 375, 768 and 1440 (D-20)', () => {
   const paths = [...ROUTES.map(([path]) => path), NOT_FOUND];
 
   for (const path of paths) {
-    test(`${path}: axe, CLS, links, images, CSP, console`, async ({
+    test(`${path}: axe, CLS, links, images, CSP, console`, { tag: '@smoke' }, async ({
       page,
       request,
       browserName,
@@ -183,7 +183,7 @@ test.describe('Audit: every route at 375, 768 and 1440 (D-20)', () => {
  * Its timeout scales with the list (AUDIT_SWEEP_PAGE_MS).
  */
 test.describe('Audit: every sitemap page (VERIFY-05)', () => {
-  test('every sitemap page once in Chromium @chromium-only', async ({
+  test('every sitemap page once in Chromium @chromium-only', { tag: '@smoke' }, async ({
     page,
     request,
     browserName,
@@ -239,7 +239,7 @@ test.describe('Audit: interactive states (D-21)', () => {
     return dialog;
   }
 
-  test('state "lightbox, hotspots on" /photos/regions/zermatt @1440', async ({
+  test('state "lightbox, hotspots on" /photos/regions/zermatt @1440', { tag: '@smoke' }, async ({
     page,
     request,
     browserName,
@@ -395,7 +395,11 @@ test.describe('Audit: interactive states (D-21)', () => {
     await waitForHydration(page.getByRole('button', { name: /Send Message/i }));
   }
 
-  test('state "contact error summary" /contact @1440', async ({ page, request, browserName }) => {
+  test('state "contact error summary" /contact @1440', { tag: '@smoke' }, async ({
+    page,
+    request,
+    browserName,
+  }) => {
     await installAuditProbes(page);
     const failures = collectFailures(page);
     await openContact(page);
@@ -453,7 +457,11 @@ test.describe('Audit: interactive states (D-21)', () => {
     );
   });
 
-  test('state "reduced-motion Home" / @1440', async ({ page, request, browserName }) => {
+  test('state "reduced-motion Home" / @1440', { tag: '@smoke' }, async ({
+    page,
+    request,
+    browserName,
+  }) => {
     await installAuditProbes(page);
     const failures = collectFailures(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
