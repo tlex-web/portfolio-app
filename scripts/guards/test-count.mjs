@@ -9,6 +9,8 @@
  *   - Playwright: `playwright test --list --reporter=json`, counted as the
  *     number of unique `file + title path` keys, so a spec that runs in N
  *     projects counts once
+ *     The listing always runs as CI's does (CI=1), so the count is the same on
+ *     every machine.
  *
  * Fails (exit 1, one line per failure) when:
  *   - jest + e2e < baseline total ("rewrite tests, never delete")
@@ -102,6 +104,9 @@ function loadPlaywrightList(args) {
   try {
     const stdout = execSync('npx playwright test --list --reporter=json', {
       cwd: args.root,
+      // Without CI the config drops the 11 @prod-only tests from the listing,
+      // so a local --update would record too few.
+      env: { ...process.env, CI: '1' },
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'pipe'],
