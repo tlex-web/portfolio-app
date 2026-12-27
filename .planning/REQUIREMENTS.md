@@ -20,8 +20,8 @@ Requirements for milestone v2.2 Survey Refinements. Each maps to exactly one roa
 
 ### Repo Safety
 
-- [ ] **GUARD-11**: The `CI OK` guard enforces the new pipeline: `ci.yml` starts only on `push` and `pull_request` (no manual start), no `concurrency` setting can cancel a run on `main`, and no other workflow reports `CI OK`; every new rule has selftest cases
-- [ ] **GUARD-12**: Every failure message of `check-ci-gate.mjs` has a selftest case (closes 19.1 WR-05)
+- [x] **GUARD-11**: The `CI OK` guard enforces the new pipeline: `ci.yml` starts only on `push` and `pull_request` (no manual start), no `concurrency` setting can cancel a run on `main`, and no other workflow reports `CI OK`; every new rule has selftest cases
+- [x] **GUARD-12**: Every failure message of `check-ci-gate.mjs` has a selftest case (closes 19.1 WR-05)
 
 ### Toolchain & Budgets
 
@@ -118,8 +118,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CI-06 | Phase 21 | Pending |
 | CI-07 | Phase 21 | Pending |
 | CI-08 | Phase 21 | Pending |
-| GUARD-11 | Phase 21 | Pending |
-| GUARD-12 | Phase 21 | Pending |
+| GUARD-11 | Phase 21 | Complete |
+| GUARD-12 | Phase 21 | Complete |
 | DEPS-07 | Phase 20 | Complete |
 | DEPS-08 | Phase 20 | Complete |
 | DEPS-09 | Phase 20 | Complete |
