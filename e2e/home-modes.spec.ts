@@ -324,7 +324,9 @@ test.describe('Home modes (HOME-02, HOME-07, HOME-08)', () => {
     await expectCompleteHome(page);
   });
 
-  test('reduced motion is the compact final state with no canvas', async ({ page }) => {
+  test('reduced motion is the compact final state with no canvas', { tag: '@smoke' }, async ({
+    page,
+  }) => {
     await reduceMotion(page);
     await page.goto('/');
 

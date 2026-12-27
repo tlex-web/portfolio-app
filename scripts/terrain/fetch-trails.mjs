@@ -111,7 +111,20 @@ function fail(msg) {
 }
 
 const round1 = (v) => Math.round(v * 10) / 10;
-const stripTags = (s) => s.replace(/<[^>]+>/g, '');
+/**
+ * A label without its tags. Repeats until nothing changes, so no tag can be left
+ * whatever the pattern (CodeQL js/incomplete-multi-character-sanitization). With
+ * this pattern the first pass already removes them all.
+ */
+function stripTags(s) {
+  let text = s;
+  let before;
+  do {
+    before = text;
+    text = text.replace(/<[^>]+>/g, '');
+  } while (text !== before);
+  return text;
+}
 
 /** Step 1: one named place -> LV95 via the SearchServer. */
 async function locate({ name, search, pick }) {

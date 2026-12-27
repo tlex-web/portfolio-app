@@ -17,10 +17,14 @@
  *   - check(output): optional, runs after the spawn with its combined stdout+stderr; returns an error string or null
  *
  * Usage:
- *   node scripts/guards/selftest.mjs
- *   (Runs from `npm run lint` via `npm run guard:selftest`)
+ *   node scripts/guards/selftest.mjs [--only <text>]
+ *   (Runs from `npm run lint` via `npm run guard:selftest`, always without --only)
  *
- * Exit code 1 if any case's result differs from its expectation.
+ *   --only  run only the cases whose name starts with <text>, for example
+ *           "client-js:"; the last line names the filter
+ *
+ * Exit code 1 if any case's result differs from its expectation, or if no case
+ * matches --only.
  */
 
 import { spawnSync } from 'child_process';
@@ -32,10 +36,17 @@ import crypto from 'crypto';
 import { createRequire } from 'module';
 import proj4 from 'proj4';
 import sharp from 'sharp';
-import { evaluate, pickRun } from '../ci/check-visual-run.mjs';
+import { evaluate, missingLine, rememberSkipped, runsOf } from '../ci/check-visual-run.mjs';
 import { evaluateSnapshotChanges, snapshotDiffArgs } from '../ci/check-snapshot-commit.mjs';
 import { DOCS_ONLY_FILES, classify } from '../ci/classify-changes.mjs';
 import { evaluate as evaluateClientJs, walk as walkClientJs } from '../ci/check-client-js.mjs';
+import {
+  MAX_EXCEPTION_DAYS,
+  evaluate as evaluateAudit,
+  main as runAuditGate,
+  readReport,
+  unexplained,
+} from '../ci/audit-gate.mjs';
 import { boxes, checkMp4 } from './lib/mp4-boxes.mjs';
 import { extractRunBlock, runStep } from './lib/workflow-shell.mjs';
 import { LEGACY_DEAD_FILES, assertNoImporters, isLegacyDeadFile } from './lib/legacy-dead-files.mjs';
@@ -54,8 +65,10 @@ const PALETTE = path.join(here, 'check-palette.mjs');
 const CONTRAST = path.join(here, 'check-contrast.mjs');
 const IDENTITY = path.join(here, 'check-identity.mjs');
 const SERVED = path.join(here, 'check-served-images.mjs');
-const CI_GATE = path.join(here, 'check-ci-gate.mjs');
+// GUARD_SELFTEST_CI_GATE points the ci-gate cases at a mutated copy of the guard, to prove they can fail (GUARD-12).
+const CI_GATE = process.env.GUARD_SELFTEST_CI_GATE ?? path.join(here, 'check-ci-gate.mjs');
 const CLIENT_JS = path.join(repoRoot, 'scripts', 'ci', 'check-client-js.mjs');
+const AUDIT_GATE = path.join(repoRoot, 'scripts', 'ci', 'audit-gate.mjs');
 const cig = (name) => path.join(fixtures, 'ci-gate', name);
 const con = (name) => path.join(fixtures, 'contrast', name);
 const idf = (name) => path.join(fixtures, 'identity', name);
@@ -143,19 +156,29 @@ const tc = (...parts) => path.join(fixtures, 'test-count', ...parts);
 const pal = (...parts) => path.join(fixtures, 'palette', ...parts);
 const sc = (...parts) => path.join(fixtures, 'same-classnames', ...parts);
 const tap = process.argv.includes('--tap');
+const onlyAt = process.argv.indexOf('--only');
+/** The --only text, or null for every case. */
+const only = onlyAt === -1 ? null : process.argv[onlyAt + 1];
+if (only === undefined || only === '' || only?.startsWith('--')) {
+  console.error('selftest: --only needs a value');
+  process.exit(1);
+}
 
 // scripts/ci/ci-ok.jq: the CI OK verdict over toJSON(needs) (GUARD-07, GUARD-08)
 const CI_OK_JQ = path.join(repoRoot, 'scripts', 'ci', 'ci-ok.jq');
-const CI_JOBS = ['lint-and-typecheck', 'unit-tests', 'e2e-tests', 'visual-regression', 'build', 'dependency-review', 'security-audit'];
+const CI_JOBS = ['lint-and-typecheck', 'unit-tests', 'build-and-smoke', 'dependency-review', 'security-audit'];
 /** The jobs a docs-only diff skips (D-08); dependency-review is not one of them. */
 const HEAVY_JOBS = CI_JOBS.filter((id) => id !== 'dependency-review');
 /**
  * A `needs` object for ci.yml: the `changes` job (result "success", output
  * docs_only `docsOnly`; null gives it no outputs, as a failed job has) plus
- * the seven jobs, every result "success" unless overridden. An override
- * `changes: null` leaves the `changes` entry out.
+ * the five jobs, every result "success" unless overridden. An override
+ * `changes: null` leaves the `changes` entry out. One for an unknown id throws,
+ * because it would change nothing and the case would test "all success".
  */
 const needsOf = (overrides = {}, docsOnly = 'false') => {
+  const unknown = Object.keys(overrides).filter((id) => id !== 'changes' && !CI_JOBS.includes(id));
+  if (unknown.length > 0) throw new Error(`needsOf: no ci.yml job with the id ${unknown.join(', ')}`);
   const needs = {};
   if (overrides.changes !== null) {
     needs.changes = { result: overrides.changes ?? 'success', outputs: docsOnly === null ? {} : { docs_only: docsOnly } };
@@ -178,9 +201,27 @@ function ciOkCase(event, needs, expectExit) {
 
 // check-visual-run.mjs: CI API responses captured as fixtures (no network here)
 const vr = (name) => JSON.parse(fs.readFileSync(path.join(fixtures, 'visual-run', name), 'utf-8'));
-const VISUAL_JOB = { workflow: 'CI', job: 'Visual Regression' };
+const VISUAL_JOB = { workflow: 'full-suite.yml', job: 'Visual Regression' };
 const runs = vr('runs.json').workflow_runs;
 const runsCompleted = runs.map((r) => (r.id === 102 ? { ...r, status: 'completed', conclusion: 'success' } : r));
+/** Run 201 ran everything; the newer run 202 of the same commit ran one part and skipped the visual job. */
+const runsPartial = vr('runs-partial.json').workflow_runs;
+/** A `jobsOf` that answers from `files` (run id to jobs fixture) and notes in `asked` which runs it was asked about. */
+const jobsFrom = (files, asked = []) => async (run) => {
+  asked.push(run.id);
+  if (!(run.id in files)) throw new Error(`asked about run ${run.id}, which has no jobs here`);
+  return files[run.id] === null ? [] : vr(files[run.id]).jobs;
+};
+/** evaluate() on `list`: null when the outcome, the deciding run and the runs it asked about are as expected. */
+async function visualCase(list, files, outcome, runId, askedIds) {
+  const asked = [];
+  const result = await evaluate(list, jobsFrom(files, asked), VISUAL_JOB);
+  return (
+    expectEqual('outcome', result.outcome, outcome) ??
+    expectEqual('run id', result.run?.id ?? null, runId) ??
+    expectEqual('runs asked about', asked.join(','), askedIds.join(','))
+  );
+}
 /** Returns null when `actual` equals `expected`, else an error string. */
 const expectEqual = (label, actual, expected) =>
   actual === expected ? null : `${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`;
@@ -235,8 +276,8 @@ function classifyCase(paths, opts, expected) {
   return expectEqual(`${label}.docsOnly`, result.docsOnly, expected);
 }
 
-// app/globals.css vs DOCS_ONLY_FILES (13 WR-02): a diff of only those files skips build and visual
-// regression, so none may be a Tailwind source. The scan is Tailwind's own, set up the way
+// app/globals.css vs DOCS_ONLY_FILES (13 WR-02): a diff of only those files skips the build,
+// so none may be a Tailwind source. The scan is Tailwind's own, set up the way
 // @tailwindcss/postcss sets it up (its automatic root, **/* at the directory next build runs in,
 // plus the stylesheet's compiled @source entries), with the plugin's own node and oxide packages.
 const GLOBALS_CSS = path.join(repoRoot, 'app', 'globals.css');
@@ -259,14 +300,16 @@ async function docsOnlyTailwindSources(css) {
   return { scanned: DOCS_ONLY_FILES.filter((f) => files.includes(f)) };
 }
 
-// Workflow shell: the `changes` job's run block of the real ci.yml, run under a stub gh (GUARD-08, 13-VALIDATION G2).
-// GUARD_SELFTEST_WORKFLOW_DIR points the cases at a mutated copy of ci.yml, to prove they can fail.
+// Workflow shell: the `changes` job's run blocks of the real ci.yml, run under a stub gh (GUARD-08, 13-VALIDATION G2; the title step: D-25).
+// GUARD_SELFTEST_WORKFLOW_DIR points the cases (and the ci-gate cases on full-suite.yml) at mutated copies, to prove they can fail.
 const WORKFLOW_DIR = process.env.GUARD_SELFTEST_WORKFLOW_DIR ?? path.join(repoRoot, '.github', 'workflows');
 const CI_YML = path.join(WORKFLOW_DIR, 'ci.yml');
 const classifyBlock = () => extractRunBlock(CI_YML, { name: 'Classify the diff' });
 const REPO_SLUG = 'octo/site';
 const HEAD_SHA = '1234567890abcdef1234567890abcdef12345678';
 const BASE_SHA = 'abcdef1234567890abcdef1234567890abcdef12';
+/** What the classify step gets on a pull request. */
+const PULL_REQUEST_ENV = { GH_TOKEN: 'dummy', REPO: REPO_SLUG, EVENT: 'pull_request', REF: 'refs/pull/41/merge', BASE: BASE_SHA, HEAD: HEAD_SHA };
 const tail = (r) => `(exit ${r.status}; stdout ${JSON.stringify(r.stdout.trim())}; stderr ${JSON.stringify(r.stderr.trim())}; calls ${JSON.stringify(r.calls)})`;
 /** `${problemsOf(problems)} ${tail(r)}` when there are problems, else null. */
 const withTail = (problems, r) => (problems.length === 0 ? null : `${problems.join('; ')} ${tail(r)}`);
@@ -282,23 +325,52 @@ const firstProblem = (items, fn) => {
 
 /**
  * The classify step with a canned compare body (and, when given, a separate one for a
- * compare against main); null when it exits 0 with GITHUB_OUTPUT exactly docs_only=<expected>.
+ * compare against main); null when it exits 0 with GITHUB_OUTPUT exactly docs_only=<expected>
+ * (and, when given, with exactly the gh calls `calls` and the stdout `log`).
  */
-function changesCase(compare, expected, { env = {}, calls, compareMain } = {}) {
+function changesCase(compare, expected, { env = {}, calls, compareMain, log } = {}) {
   const r = runStep(classifyBlock(), {
     cwd: repoRoot,
     compare,
     compareMain,
-    env: { GH_TOKEN: 'dummy', REPO: REPO_SLUG, EVENT: 'pull_request', BASE: BASE_SHA, HEAD: HEAD_SHA, ...env },
+    env: { ...PULL_REQUEST_ENV, ...env },
   });
   const problems = [];
   if (r.status !== 0) problems.push(`expected exit 0, got ${r.status}`);
   if (r.output !== `docs_only=${expected}\n`) problems.push(`GITHUB_OUTPUT is ${JSON.stringify(r.output)}, expected docs_only=${expected}`);
   if (calls && JSON.stringify(r.calls) !== JSON.stringify(calls)) problems.push(`gh calls ${JSON.stringify(r.calls)}, expected ${JSON.stringify(calls)}`);
+  if (log !== undefined && r.stdout.replace(/\r/g, '') !== log) problems.push(`stdout is not ${JSON.stringify(log)}`);
   return withTail(problems, r);
 }
 const filesOf = (...names) => ({ files: names.map((filename) => (typeof filename === 'string' ? { filename } : filename)) });
 const manyDocs = (n) => filesOf(...Array.from({ length: n }, (_, i) => `.planning/phases/note-${i}.md`));
+
+const titleBlock = () => extractRunBlock(CI_YML, { name: 'No skip marker in the pull request title' });
+/** The one line the title step prints for a title with a marker, whatever the title says. */
+const TITLE_ERROR =
+  '::error::The pull request title holds a GitHub skip marker. The merge commit would carry it, so main would start no CI and production would wait. Edit the title and re-run this workflow.\n';
+/**
+ * The title step on a pull request body; null when it reads that pull request once and either exits 0
+ * without a word (`blocked` false) or fails with exactly TITLE_ERROR. Comparing the whole output
+ * proves that no part of a title is printed.
+ */
+function titleCase(pull, blocked) {
+  const r = runStep(titleBlock(), { pull, env: { GH_TOKEN: 'dummy', REPO: REPO_SLUG, PR: '41' } });
+  const problems = [];
+  if (blocked ? r.status === 0 : r.status !== 0) problems.push(`expected ${blocked ? 'a failure' : 'exit 0'}, got ${r.status}`);
+  if (r.stdout.replace(/\r/g, '') !== (blocked ? TITLE_ERROR : '')) problems.push(blocked ? 'stdout is not the one error line' : 'stdout is not empty');
+  if (r.stderr !== '') problems.push('stderr is not empty');
+  if (JSON.stringify(r.calls) !== JSON.stringify([`gh api repos/${REPO_SLUG}/pulls/41`])) problems.push('expected one call for the pull request');
+  return withTail(problems, r);
+}
+/** titleCase over several titles, naming the first one that fails. */
+const titlesCase = (titles, blocked) =>
+  firstProblem(titles, (title) => {
+    const error = titleCase({ title }, blocked);
+    return error && `title ${JSON.stringify(title)}: ${error}`;
+  });
+/** What GitHub reads as "start no run" (docs: Skipping workflow runs). */
+const SKIP_MARKERS = ['[skip ci]', '[ci skip]', '[no ci]', '[skip actions]', '[actions skip]', 'skip-checks:true', 'skip-checks: true'];
 
 const WORKFLOW_SHELL_CASES = [
   // changes / Classify the diff (G2)
@@ -326,12 +398,35 @@ const WORKFLOW_SHELL_CASES = [
       }),
   },
   {
-    name: 'workflow-shell changes: a push to main still compares the previous tip with HEAD',
+    // Vercel releases what a green CI OK on main covers, so no push there may skip the checks.
+    name: 'workflow-shell changes: a docs-only push to main runs every check, says so and makes no compare call (21 CR-01)',
     fn: () =>
-      changesCase(filesOf('README.md'), 'true', {
+      changesCase(filesOf('.planning/STATE.md'), 'false', {
         env: { EVENT: 'push', REF: 'refs/heads/main', BASE: BASE_SHA },
-        compareMain: filesOf('lib/site.ts'),
-        calls: [`gh api repos/${REPO_SLUG}/compare/${BASE_SHA}...${HEAD_SHA}`],
+        calls: [],
+        log: 'A push to main runs all checks.\n',
+      }),
+  },
+  {
+    name: 'workflow-shell changes: a push to main with code, or without a base commit, runs every check without a compare call (21 CR-01)',
+    fn: () =>
+      firstProblem([BASE_SHA, '0'.repeat(40), ''], (base) => {
+        const error = changesCase(filesOf('lib/site.ts'), 'false', { env: { EVENT: 'push', REF: 'refs/heads/main', BASE: base }, calls: [] });
+        return error && `base ${JSON.stringify(base)}: ${error}`;
+      }),
+  },
+  {
+    name: 'workflow-shell changes: a docs-only pull request still takes the fast path (21 CR-01)',
+    fn: () =>
+      changesCase(filesOf('.planning/STATE.md'), 'true', { calls: [`gh api repos/${REPO_SLUG}/compare/${BASE_SHA}...${HEAD_SHA}`] }),
+  },
+  {
+    name: 'workflow-shell changes: a docs-only push to a ci/ branch still takes the fast path (21 CR-01)',
+    fn: () =>
+      changesCase(filesOf('lib/site.ts'), 'true', {
+        env: { EVENT: 'push', REF: 'refs/heads/ci/21-proof-docs', BASE: BASE_SHA },
+        compareMain: filesOf('.planning/STATE.md'),
+        calls: [`gh api repos/${REPO_SLUG}/compare/main...${HEAD_SHA}`],
       }),
   },
   {
@@ -351,7 +446,7 @@ const WORKFLOW_SHELL_CASES = [
   {
     name: 'workflow-shell changes: a failing compare call gives docs_only=false, exit 0 and the ::warning:: line',
     fn: () => {
-      const r = runStep(classifyBlock(), { cwd: repoRoot, env: { GH_TOKEN: 'dummy', REPO: REPO_SLUG, EVENT: 'pull_request', BASE: BASE_SHA, HEAD: HEAD_SHA, STUB_COMPARE_FAIL: '1' } });
+      const r = runStep(classifyBlock(), { cwd: repoRoot, env: { ...PULL_REQUEST_ENV, STUB_COMPARE_FAIL: '1' } });
       const problems = [];
       if (r.status !== 0) problems.push(`expected exit 0, got ${r.status}`);
       if (r.output !== 'docs_only=false\n') problems.push(`GITHUB_OUTPUT is ${JSON.stringify(r.output)}`);
@@ -385,6 +480,58 @@ const WORKFLOW_SHELL_CASES = [
     name: 'workflow-shell changes: a compare body with no files key gives docs_only=false',
     fn: () => changesCase({ status: 'identical' }, 'false'),
   },
+  // changes / No skip marker in the pull request title (D-25)
+  ...SKIP_MARKERS.map((marker) => ({
+    name: `workflow-shell changes: a pull request title with ${marker} fails, in any letter case and place`,
+    fn: () => titlesCase([marker, `Fix the map ${marker}`, `${marker.toUpperCase()} Fix the map`], true),
+  })),
+  {
+    name: 'workflow-shell changes: a pull request title that only talks about skipping passes without output',
+    fn: () => titlesCase(['Skip CI for docs', 'Explain the ci skip marker', '[ci] skip a flaky test', 'Fix [skip] ci', 'skip-checks: false', 'Fix the map'], false),
+  },
+  {
+    name: 'workflow-shell changes: a pull request title with shell code or a workflow command is judged by its marker alone, runs nothing and is not printed',
+    fn: () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guard-selftest-'));
+      try {
+        const ran = path.join(dir, 'ran');
+        const touch = `touch ${ran.split(path.sep).join('/')}`;
+        const titles = [`$(${touch})`, `\`${touch}\``, `"; ${touch}; "`, `'; ${touch}; '`, `x\\"$(${touch})`, '::error::pwned', '::add-mask::map', '-e $HOME *'];
+        return (
+          titlesCase(titles, false) ??
+          titlesCase(
+            titles.map((title) => `${title} [skip ci]`),
+            true,
+          ) ??
+          (fs.existsSync(ran) ? 'a title was run as shell code' : null)
+        );
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'workflow-shell changes: a failing pull request call fails the title step after one call',
+    fn: () => {
+      const r = runStep(titleBlock(), { env: { GH_TOKEN: 'dummy', REPO: REPO_SLUG, PR: '41', STUB_PULL_FAIL: '1' } });
+      const problems = [];
+      if (r.status === 0) problems.push('expected a failure, got exit 0');
+      if (r.stdout !== '') problems.push('stdout is not empty');
+      if (JSON.stringify(r.calls) !== JSON.stringify([`gh api repos/${REPO_SLUG}/pulls/41`])) problems.push('expected one call for the pull request');
+      return withTail(problems, r);
+    },
+  },
+  {
+    name: 'workflow-shell changes: an answer without a title fails the title step instead of passing unread',
+    fn: () => {
+      const r = runStep(titleBlock(), { pull: { number: 41 }, env: { GH_TOKEN: 'dummy', REPO: REPO_SLUG, PR: '41' } });
+      return r.status === 0 ? `expected a failure, got exit 0 ${tail(r)}` : null;
+    },
+  },
+  {
+    name: 'workflow-shell changes: the title step holds no expression in its shell text',
+    fn: () => (titleBlock().includes('${{') ? 'an expression stands in the run block, so its value would be read as shell code' : null),
+  },
 ];
 
 // check-snapshot-commit.mjs: in-memory `git show --name-status` entries
@@ -408,6 +555,139 @@ function tempBaseline(fixtureName) {
   fs.copyFileSync(tc(fixtureName), file);
   return file;
 }
+/**
+ * Writes `content` (a text as it is, anything else as JSON) into a fresh temp dir:
+ * the smoke lists and listings of the test-count cases that need no committed fixture.
+ */
+function tempTestCountFile(content) {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-selftest-')), 'input.json');
+  fs.writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content, null, 2) + '\n');
+  testCountTempFiles.push(file);
+  return file;
+}
+const testCountTempFiles = [];
+/** The keys of the committed good smoke list. */
+const goodSmoke = () => JSON.parse(fs.readFileSync(tc('smoke-good.json'), 'utf-8'));
+/** The 25-test listing without the project `name`. */
+function listWithoutProject(name) {
+  const list = JSON.parse(fs.readFileSync(tc('list-25.json'), 'utf-8'));
+  let removed = 0;
+  (function walk(suite) {
+    for (const child of suite.suites ?? []) walk(child);
+    for (const spec of suite.specs ?? []) {
+      const kept = spec.tests.filter((t) => t.projectName !== name);
+      removed += spec.tests.length - kept.length;
+      spec.tests = kept;
+    }
+  })(list);
+  if (removed === 0) throw new Error(`listWithoutProject: no test runs in ${name}`);
+  return list;
+}
+/**
+ * One case for the smoke-list or the orphan check: 66 Jest and 25 e2e tests at the
+ * baseline of 91, so nothing else can fail. `fails` holds one text per expected
+ * FAIL line; an empty list means the run passes.
+ */
+function smokeCase(name, { list = 'list-25.json', smoke = goodSmoke, fails }) {
+  return {
+    name: `test-count: ${name}`,
+    guard: TEST_COUNT,
+    args: ['--jest', tc('jest-66.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
+    setup: () => [
+      '--list',
+      typeof list === 'function' ? tempTestCountFile(list()) : tc(list),
+      '--smoke',
+      tempTestCountFile(smoke()),
+    ],
+    expectExit: fails.length > 0 ? 1 : 0,
+    expectOutput: ['test-count: jest 66 + e2e 25 = 91 (baseline 91)', ...fails, ...(fails.length > 0 ? [] : ['test-count: OK'])],
+    check: (output) => {
+      const lines = output.split(/\r?\n/).filter((line) => line.startsWith('test-count: FAIL')).length;
+      return lines === fails.length ? null : `expected ${fails.length} FAIL line(s), got ${lines}`;
+    },
+  };
+}
+const NOT_IN_SMOKE = (key) => `"${key}" does not run in the smoke project`;
+const ORPHAN = (key) => `"${key}" runs in none of chromium, firefox, webkit, visual-dark, visual-light, perf`;
+const ALPHA_1 = 'a.spec.ts::a.spec.ts > Alpha > alpha test 1';
+const ALPHA_2 = 'a.spec.ts::a.spec.ts > Alpha > alpha test 2';
+const BETA_1 = 'b.spec.ts::b.spec.ts > Beta > beta test 1';
+const BETA_13 = 'b.spec.ts::b.spec.ts > Beta > beta test 13';
+/** The smoke-list and orphan checks of test-count.mjs (21 D-06, D-07; CI-03, CI-04). */
+const SMOKE_LIST_CASES = [
+  smokeCase('a smoke project that runs more than the pinned list passes (CI-03)', { smoke: () => [ALPHA_1], fails: [] }),
+  smokeCase('a pinned test that lost its smoke tag fails and is named (CI-03)', {
+    smoke: () => [...goodSmoke(), ALPHA_2],
+    fails: [NOT_IN_SMOKE(ALPHA_2)],
+  }),
+  smokeCase('a pinned key that is only the start of a title counts as missing (CI-03)', {
+    smoke: () => [ALPHA_1, BETA_1.slice(0, -2)],
+    fails: [NOT_IN_SMOKE(BETA_1.slice(0, -2))],
+  }),
+  smokeCase('the pinned list in another order passes (CI-03)', { smoke: () => goodSmoke().reverse(), fails: [] }),
+  smokeCase('an empty smoke list fails (CI-03)', { smoke: () => [], fails: ['is empty'] }),
+  smokeCase('a smoke list that is no array fails (CI-03)', { smoke: () => ({ keys: goodSmoke() }), fails: ['is no JSON array'] }),
+  smokeCase('a smoke list with an entry that is no text fails (CI-03)', {
+    smoke: () => [...goodSmoke(), 7],
+    fails: ['holds an entry that is no text: 7'],
+  }),
+  {
+    name: 'test-count: a smoke list that is no JSON fails (CI-03)',
+    guard: TEST_COUNT,
+    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
+    setup: () => ['--smoke', tempTestCountFile('["a.spec.ts::')],
+    expectExit: 1,
+    expectOutput: ['test-count: cannot read smoke list'],
+  },
+  {
+    name: 'test-count: a missing smoke list fails (CI-03)',
+    guard: TEST_COUNT,
+    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25.json'), '--smoke', tc('no-such-list.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
+    expectExit: 1,
+    expectOutput: ['test-count: cannot read smoke list', 'no-such-list.json'],
+  },
+  smokeCase('a listing without the smoke project fails for every pinned test (CI-03)', {
+    list: () => listWithoutProject('smoke'),
+    fails: [NOT_IN_SMOKE(ALPHA_1), NOT_IN_SMOKE(BETA_1)],
+  }),
+  smokeCase('a test that only every-test or only every-test and smoke list is an orphan (CI-04)', {
+    list: 'list-orphan.json',
+    fails: [ORPHAN(ALPHA_1), ORPHAN(BETA_13)],
+  }),
+  smokeCase('a listing without the every-test project fails (CI-04)', {
+    list: 'list-no-every-test.json',
+    fails: ['no every-test project'],
+  }),
+  ...[
+    { fault: 'a pinned smoke test is missing', list: 'list-25.json', smoke: () => [...goodSmoke(), ALPHA_2] },
+    { fault: 'a test runs nowhere', list: 'list-orphan.json', smoke: goodSmoke },
+    { fault: 'the every-test project is missing', list: 'list-no-every-test.json', smoke: goodSmoke },
+  ].map(({ fault, list, smoke }) => {
+    let baseline;
+    return {
+      name: `test-count: --update writes no baseline while ${fault} (CI-03, CI-04)`,
+      guard: TEST_COUNT,
+      args: ['--jest', tc('jest-66.json'), '--list', tc(list), '--root', tc('clean'), '--update'],
+      setup: () => {
+        baseline = tempTestCountFile(fs.readFileSync(tc('baseline-90.json'), 'utf-8'));
+        return ['--smoke', tempTestCountFile(smoke()), '--baseline', baseline];
+      },
+      expectExit: 1,
+      expectOutput: ['test-count: baseline NOT updated'],
+      check: () =>
+        fs.readFileSync(baseline, 'utf-8') === fs.readFileSync(tc('baseline-90.json'), 'utf-8')
+          ? null
+          : 'baseline copy was modified by a refused --update',
+    };
+  }),
+  {
+    name: 'test-count: --scan-only rejects --smoke',
+    guard: TEST_COUNT,
+    args: ['--scan-only', '--smoke', tc('smoke-good.json')],
+    expectExit: 1,
+    expectOutput: ['--scan-only takes only --root'],
+  },
+];
 let lowerUpdateBaseline = null;
 let raiseUpdateBaseline = null;
 
@@ -503,13 +783,34 @@ const tempCiEdit = (edit) => {
   ciGateTempRoots.push(root);
   return root;
 };
-/** A temp copy of the good fixture plus one extra workflow `.github/workflows/<file>` holding `text`. */
-const tempExtraWorkflow = (file, text) => {
+/** A temp copy of the good fixture as it is. */
+const tempGoodRoot = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guard-selftest-'));
   const root = path.join(dir, 'root');
   fs.cpSync(cig('good'), root, { recursive: true });
-  fs.writeFileSync(path.join(root, '.github', 'workflows', file), text);
   ciGateTempRoots.push(root);
+  return root;
+};
+/** A temp copy of the good fixture plus one extra workflow `.github/workflows/<file>` holding `text`. */
+const tempExtraWorkflow = (file, text) => {
+  const root = tempGoodRoot();
+  fs.writeFileSync(path.join(root, '.github', 'workflows', file), text);
+  return root;
+};
+/** A temp copy of the good fixture with `edit` applied to scripts/ci/ci-ok.jq, and `editCi` to ci.yml when given. */
+const tempJqEdit = (edit, editCi) => {
+  const root = editCi ? tempCiEdit(editCi) : tempGoodRoot();
+  const file = path.join(root, 'scripts', 'ci', 'ci-ok.jq');
+  const before = fs.readFileSync(file, 'utf-8');
+  const after = edit(before);
+  if (after === before) throw new Error('tempJqEdit: the edit changed nothing');
+  fs.writeFileSync(file, after);
+  return root;
+};
+/** A temp copy of the good fixture with a folder named broken.yml among the workflows: it is listed and can't be read. */
+const tempFolderWorkflow = () => {
+  const root = tempGoodRoot();
+  fs.mkdirSync(path.join(root, '.github', 'workflows', 'broken.yml'));
   return root;
 };
 /** A workflow with one job, scoped and timed, whose name is `name` under the key `key` (rules 5 and 18). */
@@ -520,7 +821,7 @@ const UNREADABLE_JOBS = 'other.yml: has no jobs the guard can read under a top-l
 /** A workflow with one scoped and timed job, whose `on:` block is the text `on` (rule 11). */
 const labelsWorkflow = (on) =>
   `name: Labels\n\n${on}\n\njobs:\n  labels:\n    name: Labels\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions:\n      contents: read\n    steps:\n      - run: echo hi\n`;
-/** `on:` forms that name pull_request_target (rule 11), as [form, text]. readTriggers does not see it in the last three. */
+/** `on:` forms that name pull_request_target (rule 11), as [form, text]. */
 const TARGET_ON_FORMS = [
   ['a block map', 'on:\n  pull_request_target:\n    types: [opened]'],
   ['a flow list', 'on: [push, pull_request_target]'],
@@ -575,6 +876,93 @@ const ciGateCase = (name, makeRoot, expectExit, expectOutput) => ({
   expectExit,
   expectOutput,
 });
+/**
+ * The real full-suite.yml beside the good fixture, after `edit(text)` when given (D-24): rules 5, 6, 7,
+ * 11 and 18 hold for every workflow, and these cases prove it on the file that runs. An edit that
+ * changes nothing throws, so a reworded workflow can't leave a case that tests the intact file.
+ */
+const fullSuiteCase = (name, edit, expectExit, expectOutput) =>
+  ciGateCase(
+    `full-suite.yml ${name}`,
+    () => {
+      const text = fs.readFileSync(path.join(WORKFLOW_DIR, 'full-suite.yml'), 'utf-8');
+      const after = edit ? edit(text) : text;
+      if (edit && after === text) throw new Error(`full-suite.yml ${name}: the edit changed nothing`);
+      return tempExtraWorkflow('full-suite.yml', after);
+    },
+    expectExit,
+    expectOutput,
+  );
+
+/** `push:` and `pull_request:` as a block map, for the forms that add one more event below them. */
+const BOTH_TRIGGERS_BLOCK = 'on:\n  push:\n  pull_request:';
+/**
+ * `on:` forms of ci.yml with a trigger beside push and pull_request, or one the reader can't read as an
+ * event name (rule 19, D-22), as [form, text, what the guard names, number of failures (default 1)].
+ */
+const FORBIDDEN_ON_FORMS = [
+  ...['workflow_dispatch', 'schedule', 'workflow_call', 'repository_dispatch', 'merge_group', 'pull_request_review'].map((event) => [
+    `${event} in a block map`,
+    `${BOTH_TRIGGERS_BLOCK}\n  ${event}:`,
+    [event],
+  ]),
+  ['a quoted event name', `${BOTH_TRIGGERS_BLOCK}\n  'workflow_dispatch':`, ['workflow_dispatch']],
+  ['an event under a quoted "on": key', '"on":\n  push:\n  pull_request:\n  workflow_dispatch:', ['workflow_dispatch']],
+  ['an event in a flow list', 'on: [push, pull_request, workflow_dispatch]', ['workflow_dispatch']],
+  ['an event in a flow list that closes at column 0', 'on: [\n  push,\n  pull_request,\n  workflow_dispatch\n]', ['workflow_dispatch']],
+  ['an event at column 0 of a flow list', 'on: [push, pull_request,\nworkflow_dispatch]', ['workflow_dispatch']],
+  ['an event in a flow map', 'on: { push: {}, pull_request: {}, workflow_dispatch: {} }', ['workflow_dispatch']],
+  ['a bare last event in a flow map that closes at column 0', 'on: {\n  push: {},\n  pull_request: {},\n  workflow_dispatch\n}', ['workflow_dispatch']],
+  ['an event below a branches list that closes at column 0', 'on:\n  push:\n  pull_request:\n    branches: [main\n]\n  workflow_dispatch:', ['workflow_dispatch']],
+  ['an event name that only starts like an allowed one', `${BOTH_TRIGGERS_BLOCK}\n  push-x:`, ['push-x:']],
+  ['an explicit key', `${BOTH_TRIGGERS_BLOCK}\n  ? workflow_dispatch`, ['? workflow_dispatch']],
+  ['a merge key', `${BOTH_TRIGGERS_BLOCK}\n  <<: *manual`, ['<<: *manual']],
+  // Valid forms the reader doesn't read: every line counts as a forbidden trigger, beside the two of rule 8.
+  ['a block list', 'on:\n  - push\n  - pull_request', ['- push', '- pull_request'], 4],
+  ['a block list at column 0', 'on:\n- push\n- pull_request', ['- push', '- pull_request'], 4],
+  ['a flow list on the next line', 'on:\n  [push, pull_request]', ['[push, pull_request]'], 3],
+];
+/** What rule 19 says about the triggers `names`. */
+const forbiddenTriggers = (names) => names.map((name) => `ci.yml: ci.yml has the trigger "${name}"; only push and pull_request may start it`);
+/** `on:` forms of ci.yml with nothing but push and pull_request, which pass rules 8 and 19 in either order. */
+const ALLOWED_ON_FORMS = [
+  ['a block map', 'on:\n  pull_request:\n  push:'],
+  ['a flow list', 'on: [pull_request, push]'],
+  ['a flow list that closes at column 0', 'on: [\n  pull_request,\n  push\n]'],
+  ['a flow map', 'on: { pull_request: {}, push: {} }'],
+  ['a block map with a lone bracket in a quoted branch filter', "on:\n  pull_request:\n    branches: ['x[']\n  push:"],
+];
+/** Adds `lines` above the top-level `jobs:` key, and to the build job below its name. */
+const atTop = (lines) => (text) => text.replace(/^jobs:/m, () => `${lines}\n\njobs:`);
+const inBuildJob = (lines) => (text) => text.replace(/^ {4}name: Build Application(?=\r?$)/m, (name) => `${name}\n${lines}`);
+/** Ways to write `concurrency` in ci.yml (rule 20, D-23), as [form, edit of ci.yml, number of failures (default 1)]. */
+const CONCURRENCY_FORMS = [
+  ['as text at the top', atTop('concurrency: ci-main')],
+  ['as a block at the top', atTop('concurrency:\n  group: ci-main\n  cancel-in-progress: false')],
+  ['as a flow map at the top', atTop('concurrency: { group: ci-main }')],
+  ['with a quoted key', atTop('"concurrency": ci-main')],
+  ['as text in a job', inBuildJob('    concurrency: build')],
+  ['as a block in a job', inBuildJob('    concurrency:\n      group: build')],
+  // Such a job also breaks rules 3 and 16.
+  ['as a key in a job written as a flow map', (text) => text.replace(/^ {2}build:/m, '  extra: { runs-on: ubuntu-latest, concurrency: extra }\n$&'), 3],
+];
+const CONCURRENCY_FOUND = ['ci.yml: line ', ' sets concurrency; '];
+/** Adds a step with the first line `step` to the end of the build job. */
+const inBuildSteps = (step) => (text) => text.replace(/^ {2}build:\r?\n(?: {4}.*\r?\n|\r?\n(?= {4}))*/m, (job) => `${job}      ${step}\n`);
+/** Ways to write `continue-on-error` in ci.yml (rule 21), in the shape of CONCURRENCY_FORMS. */
+const CONTINUE_ON_ERROR_FORMS = [
+  ['on a job', inBuildJob('    continue-on-error: true')],
+  ['on a job with a quoted key', inBuildJob("    'continue-on-error': true")],
+  ['on a job as an expression', inBuildJob("    continue-on-error: ${{ github.event_name == 'push' }}")],
+  ['on a step', inBuildSteps('- run: npm run lint\n        continue-on-error: true')],
+  ['as the first key of a step', inBuildSteps('- continue-on-error: true\n        run: npm run lint')],
+  ['in a step written as a flow map', inBuildSteps('- { run: npm run lint, continue-on-error: true }')],
+  ['as the first, quoted key of a flow map', inBuildSteps('- {"continue-on-error":true, run: npm run lint}')],
+];
+const CONTINUE_ON_ERROR_FOUND = ['ci.yml: line ', ' sets continue-on-error; '];
+
+/** Adds the unknown id `ghost` to the ci-ok job's block list of needs. */
+const ghostNeed = (text) => text.replace(/^ {6}- changes(\r?\n)/m, '$&      - ghost$1');
 
 const CI_GATE_PARSER_CASES = [
   ciGateCase('a ci.yml job without timeout-minutes fails rule 16 (13 WR-05)', () => tempCiEdit((text) => text.replace(BUILD_TIMEOUT, '$1')), 1, [
@@ -774,7 +1162,7 @@ const CI_GATE_PARSER_CASES = [
     'rule 11: pull_request_target beside push and pull_request in ci.yml fails',
     () => tempCiEdit((text) => text.replace(/^ {2}pull_request:(\r?\n)/m, '  pull_request_target:$1$&')),
     1,
-    ['ci.yml: line 10 uses pull_request_target', 'ci-gate: 1 failure(s)'],
+    ['ci.yml: line 10 uses pull_request_target', ...forbiddenTriggers(['pull_request_target']), 'ci-gate: 2 failure(s)'],
   ),
   ciGateCase(
     'rule 11: the event name only in a comment passes',
@@ -796,6 +1184,152 @@ const CI_GATE_PARSER_CASES = [
       'ci-skip-relay.yml: expression job name: .github/workflows/ci-skip-relay.yml (job relay)',
       'ci-gate: 2 failure(s)',
     ],
+  ),
+  // Phase 21 (GUARD-12, D-26): the messages no case noticed, one case each, and both usage errors.
+  ciGateCase(
+    'rule 10: a ci-ok.jq with two IN(...) calls fails (GUARD-12)',
+    () => tempJqEdit((text) => text.replace('IN("build")', 'IN("build") or IN("build")')),
+    1,
+    ['ci-ok.jq: has 2 IN(...) calls; the heavy-job list must be exactly one', 'ci-gate: 1 failure(s)'],
+  ),
+  ciGateCase('a ci.yml whose jobs: key is quoted fails as a workflow without jobs (GUARD-12)', () => tempCiEdit((text) => text.replace(/^jobs:/m, '"jobs":')), 1, [
+    'ci.yml: has no jobs under a top-level "jobs:" key',
+    'ci-gate: 1 failure(s)',
+  ]),
+  ciGateCase(
+    'rule 2: a ci-ok job whose name only contains CI OK fails (GUARD-12)',
+    () => tempCiEdit((text) => text.replace(/^ {4}name: CI OK(?=\r?$)/m, '    name: CI OK (all)')),
+    1,
+    ['ci.yml: ci-ok is named "CI OK (all)", expected exactly "CI OK"', 'ci-gate: 1 failure(s)'],
+  ),
+  ciGateCase(
+    'rule 2: the CI OK job under the id gate fails for the id and for the name (GUARD-12)',
+    () => tempCiEdit((text) => text.replace(/^ {2}ci-ok:/m, '  gate:')),
+    1,
+    ['ci.yml: no job has id ci-ok', 'ci.yml: the job named CI OK has id gate, expected ci-ok', 'ci-gate: 2 failure(s)'],
+  ),
+  ciGateCase('rule 3: an unknown id in ci-ok needs fails (GUARD-12)', () => tempCiEdit(ghostNeed), 1, ['ci.yml: ci-ok needs lists unknown job ghost', 'ci-gate: 1 failure(s)']),
+  ciGateCase('rule 3: an unknown id in ci-ok needs fails in a CRLF copy too (GUARD-12)', () => tempCrlfRoot(ghostNeed), 1, [
+    'ci.yml: ci-ok needs lists unknown job ghost',
+    'ci-gate: 1 failure(s)',
+  ]),
+  ciGateCase('a ci.yml without an on: block fails (GUARD-12)', () => tempOnForm(''), 1, ['ci.yml: has no top-level on: block', 'ci-gate: 1 failure(s)']),
+  ciGateCase('a workflow that is listed but cannot be read fails (GUARD-12)', tempFolderWorkflow, 1, ['broken.yml: cannot be read', 'ci-gate: 1 failure(s)']),
+  {
+    name: 'ci-gate: --root without a value fails with the usage error (GUARD-12)',
+    guard: CI_GATE,
+    args: ['--root'],
+    expectExit: 1,
+    expectOutput: ['ci-gate: --root needs a directory'],
+  },
+  {
+    name: 'ci-gate: an unknown argument fails with the usage error (GUARD-12)',
+    guard: CI_GATE,
+    args: ['--root', cig('good'), '--bogus'],
+    expectExit: 1,
+    expectOutput: ['ci-gate: unknown argument --bogus'],
+  },
+  // The word boundaries of rule 11: neither name is the banned event.
+  ciGateCase('rule 11: an event name with a prefix joined by _ passes (GUARD-12)', () => tempExtraWorkflow('other.yml', labelsWorkflow('on:\n  x_pull_request_target:')), 0, [
+    'ci-gate: OK',
+  ]),
+  ciGateCase('rule 11: an event name with a plural s passes (GUARD-12)', () => tempExtraWorkflow('other.yml', labelsWorkflow('on:\n  pull_request_targets:')), 0, ['ci-gate: OK']),
+  // Weaker readings that no case noticed: write as a whole word, the jq list as a set, and rule 4 on run: text only.
+  ciGateCase(
+    'rule 6: a scope value that only starts with write passes (GUARD-12)',
+    () => tempExtraWorkflow('other.yml', namedJobWorkflow('Other').replace('contents: read', 'checks: writer')),
+    0,
+    ['ci-gate: OK'],
+  ),
+  ciGateCase('rule 10: a ci-ok.jq list that names an id twice passes (GUARD-12)', () => tempJqEdit((text) => text.replace('IN("build")', 'IN("build", "build")')), 0, ['ci-gate: OK']),
+  ciGateCase(
+    'rule 10: a ci-ok.jq list in another order than the jobs passes (GUARD-12)',
+    () =>
+      tempJqEdit(
+        (text) => text.replace('IN("build")', 'IN("dependency-review", "build")'),
+        (text) => text.replace(/^ {4}if: github\.event_name == 'pull_request'(\r?\n)/m, "    needs: [changes]$1    if: needs.changes.outputs.docs_only != 'true'$1"),
+      ),
+    0,
+    ['ci-gate: OK'],
+  ),
+  ciGateCase(
+    'rule 4: the jq command in an env value but in no run: fails (GUARD-12)',
+    () => tempCiEdit((text) => text.replace(/^ {8}run: printf .*jq .*?(?=\r?$)/m, '          CHECK: jq -e -f scripts/ci/ci-ok.jq\n        run: echo done')),
+    1,
+    ['ci.yml: ci-ok does not run jq with -f scripts/ci/ci-ok.jq', 'ci-gate: 1 failure(s)'],
+  ),
+  // Phase 21 (GUARD-11, D-22): nothing but push and pull_request starts ci.yml, whatever form its on: takes.
+  ...FORBIDDEN_ON_FORMS.map(([form, on, names, count = 1]) =>
+    ciGateCase(`rule 19: ci.yml with ${form} fails`, () => tempOnForm(`${on}\n\n`), 1, [...forbiddenTriggers(names), `ci-gate: ${count} failure(s)`]),
+  ),
+  ciGateCase('rule 19: ci.yml with an event in a CRLF file fails', () => tempCrlfRoot((text) => text.replace(ON_BLOCK, () => `${BOTH_TRIGGERS_BLOCK}\n  workflow_dispatch:\n\n`)), 1, [
+    ...forbiddenTriggers(['workflow_dispatch']),
+    'ci-gate: 1 failure(s)',
+  ]),
+  ...ALLOWED_ON_FORMS.map(([form, on]) => ciGateCase(`rule 19: pull_request and push, in that order, as ${form} pass`, () => tempOnForm(`${on}\n\n`), 0, ['ci-gate: OK'])),
+  ciGateCase('ci.yml with an empty on: block fails rule 8 for both triggers (GUARD-11)', () => tempOnForm('on:\n\n'), 1, [
+    'ci.yml has no push trigger',
+    'ci.yml has no pull_request trigger',
+    'ci-gate: 2 failure(s)',
+  ]),
+  // Phase 21 (GUARD-11, D-23): no concurrency key, so no run on main is cancelled or replaced.
+  ...CONCURRENCY_FORMS.map(([form, edit, count = 1]) =>
+    ciGateCase(`rule 20: concurrency ${form} fails`, () => tempCiEdit(edit), 1, [...CONCURRENCY_FOUND, `ci-gate: ${count} failure(s)`]),
+  ),
+  ciGateCase('rule 20: concurrency in a CRLF file fails', () => tempCrlfRoot(atTop('concurrency: ci-main')), 1, [...CONCURRENCY_FOUND, 'ci-gate: 1 failure(s)']),
+  ciGateCase('rule 20: concurrency in a ci.yml without an on: block fails beside the missing block', () => tempCiEdit((text) => atTop('concurrency: ci-main')(text.replace(ON_BLOCK, ''))), 1, [
+    ...CONCURRENCY_FOUND,
+    'has no top-level on: block',
+    'ci-gate: 2 failure(s)',
+  ]),
+  ciGateCase('rule 20: concurrency only in comments passes', () => tempCiEdit(atTop('# concurrency: never in this file')), 0, ['ci-gate: OK']),
+  // Phase 21 (21 WR-02): no continue-on-error key, so no failure is hidden from CI OK.
+  ...CONTINUE_ON_ERROR_FORMS.map(([form, edit]) =>
+    ciGateCase(`rule 21: continue-on-error ${form} fails`, () => tempCiEdit(edit), 1, [...CONTINUE_ON_ERROR_FOUND, 'ci-gate: 1 failure(s)']),
+  ),
+  ciGateCase('rule 21: continue-on-error in a CRLF file fails', () => tempCrlfRoot(CONTINUE_ON_ERROR_FORMS[0][1]), 1, [...CONTINUE_ON_ERROR_FOUND, 'ci-gate: 1 failure(s)']),
+  ciGateCase(
+    'rule 21: continue-on-error only in comments passes',
+    () => tempCiEdit(inBuildJob('    # continue-on-error: true would hide a failure\n    env: { A: b } # continue-on-error: true')),
+    0,
+    ['ci-gate: OK'],
+  ),
+  // Phase 21 (D-24): the manual full suite can't report the required check, and the guard says so on the real file.
+  fullSuiteCase('as committed passes', null, 0, ['ci-gate: OK']),
+  fullSuiteCase(
+    'with Visual Regression renamed to CI OK fails rule 5',
+    (text) => text.replace(/^ {4}name: Visual Regression(?=\r?$)/m, '    name: CI OK'),
+    1,
+    ['full-suite.yml: a job named CI OK outside ci.yml: .github/workflows/full-suite.yml (job visual-regression)', 'ci-gate: 1 failure(s)'],
+  ),
+  fullSuiteCase(
+    'with an expression in a job name fails rule 18',
+    (text) => text.replace(/^ {4}name: E2E Tests(?=\r?$)/m, () => '    name: E2E Tests (${{ matrix.project }})'),
+    1,
+    ['full-suite.yml: expression job name: .github/workflows/full-suite.yml (job e2e-tests)', 'ci-gate: 1 failure(s)'],
+  ),
+  fullSuiteCase(
+    'with checks: write at the top fails rule 6',
+    (text) => text.replace(/^permissions:(\r?\n) {2}contents: read(?=\r?$)/m, '$&$1  checks: write'),
+    1,
+    ['full-suite.yml: line ', ' grants checks: write', 'ci-gate: 1 failure(s)'],
+  ),
+  fullSuiteCase(
+    'without the top-level permissions fails rule 7 once per job',
+    (text) => text.replace(/^permissions:\r?\n {2}contents: read\r?\n/m, ''),
+    1,
+    [
+      'full-suite.yml: job e2e-tests has no permissions block',
+      'full-suite.yml: job visual-regression has no permissions block',
+      'full-suite.yml: job performance-budgets has no permissions block',
+      'ci-gate: 3 failure(s)',
+    ],
+  ),
+  fullSuiteCase(
+    'with pull_request_target beside its manual start fails rule 11',
+    (text) => text.replace(/^on:(\r?\n)/m, '$&  pull_request_target:$1'),
+    1,
+    ['full-suite.yml: line ', ' uses pull_request_target', 'ci-gate: 1 failure(s)'],
   ),
 ];
 
@@ -1266,35 +1800,40 @@ const noExifSidecar = (root) => () =>
 // generated JPEGs with hand-assembled EXIF GPS (15 D-23: generated data only).
 const GEO_URL = pathToFileURL(path.join(repoRoot, 'lib', 'geo.ts')).href;
 /**
- * `fn` of lib/geo.ts applied to each of `args`, in a child node with the photo
- * scripts' flag (importing a .ts module here would print a module-type warning
- * into every selftest run). The arguments go through stdin (a long batch would
- * overflow the Windows command line). JSON round-trips a double exactly.
+ * The child's whole program, the same text for every call: module URL, function
+ * name and argument lists arrive on stdin as JSON, so no value is ever part of
+ * the code (CodeQL js/bad-code-sanitization).
  */
-function geoBatch(fn, args) {
-  const code = `const m = await import(${JSON.stringify(GEO_URL)}); let s = ''; for await (const c of process.stdin) s += c; process.stdout.write(JSON.stringify(JSON.parse(s).map((a) => m[${JSON.stringify(fn)}](a))));`;
-  const r = spawnSync(process.execPath, [...PHOTO_NODE_ARGS, '--input-type=module', '-e', code], { encoding: 'utf-8', input: JSON.stringify(args) });
-  if (r.status !== 0) throw new Error(`selftest: lib/geo.ts ${fn} failed: ${r.error?.message ?? r.stderr}`);
+const CHILD_CODE =
+  "let s = ''; for await (const c of process.stdin) s += c; const { url, fn, argLists } = JSON.parse(s); const m = await import(url); process.stdout.write(JSON.stringify(argLists.map((args) => m[fn](...args))));";
+/**
+ * `fn` of the module at `url` applied to each argument list of `argLists`
+ * (spread), in a child node with the photo scripts' flag (importing a .ts module
+ * here would print a module-type warning into every selftest run). Stdin also
+ * keeps a long batch off the Windows command line. JSON round-trips a double
+ * exactly. `what` names the call when the child fails.
+ */
+function callInChild(url, fn, argLists, what) {
+  const r = spawnSync(process.execPath, [...PHOTO_NODE_ARGS, '--input-type=module', '-e', CHILD_CODE], { encoding: 'utf-8', input: JSON.stringify({ url, fn, argLists }) });
+  if (r.status !== 0) throw new Error(`selftest: ${what} failed: ${r.error?.message ?? r.stderr}`);
   return JSON.parse(r.stdout);
+}
+/** `fn` of lib/geo.ts applied to each of `args`. */
+function geoBatch(fn, args) {
+  return callInChild(GEO_URL, fn, args.map((a) => [a]), `lib/geo.ts ${fn}`);
 }
 const geo = (fn, arg) => geoBatch(fn, [arg])[0];
 
 // 16-09 (D-09): the plate grid dispatch in scripts/photos/plate-dem.mjs, which
 // imports lib/geo.ts (EPSG:2056) and proj4 (EPSG:3035).
 const PLATE_DEM_URL = pathToFileURL(path.join(repoRoot, 'scripts', 'photos', 'plate-dem.mjs')).href;
-/** `fn` ('toGrid' or 'fromGrid') of plate-dem.mjs on `crs` for each of `args`, in a child node like geoBatch. */
+/** `fn` ('toGrid' or 'fromGrid') of plate-dem.mjs on `crs` for each of `args`. */
 function plateGridBatch(fn, crs, args) {
-  const code = `const m = await import(${JSON.stringify(PLATE_DEM_URL)}); let s = ''; for await (const c of process.stdin) s += c; process.stdout.write(JSON.stringify(JSON.parse(s).map((a) => m[${JSON.stringify(fn)}](${JSON.stringify(crs)}, a))));`;
-  const r = spawnSync(process.execPath, [...PHOTO_NODE_ARGS, '--input-type=module', '-e', code], { encoding: 'utf-8', input: JSON.stringify(args) });
-  if (r.status !== 0) throw new Error(`selftest: plate-dem.mjs ${fn} ${crs} failed: ${r.error?.message ?? r.stderr}`);
-  return JSON.parse(r.stdout);
+  return callInChild(PLATE_DEM_URL, fn, args.map((a) => [crs, a]), `plate-dem.mjs ${fn} ${crs}`);
 }
-/** `fn` of plate-dem.mjs applied to each argument list of `argLists` (spread), in a child node like geoBatch. */
+/** `fn` of plate-dem.mjs applied to each argument list of `argLists` (spread). */
 function plateDemBatch(fn, argLists) {
-  const code = `const m = await import(${JSON.stringify(PLATE_DEM_URL)}); let s = ''; for await (const c of process.stdin) s += c; process.stdout.write(JSON.stringify(JSON.parse(s).map((a) => m[${JSON.stringify(fn)}](...a))));`;
-  const r = spawnSync(process.execPath, [...PHOTO_NODE_ARGS, '--input-type=module', '-e', code], { encoding: 'utf-8', input: JSON.stringify(argLists) });
-  if (r.status !== 0) throw new Error(`selftest: plate-dem.mjs ${fn} failed: ${r.error?.message ?? r.stderr}`);
-  return JSON.parse(r.stdout);
+  return callInChild(PLATE_DEM_URL, fn, argLists, `plate-dem.mjs ${fn}`);
 }
 /** Euclidean distance in metres between two grid points { e, n }. */
 const gridDistance = (a, b) => Math.hypot(a.e - b.e, a.n - b.n);
@@ -2021,6 +2560,8 @@ function jestTypeCheckCoverage() {
 // check-client-js.mjs (PERF-03): the chunk folders are built here, because a committed .js
 // fixture would change its size with the line endings of the checkout.
 const clientJsTempRoots = [];
+/** Copies of scripts/ci, each with a link beside it (20 WR-04). */
+const ciScriptTempRoots = [];
 /** A budget of `bytes` in `files` files plus one allowance line per amount. */
 const clientJsBudget = (bytes, allowances = [], files = 2) => ({
   base: { bytes, files, commit: 'abc1234', date: '2026-01-01', platform: 'selftest', runId: '1', method: 'selftest' },
@@ -2040,6 +2581,20 @@ function clientJsArgs(sizes, budget) {
   if (budget) putFiles(root, { 'budget.json': JSON.stringify(budget) });
   return ['--chunks', path.join(root, 'chunks'), '--budget', path.join(root, 'budget.json')];
 }
+/** Null when each [budget, field] is invalid with a problem that starts with `field`, else what differs. */
+function allowanceProblems(pairs) {
+  for (const [budget, field] of pairs) {
+    const v = evaluateClientJs([{ name: 'a.js', bytes: 1 }], budget);
+    if (v.verdict !== 'invalid' || !v.problem.startsWith(field)) return `${JSON.stringify(budget.allowances)}: ${JSON.stringify(v)}`;
+  }
+  return null;
+}
+/** Two valid allowance lines, the second one changed by `patch`. */
+const secondAllowance = (patch) => {
+  const budget = clientJsBudget(1000, [1, 1]);
+  Object.assign(budget.allowances[1], patch);
+  return budget;
+};
 /** 1,000 bytes of client JS in two files. */
 const CLIENT_JS_1000 = { 'a.js': 700, 'nested/b.js': 300 };
 /** Null when `fragments` start lines of `output` in this order and the last one starts its last line. */
@@ -2054,9 +2609,124 @@ function linesInOrder(output, fragments) {
   return from === lines.length ? null : `"${lines.at(-1)}" follows the verdict`;
 }
 
-// The CI wiring of that check: the cases above prove the script, these prove that CI runs it.
+// audit-gate.mjs (CI-06): the reports are npm's own shapes, trimmed, in audit-gate/reports.json. The pure
+// functions get today's date and the maximum days as arguments; the runs get a stub in place of npm, so no
+// case asks the registry.
+const auditTempRoots = [];
+/** A fresh copy of the fixture reports by name, so a case may change one. */
+const auditReports = () => JSON.parse(fs.readFileSync(path.join(fixtures, 'audit-gate', 'reports.json'), 'utf-8'));
+const AUDIT_TODAY = '2026-03-10';
+/** An entry for the only advisory of prod-high, 30 days long and valid on AUDIT_TODAY, changed by `patch`. */
+const auditException = (patch = {}) => ({
+  ghsa: 'GHSA-2p57-rm9w-gvfp',
+  package: 'ip',
+  reason: 'selftest',
+  added: '2026-03-01',
+  expires: '2026-03-31',
+  ...patch,
+});
+/** The two advisories of form-data in the report two-advisories, as entries. */
+const FORM_DATA_EXCEPTIONS = ['GHSA-fjxv-7rqg-78g4', 'GHSA-hmw2-7cc7-3qxx'].map((ghsa) =>
+  auditException({ ghsa, package: 'form-data' })
+);
+/** evaluate() for the reports `production` and `full` (names, or the reports themselves) on AUDIT_TODAY. */
+function judgeAudit(production, { full = production, exceptions = [], maxDays = 30 } = {}) {
+  const reports = auditReports();
+  const pick = (report) => (typeof report === 'string' ? reports[report] : report);
+  return evaluateAudit({ production: pick(production), full: pick(full), exceptions, today: AUDIT_TODAY, maxDays });
+}
+/** The ids of some advisories, in order. */
+const auditIds = (advisories) => advisories.map((a) => a.id).join(' ');
+/** Null when a list with these entries has one problem, which starts with `start`, and excepts nothing. */
+function exceptionProblem(entry, start, maxDays) {
+  const v = judgeAudit('prod-high', { exceptions: [entry], maxDays });
+  return v.problems.length === 1 && v.problems[0].startsWith(start) && v.blocking.length === 1
+    ? null
+    : `${JSON.stringify(entry)}: ${JSON.stringify(v)}`;
+}
+/** A stand-in for npm: answers the n-th call of a kind with the n-th text, always exits 1, and hangs on null. */
+const NPM_STUB = `const fs = require('fs');
+const path = require('path');
+const file = (name) => path.join(__dirname, name);
+const kind = process.argv.includes('--omit=dev') ? 'production' : 'full';
+fs.appendFileSync(file('calls.txt'), kind + '\\n');
+fs.appendFileSync(file('argv.txt'), process.argv.slice(2).join(' ') + '\\n');
+const n = fs.readFileSync(file('calls.txt'), 'utf-8').split('\\n').filter((l) => l === kind).length;
+const answers = JSON.parse(fs.readFileSync(file('answers.json'), 'utf-8'))[kind];
+const answer = answers[Math.min(n, answers.length) - 1];
+if (answer === null) setTimeout(() => {}, 60000);
+else process.stdout.write(answer);
+process.exitCode = 1;
+`;
+/**
+ * A temp folder with the stub, its answers and an exception list. `production` and `full` hold one answer per
+ * call: a report name, a text as it is, or null for no answer; the last one repeats. `exceptions` is the parsed
+ * list, a text, or null for no file.
+ */
+function auditStub({ production, full = production, exceptions = [] }) {
+  const root = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-selftest-')), 'root');
+  auditTempRoots.push(root);
+  const reports = auditReports();
+  const texts = (answers) => answers.map((a) => (a !== null && Object.hasOwn(reports, a) ? JSON.stringify(reports[a]) : a));
+  putFiles(root, {
+    'npm-stub.cjs': NPM_STUB,
+    'calls.txt': '',
+    'answers.json': JSON.stringify({ production: texts(production), full: texts(full) }),
+  });
+  if (exceptions !== null) {
+    putFiles(root, { 'exceptions.json': typeof exceptions === 'string' ? exceptions : JSON.stringify(exceptions) });
+  }
+  return {
+    npm: path.join(root, 'npm-stub.cjs'),
+    args: ['--exceptions', path.join(root, 'exceptions.json')],
+    /** How often each report was asked for, as "production N, full N". */
+    calls: () => {
+      const lines = fs.readFileSync(path.join(root, 'calls.txt'), 'utf-8').split('\n');
+      return ['production', 'full'].map((kind) => `${kind} ${lines.filter((l) => l === kind).length}`).join(', ');
+    },
+    /** The arguments of every call, one call per line. */
+    argv: () => fs.readFileSync(path.join(root, 'argv.txt'), 'utf-8').trim(),
+  };
+}
+/**
+ * Runs the gate against a stub and compares the exit code, the calls (when given), one text that some output
+ * line starts with per `lines`, and the first word of the last line. `also(output)` may add an error text.
+ */
+async function auditRun(answers, { code, last, calls, lines = [], options, also }) {
+  const stub = auditStub(answers);
+  const output = [];
+  const exit = await runAuditGate(stub.args, {
+    npm: stub.npm,
+    backoffMs: 0,
+    today: AUDIT_TODAY,
+    log: (line) => output.push(line),
+    ...options,
+  });
+  const text = output.join('\n');
+  const missing = lines.find((start) => !text.split('\n').some((l) => l.startsWith(start)));
+  const error =
+    expectEqual('exit code', exit, code) ??
+    (calls ? expectEqual('calls', stub.calls(), calls) : null) ??
+    (missing ? `no line starts with "${missing}"` : null) ??
+    expectEqual('last line', output.at(-1)?.split(' ')[0], last) ??
+    also?.(text);
+  return error ? `${error}\n${text}` : null;
+}
+
+// The CI wiring of the client-JS check, the smoke suite and the audit: these prove that ci.yml runs all three.
 const BUDGET_RUN = 'npm run budget:client-js';
 const BUDGET_SCRIPT = 'node scripts/ci/check-client-js.mjs';
+const SMOKE_RUN = 'npx playwright test --project=smoke --fail-on-flaky-tests';
+const AUDIT_RUN = 'npm run audit:gate';
+const AUDIT_SCRIPT = 'node scripts/ci/audit-gate.mjs';
+/**
+ * The steps of ci.yml that must run. `step` names one in messages, `run` is its exact run line,
+ * `afterBuild` says that it has to follow npm run build in the same job, and `script` is the
+ * package.json script behind it with its exact command, where there is one.
+ */
+const BUDGET_GATE = { step: 'budget step', run: BUDGET_RUN, afterBuild: true, script: { name: 'budget:client-js', command: BUDGET_SCRIPT } };
+const SMOKE_GATE = { step: 'smoke step', run: SMOKE_RUN, afterBuild: true };
+const AUDIT_WIRING = { step: 'audit step', run: AUDIT_RUN, afterBuild: false, script: { name: 'audit:gate', command: AUDIT_SCRIPT } };
 /** The key of a YAML line (quoted or not) as [, indent, name, value], or null. */
 const yamlKey = (line) => /^( *)["']?([\w-]+)["']?:(?: +(.*))?$/.exec(line);
 /** `lines` cut before every line that starts a block at the indent of the first one. */
@@ -2081,12 +2751,14 @@ function yamlBody(lines, indent, name) {
   }
   return body;
 }
+/** True when the `defaults` key at `indent` among `lines` sets a shell, in block or flow notation. */
+const hasDefaultShell = (lines, indent) => /(?<![\w-])shell["']? *:/.test(yamlBody(lines, indent, 'defaults')?.join('\n') ?? '');
 /**
- * The problems with how ci.yml and package.json run the client-JS budget; [] when some job in
- * ci-ok.needs runs exactly BUDGET_RUN, unconditionally, after its build. No job id is fixed, so
- * the step may move. Comment lines are dropped first: a commented-out step is no step.
+ * The problems with how ci.yml and package.json run `gate`; [] when some job in ci-ok.needs runs
+ * exactly its run line, unconditionally, and after the build if the gate asks for that. No job id
+ * is fixed, so the step may move. Comment lines are dropped first: a commented-out step is no step.
  */
-function clientJsWiringProblems(workflow, pkg) {
+function gateWiringProblems(workflow, pkg, gate) {
   const lines = workflow.split(/\r?\n/).map((l) => l.replace(/(^|\s)#.*$/, '').trimEnd()).filter(Boolean);
   const jobs = yamlBlocks(yamlBody(lines, 0, 'jobs')?.slice(1) ?? []).map(([head, ...body]) => ({
     id: yamlKey(head)?.[2],
@@ -2096,7 +2768,7 @@ function clientJsWiringProblems(workflow, pkg) {
   const ciOk = jobs.find((j) => j.id === 'ci-ok');
   const needs = (ciOk && yamlBody(ciOk.body, ciOk.indent, 'needs'))?.join(' ').match(/[\w-]+/g) ?? [];
   const problems = [];
-  if (pkg.scripts?.['budget:client-js'] !== BUDGET_SCRIPT) problems.push(`package.json budget:client-js is not "${BUDGET_SCRIPT}"`);
+  if (gate.script && pkg.scripts?.[gate.script.name] !== gate.script.command) problems.push(`package.json ${gate.script.name} is not "${gate.script.command}"`);
   const found = [];
   for (const job of jobs) {
     let built = false;
@@ -2110,26 +2782,84 @@ function clientJsWiringProblems(workflow, pkg) {
         .join('\n')
         .replace(/^(["'])(.*)\1$/, '$2');
       if (run === 'npm run build') built = true;
-      if (run !== BUDGET_RUN) continue;
+      if (run !== gate.run) continue;
       const faults = [];
-      if (!built) faults.push('does not come after npm run build');
-      for (const key of ['if', 'continue-on-error']) {
+      if (gate.afterBuild && !built) faults.push('does not come after npm run build');
+      for (const key of ['if', 'continue-on-error', 'shell']) {
         if (yamlBody(step, indent, key)) faults.push(`has ${key}:`);
       }
       if (yamlBody(job.body, job.indent, 'continue-on-error')) faults.push('is in a job with continue-on-error:');
+      if (hasDefaultShell(job.body, job.indent)) faults.push('is in a job with a default shell (defaults: run: shell:)');
+      if (hasDefaultShell(lines, 0)) faults.push('is in a workflow with a default shell (defaults: run: shell:)');
       if (!needs.includes(job.id)) faults.push('is in a job that ci-ok does not need');
-      found.push(faults.map((fault) => `the budget step in ${job.id} ${fault}`));
+      found.push(faults.map((fault) => `the ${gate.step} in ${job.id} ${fault}`));
     }
   }
-  if (found.length === 0) problems.push(`no step runs exactly "${BUDGET_RUN}"`);
+  if (found.length === 0) problems.push(`no step runs exactly "${gate.run}"`);
   else if (!found.some((faults) => faults.length === 0)) problems.push(...found.flat());
   return problems;
 }
 /** The real ci.yml (with LF endings) and package.json. */
-const clientJsWiring = () => ({
+const gateWiring = () => ({
   workflow: fs.readFileSync(CI_YML, 'utf-8').replace(/\r\n/g, '\n'),
   pkg: JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8')),
 });
+/** The problems with `gate` in the real ci.yml, read with LF and with CRLF endings, as text or null. */
+function realGateProblems(gate) {
+  const { workflow, pkg } = gateWiring();
+  const problems = [workflow, workflow.replace(/\n/g, '\r\n')].flatMap((text) => gateWiringProblems(text, pkg, gate));
+  return problems.length ? problems.join('; ') : null;
+}
+/**
+ * Copies of `workflow` (LF endings) in which the step of `gate` is lost or no longer counts, by
+ * label, and `renamed`, a copy in which only its job has another id. `weakerRuns` adds run lines of
+ * this gate, by label. Null when the workflow has no such run line.
+ */
+function gateCopies(workflow, gate, weakerRuns) {
+  const line = new RegExp(`^( *(?:- )?)run: ${gate.run}$`, 'm').exec(workflow);
+  if (!line) return null;
+  const [run, lead] = line;
+  const steps = [...workflow.matchAll(/^( *)- .*\n(?:\1 .*\n|\n)*/gm)];
+  const step = steps.find((s) => s.index <= line.index && line.index < s.index + s[0].length);
+  const build = steps.findLast((s) => s.index < step.index && /run: npm run build\n/.test(s[0]));
+  const jobs = [...workflow.slice(0, line.index).matchAll(/^  ([\w-]+):$/gm)];
+  const id = jobs.at(-1)[1];
+  const word = new RegExp(`(?<![\\w-])${id}(?![\\w-])`);
+  const addLine = (extra) => workflow.replace(run, () => `${run}\n${' '.repeat(lead.length)}${extra}`);
+  const editRun = (to) => workflow.replace(run, () => `${lead}${to}`);
+  const lost = {
+    'step deleted': workflow.replace(step[0], ''),
+    'step commented out': editRun(`# run: ${gate.run}`),
+    ...Object.fromEntries(Object.entries(weakerRuns).map(([label, weaker]) => [label, editRun(`run: ${weaker}`)])),
+    piped: editRun(`run: ${gate.run} | tee report.txt`),
+    'piped on a continuation line': addLine('  | tee report.txt'),
+    'failure ignored': editRun(`run: ${gate.run} || true`),
+    'continue-on-error on the step': addLine('continue-on-error: true'),
+    'if on the step': addLine('if: false'),
+    'a shell of its own on the step': addLine('shell: bash -c "bash {0} || true"'),
+    // `defaults: run: shell:` does the same as `shell` on the step, from two places and in two notations.
+    'a default shell on the job': workflow.replace(jobs.at(-1)[0], (head) => `${head}\n    defaults:\n      run:\n        shell: bash -c "bash {0} || true"`),
+    'a default shell on the job, as a flow map': workflow.replace(jobs.at(-1)[0], (head) => `${head}\n    defaults: { run: { "shell": 'bash -c "bash {0} || true"' } }`),
+    'a default shell in the workflow': workflow.replace(/^jobs:$/m, (key) => `defaults:\n  run:\n    shell: bash -c "bash {0} || true"\n${key}`),
+    'a default shell in the workflow, as a flow map': workflow.replace(/^jobs:$/m, (key) => `defaults: { run: { shell: 'bash -c "bash {0} || true"' } }\n${key}`),
+    'continue-on-error on the job': workflow.replace(jobs.at(-1)[0], (head) => `${head}\n    continue-on-error: true`),
+    ...(gate.afterBuild && { 'step before the build': build && workflow.replace(step[0], '').replace(build[0], () => step[0] + build[0]) }),
+    'job not in ci-ok.needs': workflow.replace(/^  ci-ok:\n[\s\S]*/m, (ciOk) =>
+      ciOk.replace(/needs:[^\n]*/, (needs) => needs.replace(new RegExp(`${word.source},? *`), ''))),
+  };
+  const renamed = workflow
+    .replace(jobs.at(-1)[0], '  moved-job:')
+    .replace(/^ +needs:.*$/gm, (needs) => needs.replace(word, 'moved-job'));
+  return { lost, renamed };
+}
+/** Which lost copy of `gate` nobody would notice, or null. An edit that changes nothing would prove nothing, so it fails too. */
+function unnoticedLoss(workflow, pkg, gate, lost) {
+  for (const [label, text] of Object.entries(lost)) {
+    if (!text || text === workflow) return `${label}: the mutation changed nothing`;
+    if (gateWiringProblems(text, pkg, gate).length === 0) return `${label}: not reported`;
+  }
+  return null;
+}
 
 const cases = [
   {
@@ -2200,35 +2930,35 @@ const cases = [
   {
     name: 'test-count: total equal to the baseline passes',
     guard: TEST_COUNT,
-    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
+    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25.json'), '--smoke', tc('smoke-good.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
     expectExit: 0,
     expectOutput: ['test-count: jest 66 + e2e 25 = 91 (baseline 91)'],
   },
   {
     name: 'test-count: total one below the baseline fails',
     guard: TEST_COUNT,
-    args: ['--jest', tc('jest-65.json'), '--list', tc('list-25.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
+    args: ['--jest', tc('jest-65.json'), '--list', tc('list-25.json'), '--smoke', tc('smoke-good.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
     expectExit: 1,
     expectOutput: ['test-count: jest 65 + e2e 25 = 90 (baseline 91)', 'rewrite tests, never delete'],
   },
   {
     name: 'test-count: a spec listed under two projects counts once',
     guard: TEST_COUNT,
-    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25-two-projects.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
+    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25-two-projects.json'), '--smoke', tc('smoke-good.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
     expectExit: 0,
     expectOutput: ['test-count: jest 66 + e2e 25 = 91 (baseline 91)'],
   },
   {
     name: 'test-count: a skipped Jest test fails',
     guard: TEST_COUNT,
-    args: ['--jest', tc('jest-pending.json'), '--list', tc('list-25.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
+    args: ['--jest', tc('jest-pending.json'), '--list', tc('list-25.json'), '--smoke', tc('smoke-good.json'), '--baseline', tc('baseline-91.json'), '--root', tc('clean')],
     expectExit: 1,
     expectOutput: ['1 skipped Jest test'],
   },
   {
     name: 'test-count: a test.only( call under e2e/ fails',
     guard: TEST_COUNT,
-    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25.json'), '--baseline', tc('baseline-91.json'), '--root', tc('focused')],
+    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25.json'), '--smoke', tc('smoke-good.json'), '--baseline', tc('baseline-91.json'), '--root', tc('focused')],
     expectExit: 1,
     expectOutput: ['focused/skipped call', 'x.ts:2'],
   },
@@ -2263,7 +2993,7 @@ const cases = [
   {
     name: 'test-count: --update with a lower total fails and leaves the baseline unchanged',
     guard: TEST_COUNT,
-    args: ['--jest', tc('jest-65.json'), '--list', tc('list-25.json'), '--root', tc('clean'), '--update'],
+    args: ['--jest', tc('jest-65.json'), '--list', tc('list-25.json'), '--smoke', tc('smoke-good.json'), '--root', tc('clean'), '--update'],
     setup: () => {
       lowerUpdateBaseline = tempBaseline('baseline-91.json');
       return ['--baseline', lowerUpdateBaseline];
@@ -2278,7 +3008,7 @@ const cases = [
   {
     name: 'test-count: --update with a higher total raises the baseline',
     guard: TEST_COUNT,
-    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25.json'), '--root', tc('clean'), '--update'],
+    args: ['--jest', tc('jest-66.json'), '--list', tc('list-25.json'), '--smoke', tc('smoke-good.json'), '--root', tc('clean'), '--update'],
     setup: () => {
       raiseUpdateBaseline = tempBaseline('baseline-90.json');
       return ['--baseline', raiseUpdateBaseline];
@@ -2292,6 +3022,7 @@ const cases = [
         : `baseline not raised: ${JSON.stringify(written)}`;
     },
   },
+  ...SMOKE_LIST_CASES,
   {
     // GUARD-06: a jsx-a11y violation must fail lint (exit 1 with a jsx-a11y rule id).
     // ESLint exits 2 on a config or parse fault, so exit 1 plus the rule prefix proves the rule fired.
@@ -2390,28 +3121,112 @@ const cases = [
     expectOutput: ['same-classnames: compared 0 files'],
   },
   {
-    name: 'visual-run: the newest run of the named workflow is chosen',
-    fn: () => expectEqual('pickRun id', pickRun(runs, 'CI')?.id, 102),
+    name: 'visual-run: the runs of the named workflow file come newest first',
+    fn: () => expectEqual('run ids', runsOf(runs, 'full-suite.yml').map((r) => r.id).join(','), '102,101'),
   },
   {
     name: 'visual-run: a successful Visual Regression job is pass',
-    fn: () => expectEqual('outcome', evaluate(runs, vr('jobs-pass.json').jobs, VISUAL_JOB), 'pass'),
+    fn: () => visualCase(runs, { 102: 'jobs-pass.json' }, 'pass', 102, [102]),
   },
   {
     name: 'visual-run: a failed Visual Regression job is fail',
-    fn: () => expectEqual('outcome', evaluate(runs, vr('jobs-fail.json').jobs, VISUAL_JOB), 'fail'),
+    fn: () => visualCase(runs, { 102: 'jobs-fail.json' }, 'fail', 102, [102]),
   },
   {
     name: 'visual-run: an in-progress job, or a running run without the job yet, is pending',
-    fn: () =>
-      expectEqual('in-progress job', evaluate(runs, vr('jobs-pending.json').jobs, VISUAL_JOB), 'pending') ??
-      expectEqual('running run, no job yet', evaluate(runs, vr('jobs-no-visual.json').jobs, VISUAL_JOB), 'pending'),
+    fn: async () =>
+      (await visualCase(runs, { 102: 'jobs-pending.json' }, 'pending', 102, [102])) ??
+      (await visualCase(runs, { 102: 'jobs-no-visual.json' }, 'pending', 102, [102])),
   },
   {
-    name: 'visual-run: no CI run, or a finished run without the job, is missing',
+    name: 'visual-run: no full-suite run, or a finished run without the job, is missing',
+    fn: async () =>
+      (await visualCase([], {}, 'missing', null, [])) ??
+      (await visualCase(runsCompleted, { 102: 'jobs-no-visual.json' }, 'missing', 102, [102])),
+  },
+  // Phase 21 (D-20): the full suite can run in parts, so the newest run of a commit may not have compared a pixel.
+  {
+    name: 'visual-run: a passed comparison below a newer e2e-only run is pass and names the older run (D-20)',
+    fn: () => visualCase(runsPartial, { 202: 'jobs-skipped.json', 201: 'jobs-pass.json' }, 'pass', 201, [202, 201]),
+  },
+  {
+    name: 'visual-run: a newer e2e-only run that is still going does not hide a passed comparison (D-20)',
     fn: () =>
-      expectEqual('no CI run', evaluate(vr('runs-no-ci.json').workflow_runs, [], VISUAL_JOB), 'missing') ??
-      expectEqual('finished run, no job', evaluate(runsCompleted, vr('jobs-no-visual.json').jobs, VISUAL_JOB), 'missing'),
+      visualCase(
+        runsPartial.map((r) => (r.id === 202 ? { ...r, status: 'in_progress', conclusion: null } : r)),
+        { 202: 'jobs-skipped.json', 201: 'jobs-pass.json' },
+        'pass',
+        201,
+        [202, 201],
+      ),
+  },
+  {
+    name: 'visual-run: a failed comparison below a newer perf-only run is fail (D-20)',
+    fn: () =>
+      visualCase(
+        runsPartial.map((r) => (r.id === 202 ? { ...r, name: 'Full suite (perf)' } : r)),
+        { 202: 'jobs-skipped.json', 201: 'jobs-fail.json' },
+        'fail',
+        201,
+        [202, 201],
+      ),
+  },
+  {
+    name: 'visual-run: only runs that skipped the job are missing (D-20)',
+    fn: () => visualCase(runsPartial, { 202: 'jobs-skipped.json', 201: 'jobs-skipped.json' }, 'missing', null, [202, 201]),
+  },
+  {
+    name: 'visual-run: the newest run without any jobs yet is pending, whatever an older run says',
+    fn: () => visualCase(runs, { 102: null, 101: 'jobs-pass.json' }, 'pending', 102, [102]),
+  },
+  {
+    name: 'visual-run: a cancelled Visual Regression job is fail',
+    fn: async () => {
+      const cancelled = vr('jobs-pass.json').jobs.map((j) => (j.name === VISUAL_JOB.job ? { ...j, conclusion: 'cancelled' } : j));
+      return expectEqual('outcome', (await evaluate(runsCompleted, async () => cancelled, VISUAL_JOB)).outcome, 'fail');
+    },
+  },
+  {
+    name: 'visual-run: a run of another workflow file is ignored, even when it is named Full suite (all)',
+    fn: () => visualCase(vr('runs-no-ci.json').workflow_runs, {}, 'missing', null, []),
+  },
+  {
+    name: 'visual-run: no run older than the one that decided is asked for its jobs',
+    fn: () =>
+      visualCase(
+        [...runsPartial, { ...runsPartial[0], id: 200, created_at: '2026-10-10T09:00:00Z' }],
+        { 202: 'jobs-skipped.json', 201: 'jobs-pass.json' },
+        'pass',
+        201,
+        [202, 201],
+      ),
+  },
+  {
+    name: 'visual-run: while waiting, a finished run that skipped the job is asked for its jobs once per attempt',
+    fn: async () => {
+      const asked = [];
+      const jobsOf = rememberSkipped(jobsFrom({ 202: 'jobs-skipped.json', 201: 'jobs-pending.json' }, asked), VISUAL_JOB.job);
+      const older = { ...runsPartial[0], status: 'in_progress', conclusion: null };
+      const poll = (attempt) => evaluate([older, { ...runsPartial[1], run_attempt: attempt }], jobsOf, VISUAL_JOB);
+      const outcomes = [];
+      for (const attempt of [1, 1, 2, 2]) outcomes.push((await poll(attempt)).outcome);
+      return (
+        expectEqual('outcomes', outcomes.join(','), 'pending,pending,pending,pending') ??
+        expectEqual('runs asked about', asked.join(','), '202,201,201,202,201,201')
+      );
+    },
+  },
+  {
+    name: 'visual-run: MISSING names the start command only for Visual Regression in full-suite.yml (21 IN-01)',
+    fn: () => {
+      const line = (over) => missingLine({ ...VISUAL_JOB, sha: 'abc', ...over });
+      const plain = (job, workflow) => `MISSING no "${job}" job ran in ${workflow} for abc`;
+      return (
+        expectEqual('default', line(), `${plain('Visual Regression', 'full-suite.yml')}; start it with: gh workflow run full-suite.yml --ref BRANCH -f part=visual`) ??
+        expectEqual('--workflow ci.yml', line({ workflow: 'ci.yml' }), plain('Visual Regression', 'ci.yml')) ??
+        expectEqual('--job', line({ job: 'Performance Budgets' }), plain('Performance Budgets', 'full-suite.yml'))
+      );
+    },
   },
   {
     name: 'snapshot-commit: linux PNGs inside an allowed subdirectory pass',
@@ -2620,6 +3435,34 @@ const cases = [
     },
   },
   {
+    name: 'client-js: an allowance line one byte over perPhaseAllowanceBytes exits 2 (20 WR-03)',
+    guard: CLIENT_JS,
+    args: [],
+    setup: () => clientJsArgs(CLIENT_JS_1000, clientJsBudget(1000, [4097])),
+    expectExit: 2,
+    expectOutput: ['ERROR', 'allowances[0].bytes', '4097', '4096'],
+  },
+  {
+    name: 'client-js: an allowance line of exactly perPhaseAllowanceBytes is valid',
+    guard: CLIENT_JS,
+    args: [],
+    setup: () => clientJsArgs(CLIENT_JS_1000, clientJsBudget(1000, [4096])),
+    expectExit: 0,
+    expectOutput: ['OK 4096 bytes left under the cap'],
+  },
+  {
+    name: 'client-js: an allowance line without a phase is invalid (20 WR-03)',
+    fn: () => allowanceProblems([undefined, '', ' ', 22].map((phase) => [secondAllowance({ phase }), 'allowances[1].phase'])),
+  },
+  {
+    name: 'client-js: an allowance line without a reason is invalid (20 WR-03)',
+    fn: () => allowanceProblems([undefined, '', ' ', 22].map((reason) => [secondAllowance({ reason }), 'allowances[1].reason'])),
+  },
+  {
+    name: 'client-js: a second allowance line for the same phase is invalid, also with a space around it (20 WR-03)',
+    fn: () => allowanceProblems(['22', ' 22', '22 '].map((phase) => [secondAllowance({ phase }), 'allowances[1].phase'])),
+  },
+  {
     name: 'client-js: walk counts nested .js files and ignores .js.map and .css files',
     fn: () => {
       const [, dir] = clientJsArgs({ 'a.js': 5, 'a.js.map': 50, 'b.css': 60, 'app/deep/c.js': 7 });
@@ -2655,54 +3498,512 @@ const cases = [
   },
   {
     name: 'client-js: ci.yml runs the budget check after the build, in a job CI OK needs (PERF-03)',
-    fn: () => {
-      const { workflow, pkg } = clientJsWiring();
-      const problems = [workflow, workflow.replace(/\n/g, '\r\n')].flatMap((text) => clientJsWiringProblems(text, pkg));
-      return problems.length ? problems.join('; ') : null;
-    },
+    fn: () => realGateProblems(BUDGET_GATE),
   },
   {
     name: 'client-js: a lost or weakened budget step is reported, a renamed job is not (PERF-03)',
     fn: () => {
-      const { workflow, pkg } = clientJsWiring();
-      const line = /^( *(?:- )?)run: npm run budget:client-js$/m.exec(workflow);
-      if (!line) return 'no run line to mutate';
-      const [run, lead] = line;
-      const steps = [...workflow.matchAll(/^( *)- .*\n(?:\1 .*\n|\n)*/gm)];
-      const step = steps.find((s) => s.index <= line.index && line.index < s.index + s[0].length);
-      const build = steps.findLast((s) => s.index < step.index && /run: npm run build\n/.test(s[0]));
-      const jobs = [...workflow.slice(0, line.index).matchAll(/^  ([\w-]+):$/gm)];
-      const id = jobs.at(-1)[1];
-      const word = new RegExp(`(?<![\\w-])${id}(?![\\w-])`);
-      const addLine = (extra) => workflow.replace(run, () => `${run}\n${' '.repeat(lead.length)}${extra}`);
-      const editRun = (to) => workflow.replace(run, () => `${lead}${to}`);
-      const lost = {
-        'step deleted': workflow.replace(step[0], ''),
-        'step commented out': editRun(`# run: ${BUDGET_RUN}`),
-        'report-only': editRun(`run: ${BUDGET_RUN} -- --report-only`),
-        piped: editRun(`run: ${BUDGET_RUN} | tee report.txt`),
-        'piped on a continuation line': addLine('  | tee report.txt'),
-        'failure ignored': editRun(`run: ${BUDGET_RUN} || true`),
-        'continue-on-error on the step': addLine('continue-on-error: true'),
-        'if on the step': addLine('if: false'),
-        'continue-on-error on the job': workflow.replace(jobs.at(-1)[0], (head) => `${head}\n    continue-on-error: true`),
-        'step before the build': build && workflow.replace(step[0], '').replace(build[0], () => step[0] + build[0]),
-        'job not in ci-ok.needs': workflow.replace(/^  ci-ok:\n[\s\S]*/m, (ciOk) =>
-          ciOk.replace(/needs:[^\n]*/, (needs) => needs.replace(new RegExp(`${word.source},? *`), ''))),
-      };
-      // An edit that changes nothing would prove nothing, so it fails the case.
-      for (const [label, text] of Object.entries(lost)) {
-        if (!text || text === workflow) return `${label}: the mutation changed nothing`;
-        if (clientJsWiringProblems(text, pkg).length === 0) return `${label}: not reported`;
-      }
+      const { workflow, pkg } = gateWiring();
+      const copies = gateCopies(workflow, BUDGET_GATE, { 'report-only': `${BUDGET_RUN} -- --report-only` });
+      if (!copies) return 'no run line to mutate';
+      const unnoticed = unnoticedLoss(workflow, pkg, BUDGET_GATE, copies.lost);
+      if (unnoticed) return unnoticed;
       const script = { scripts: { ...pkg.scripts, 'budget:client-js': `${BUDGET_SCRIPT} --report-only` } };
-      if (clientJsWiringProblems(workflow, script).length === 0) return 'changed package script: not reported';
-      const renamed = workflow
-        .replace(jobs.at(-1)[0], '  moved-budget:')
-        .replace(/^ +needs:.*$/gm, (needs) => needs.replace(word, 'moved-budget'));
-      if (renamed === workflow) return 'renamed job: the mutation changed nothing';
-      const problems = clientJsWiringProblems(renamed, pkg);
+      if (gateWiringProblems(workflow, script, BUDGET_GATE).length === 0) return 'changed package script: not reported';
+      if (copies.renamed === workflow) return 'renamed job: the mutation changed nothing';
+      const problems = gateWiringProblems(copies.renamed, pkg, BUDGET_GATE);
       return problems.length ? `renamed job: ${problems.join('; ')}` : null;
+    },
+  },
+  {
+    name: 'smoke-step: ci.yml runs the smoke suite after the build, in a job CI OK needs (CI-03)',
+    fn: () => realGateProblems(SMOKE_GATE),
+  },
+  {
+    name: 'smoke-step: a lost or weakened smoke step is reported (CI-03)',
+    fn: () => {
+      const { workflow, pkg } = gateWiring();
+      const copies = gateCopies(workflow, SMOKE_GATE, { 'flaky tests allowed': SMOKE_RUN.replace(' --fail-on-flaky-tests', '') });
+      return copies ? unnoticedLoss(workflow, pkg, SMOKE_GATE, copies.lost) : 'no run line to mutate';
+    },
+  },
+  {
+    name: 'audit-gate: a clean report passes, whatever the exit code of npm is (D-31)',
+    fn: () =>
+      auditRun({ production: ['clean'] }, {
+        code: 0,
+        last: 'OK',
+        calls: 'production 1, full 1',
+        also: (text) => (text.includes('::warning::') ? 'a clean report warns' : null),
+      }),
+  },
+  {
+    name: 'audit-gate: a production high fails and names id and package, and is never asked for again (D-31)',
+    fn: () =>
+      auditRun({ production: ['prod-high'] }, {
+        code: 1,
+        last: 'FAIL',
+        calls: 'production 1, full 1',
+        lines: ['blocking: high GHSA-2p57-rm9w-gvfp ip: '],
+      }),
+  },
+  {
+    name: 'audit-gate: a production critical fails and names id and package (D-31)',
+    fn: () =>
+      auditRun({ production: ['prod-critical'] }, {
+        code: 1,
+        last: 'FAIL',
+        calls: 'production 1, full 1',
+        lines: ['blocking: critical GHSA-xvch-5gv4-984h minimist: '],
+      }),
+  },
+  {
+    name: 'audit-gate: a production moderate passes with a warning (D-31)',
+    fn: () =>
+      auditRun({ production: ['prod-moderate'] }, {
+        code: 0,
+        last: 'OK',
+        lines: ['production: moderate GHSA-p8p7-x288-28g6 request: ', '::warning::production advisories below high (1): GHSA-p8p7-x288-28g6 (request)'],
+      }),
+  },
+  {
+    name: 'audit-gate: a high in development only passes with a warning (D-31)',
+    fn: () =>
+      auditRun({ production: ['clean'], full: ['dev-only'] }, {
+        code: 0,
+        last: 'OK',
+        lines: ['development: high GHSA-grv7-fg5c-xmjg braces: ', '::warning::development advisories (1): GHSA-grv7-fg5c-xmjg (braces)'],
+      }),
+  },
+  {
+    name: 'audit-gate: a failed production call is tried three times and exits 2 (D-31)',
+    fn: () =>
+      auditRun({ production: ['failed-call'] }, {
+        code: 2,
+        last: 'ERROR',
+        calls: 'production 3, full 0',
+        also: (text) => (text.includes('500 Internal Server Error') ? null : "npm's reason is not printed"),
+      }),
+  },
+  {
+    name: 'audit-gate: a failed call that recovers on the second try gives the verdict of the report (D-31)',
+    fn: async () =>
+      (await auditRun({ production: ['failed-call', 'clean'], full: ['clean'] }, { code: 0, last: 'OK', calls: 'production 2, full 1' })) ??
+      auditRun({ production: ['failed-call', 'prod-high'], full: ['prod-high'] }, { code: 1, last: 'FAIL', calls: 'production 2, full 1' }),
+  },
+  {
+    name: 'audit-gate: an answer that is no JSON counts as a failed call (D-31)',
+    fn: () => auditRun({ production: ['<html>502 Bad Gateway</html>'] }, { code: 2, last: 'ERROR', calls: 'production 3, full 0' }),
+  },
+  {
+    name: 'audit-gate: a valid exception lets its advisory pass and still lists it (D-31)',
+    fn: () =>
+      auditRun({ production: ['prod-high'], exceptions: [auditException()] }, {
+        code: 0,
+        last: 'OK',
+        lines: ['excepted: high GHSA-2p57-rm9w-gvfp ip: '],
+      }),
+  },
+  {
+    name: 'audit-gate: an exception that expired yesterday fails, one that expires today passes (D-31)',
+    fn: async () =>
+      (await auditRun({ production: ['prod-high'], exceptions: [auditException({ expires: '2026-03-09' })] }, {
+        code: 1,
+        last: 'FAIL',
+        lines: ['problem: exceptions[0].expires ', 'blocking: high '],
+      })) ??
+      auditRun({ production: ['prod-high'], exceptions: [auditException({ expires: AUDIT_TODAY })] }, { code: 0, last: 'OK' }),
+  },
+  {
+    name: 'audit-gate: an exception without a reason fails and is named by its index and field (D-31)',
+    fn: async () =>
+      (await auditRun({ production: ['prod-high'], exceptions: [auditException({ reason: undefined })] }, {
+        code: 1,
+        last: 'FAIL',
+        lines: ['problem: exceptions[0].reason '],
+      })) ?? exceptionProblem(auditException({ reason: '  ' }), 'exceptions[0].reason '),
+  },
+  {
+    name: 'audit-gate: a failed call for the development findings only warns, and hides no production finding (D-29)',
+    fn: async () =>
+      (await auditRun({ production: ['clean'], full: ['failed-call'] }, {
+        code: 0,
+        last: 'OK',
+        calls: 'production 1, full 3',
+        lines: ['::warning::the development findings are unknown'],
+      })) ?? auditRun({ production: ['prod-high'], full: ['failed-call'] }, { code: 1, last: 'FAIL', calls: 'production 1, full 3' }),
+  },
+  {
+    name: 'audit-gate: {} and an empty output count as a failed call',
+    fn: async () => {
+      for (const answer of ['{}', '']) {
+        const error = await auditRun({ production: [answer] }, { code: 2, last: 'ERROR', calls: 'production 3, full 0' });
+        if (error) return `${JSON.stringify(answer)}: ${error}`;
+      }
+      return null;
+    },
+  },
+  {
+    // Every attempt hangs, so a slow start of the stub can't change the verdict.
+    name: 'audit-gate: a call that hangs past its time limit is stopped and counts as failed',
+    fn: () =>
+      auditRun({ production: [null] }, {
+        code: 2,
+        last: 'ERROR',
+        options: { timeoutMs: 300, attempts: 2 },
+        also: (text) => (text.includes('no answer within 0.3 s') && text.includes('after 2 attempts') ? null : 'the time limit is not named'),
+      }),
+  },
+  {
+    name: 'audit-gate: readReport takes a report and refuses every other shape with a reason',
+    fn: () => {
+      const reports = auditReports();
+      for (const name of ['clean', 'prod-high', 'dev-only', 'two-advisories']) {
+        if (!readReport(JSON.stringify(reports[name])).report) return `${name} was refused`;
+      }
+      const bad = {
+        ...Object.fromEntries(['null', '[]', '7', 'npm error', '{"error":{"code":"ENOLOCK","summary":"no lockfile"}}'].map((t) => [t, t])),
+        'the failed call': JSON.stringify(reports['failed-call']),
+        'a report with an error key': JSON.stringify({ ...reports.clean, error: { summary: '', detail: '' } }),
+        'a report without vulnerabilities': JSON.stringify({ ...reports.clean, vulnerabilities: undefined }),
+        'a report without metadata.vulnerabilities': JSON.stringify({ ...reports.clean, metadata: {} }),
+      };
+      for (const [label, text] of Object.entries(bad)) {
+        const { report, failed } = readReport(text);
+        if (report || typeof failed !== 'string' || failed === '') return `${label}: ${JSON.stringify({ report, failed })}`;
+      }
+      return expectEqual('ENOLOCK reason', readReport(bad['{"error":{"code":"ENOLOCK","summary":"no lockfile"}}']).failed, 'no lockfile');
+    },
+  },
+  {
+    name: 'audit-gate: an exception takes out one advisory, a second one of the same package still fails',
+    fn: () => {
+      const [first, second] = FORM_DATA_EXCEPTIONS;
+      return (
+        expectEqual('no exception', auditIds(judgeAudit('two-advisories').blocking), `${first.ghsa} ${second.ghsa}`) ??
+        expectEqual('first excepted', auditIds(judgeAudit('two-advisories', { exceptions: [first] }).blocking), second.ghsa) ??
+        expectEqual('second excepted', auditIds(judgeAudit('two-advisories', { exceptions: [second] }).blocking), first.ghsa) ??
+        expectEqual(
+          'the same id for another package',
+          auditIds(judgeAudit('two-advisories', { exceptions: [{ ...first, package: 'request' }, second] }).blocking),
+          first.ghsa
+        )
+      );
+    },
+  },
+  {
+    name: 'audit-gate: a parent package needs no exception of its own',
+    fn: () => {
+      const v = judgeAudit('two-advisories', { exceptions: FORM_DATA_EXCEPTIONS });
+      return v.blocking.length === 0 && v.problems.length === 0 && v.warnings.length === 0 && v.excepted.length === 2
+        ? null
+        : JSON.stringify(v);
+    },
+  },
+  {
+    name: 'audit-gate: an exception of exactly the maximum days is valid, one day more is not',
+    fn: async () => {
+      // Without a maxDays option, so MAX_EXCEPTION_DAYS decides.
+      const length = (days) => {
+        const expires = new Date(Date.parse(`${AUDIT_TODAY}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+        return { production: ['prod-high'], exceptions: [auditException({ added: AUDIT_TODAY, expires })] };
+      };
+      return (
+        (await auditRun(length(MAX_EXCEPTION_DAYS), { code: 0, last: 'OK' })) ??
+        auditRun(length(MAX_EXCEPTION_DAYS + 1), { code: 1, last: 'FAIL', lines: ['problem: exceptions[0].expires '] })
+      );
+    },
+  },
+  {
+    name: 'audit-gate: an entry with a missing or wrong field, a date that is none or a future start is invalid',
+    fn: () => {
+      for (const [patch, field] of [
+        [{ ghsa: undefined }, 'ghsa'],
+        [{ ghsa: 'GHSA-2p57' }, 'ghsa'],
+        [{ ghsa: 'x GHSA-2p57-rm9w-gvfp' }, 'ghsa'],
+        [{ package: '' }, 'package'],
+        [{ package: 7 }, 'package'],
+        [{ added: undefined }, 'added'],
+        [{ added: '2026-02-30' }, 'added'],
+        [{ added: '2026-03-01T00:00:00Z' }, 'added'],
+        [{ added: '2026-03-11' }, 'added'],
+        [{ expires: undefined }, 'expires'],
+        [{ expires: '2026-13-01' }, 'expires'],
+        [{ expires: '31.03.2026' }, 'expires'],
+      ]) {
+        const error = exceptionProblem(auditException(patch), `exceptions[0].${field} `);
+        if (error) return error;
+      }
+      for (const entry of [null, 'GHSA-2p57-rm9w-gvfp', []]) {
+        const error = exceptionProblem(entry, 'exceptions[0]');
+        if (error) return error;
+      }
+      return null;
+    },
+  },
+  {
+    name: 'audit-gate: the same advisory listed twice is invalid, and the second entry is named',
+    fn: () => {
+      const { problems } = judgeAudit('prod-high', { exceptions: [auditException(), auditException({ reason: 'again' })] });
+      return problems.length === 1 && problems[0].startsWith('exceptions[1].ghsa ') ? null : JSON.stringify(problems);
+    },
+  },
+  {
+    name: 'audit-gate: with a maximum of 0 days every entry fails',
+    fn: () =>
+      exceptionProblem(auditException(), 'exceptions[0]', 0) ??
+      exceptionProblem(auditException({ added: AUDIT_TODAY, expires: AUDIT_TODAY }), 'exceptions[0]', 0),
+  },
+  {
+    name: 'audit-gate: an entry that matches no production advisory is a warning',
+    fn: () => {
+      for (const [production, full] of [
+        ['clean', 'clean'],
+        ['clean', 'prod-high'],
+      ]) {
+        const v = judgeAudit(production, { full, exceptions: [auditException()] });
+        const said = v.warnings.filter((w) => w.includes('GHSA-2p57-rm9w-gvfp (ip)') && w.startsWith('exceptions without a production advisory'));
+        if (v.problems.length || v.blocking.length || said.length !== 1) return `${production}, ${full}: ${JSON.stringify(v)}`;
+      }
+      return null;
+    },
+  },
+  {
+    name: 'audit-gate: an exception whose advisory has a fix by now is a warning',
+    fn: () => {
+      const exceptions = [auditException()];
+      const before = judgeAudit('prod-high', { exceptions });
+      if (before.warnings.length) return `without a fix: ${JSON.stringify(before.warnings)}`;
+      for (const fix of [true, { name: 'ip', version: '3.0.0', isSemVerMajor: true }]) {
+        const report = auditReports()['prod-high'];
+        report.vulnerabilities.ip.fixAvailable = fix;
+        const v = judgeAudit(report, { exceptions });
+        if (v.problems.length || v.blocking.length || v.warnings.length !== 1 || !v.warnings[0].endsWith('GHSA-2p57-rm9w-gvfp (ip)')) {
+          return `${JSON.stringify(fix)}: ${JSON.stringify(v)}`;
+        }
+      }
+      return null;
+    },
+  },
+  {
+    name: 'audit-gate: a high or critical package without such an advisory behind it fails',
+    fn: async () => {
+      const reports = auditReports();
+      const names = unexplained(reports['broken-via']).join(' ');
+      const explained = ['prod-high', 'prod-critical', 'prod-moderate', 'two-advisories'].filter((n) => unexplained(reports[n]).length);
+      const lost = [
+        ['a via that points nowhere', { via: ['gone'] }],
+        ['no via', { via: undefined }],
+        ['only a moderate advisory', { via: [{ ...reports['prod-high'].vulnerabilities.ip.via[0], severity: 'moderate' }] }],
+      ].filter(([, patch]) => {
+        const report = auditReports()['prod-high'];
+        Object.assign(report.vulnerabilities.ip, patch);
+        return judgeAudit(report).problems.length !== 1;
+      });
+      return (
+        expectEqual('broken-via', names, 'form-data request') ??
+        (explained.length ? `reported although explained: ${explained.join(' ')}` : null) ??
+        (lost.length ? `not reported: ${lost.map(([label]) => label).join(', ')}` : null) ??
+        auditRun({ production: ['broken-via'] }, { code: 1, last: 'FAIL', lines: ['problem: '] })
+      );
+    },
+  },
+  {
+    name: 'audit-gate: totals that name more high or critical packages than the entries fail, no other mismatch does (21 IN-02)',
+    fn: async () => {
+      const withTotals = (name, totals) => {
+        const report = auditReports()[name];
+        Object.assign(report.metadata.vulnerabilities, totals);
+        return report;
+      };
+      for (const [name, totals, want] of [
+        ['clean', { high: 3, total: 3 }, 1],
+        ['clean', { critical: 1, total: 1 }, 1],
+        ['prod-high', { high: 2, total: 2 }, 1],
+        ['prod-moderate', { moderate: 0, high: 1 }, 1],
+        ['clean', { moderate: 3, total: 3 }, 0],
+        ['clean', { total: 3 }, 0],
+        ['prod-high', { high: 0, total: 0 }, 0],
+        ['prod-high', { high: 0, critical: 1 }, 0],
+      ]) {
+        const { problems } = judgeAudit(withTotals(name, totals), { full: 'clean' });
+        if (problems.length !== want) return `${name} ${JSON.stringify(totals)}: ${JSON.stringify(problems)}`;
+      }
+      const answer = JSON.stringify(withTotals('clean', { high: 3, total: 3 }));
+      return auditRun({ production: [answer] }, { code: 1, last: 'FAIL', calls: 'production 1, full 1', lines: ['problem: npm counts 3 '] });
+    },
+  },
+  {
+    name: 'audit-gate: a severity that npm does not use today fails, on the advisory and on the package',
+    fn: () => {
+      const report = auditReports()['prod-moderate'];
+      report.vulnerabilities.request.severity = 'severe';
+      const onPackage = judgeAudit(report);
+      report.vulnerabilities.request.via[0].severity = 'severe';
+      const onBoth = judgeAudit(report);
+      return onPackage.problems.length === 1 && onBoth.blocking.length === 1 ? null : JSON.stringify({ onPackage, onBoth });
+    },
+  },
+  {
+    name: 'audit-gate: findings are listed by severity, id and package in any input order',
+    fn: () => {
+      const all = Object.values(auditReports()).flatMap((r) => Object.values(r.vulnerabilities ?? {}));
+      // The same id for two packages, so the package decides.
+      const twin = structuredClone(all.find((v) => v.name === 'ip'));
+      Object.assign(twin, { name: 'ip-twin' });
+      Object.assign(twin.via[0], { name: 'ip-twin' });
+      const listed = (entries) => {
+        const report = { vulnerabilities: Object.fromEntries(entries.map((v) => [v.name, v])) };
+        const v = judgeAudit(report);
+        return [...v.blocking, ...v.below].map((a) => `${a.severity} ${a.id} ${a.package}`).join('\n');
+      };
+      const broken = auditReports()['broken-via'].vulnerabilities;
+      const entries = [...all.filter((v) => v.via.some((via) => via.title) && !Object.values(broken).includes(v)), twin];
+      const want = [
+        'critical GHSA-fjxv-7rqg-78g4 form-data',
+        'critical GHSA-xvch-5gv4-984h minimist',
+        'high GHSA-2p57-rm9w-gvfp ip',
+        'high GHSA-2p57-rm9w-gvfp ip-twin',
+        'high GHSA-grv7-fg5c-xmjg braces',
+        'high GHSA-hmw2-7cc7-3qxx form-data',
+        'moderate GHSA-p8p7-x288-28g6 request',
+      ].join('\n');
+      return expectEqual('as given', listed(entries), want) ?? expectEqual('reversed', listed(entries.toReversed()), want);
+    },
+  },
+  {
+    // GitHub reads `::` at the start of a line and `##[` anywhere in it as a command.
+    name: 'audit-gate: text of an advisory never starts a line and holds no workflow command (T-21-36)',
+    fn: async () => {
+      const report = auditReports()['prod-high'];
+      const [via] = report.vulnerabilities.ip.via;
+      via.title = '::error::one\n::add-mask::two\r\n##[add-mask]three\u2028::stop-commands::four\u001b[2K';
+      via.name = 'ip\n::error::five';
+      const check = (text) => {
+        const bad = text.split(/[\r\n\u2028]/).find((l) => (l.startsWith('::') && !l.startsWith('::warning::')) || l.includes('##['));
+        if (bad) return `a command got through: ${JSON.stringify(bad)}`;
+        if (text.includes('\u001b')) return 'a control character got through';
+        const titled = text.split('\n').find((l) => l.startsWith('::warning::') && l.includes('stop-commands'));
+        return titled ? `a warning holds the title: ${titled}` : null;
+      };
+      const failedCall = JSON.stringify({ message: 'boom\n::error::six ##[error]seven', error: {} });
+      return (
+        (await auditRun({ production: [JSON.stringify(report)] }, { code: 1, last: 'FAIL', also: check })) ??
+        (await auditRun({ production: ['clean'], full: [JSON.stringify(report)] }, { code: 0, last: 'OK', also: check })) ??
+        (await auditRun({ production: [failedCall] }, { code: 2, last: 'ERROR', also: check })) ??
+        auditRun({ production: ['clean'], full: [failedCall] }, { code: 0, last: 'OK', also: check })
+      );
+    },
+  },
+  {
+    name: 'audit-gate: a missing, unreadable or wrongly shaped exception list exits 2 before npm is asked',
+    fn: async () => {
+      for (const exceptions of [null, '', '[', '{}', 'null']) {
+        const error = await auditRun({ production: ['clean'], exceptions }, { code: 2, last: 'ERROR', calls: 'production 0, full 0' });
+        if (error) return `${JSON.stringify(exceptions)}: ${error}`;
+      }
+      return null;
+    },
+  },
+  {
+    name: 'audit-gate: an unknown argument exits 2',
+    guard: AUDIT_GATE,
+    args: ['--exception'],
+    expectExit: 2,
+    expectOutput: ['unknown argument --exception', 'usage:'],
+  },
+  {
+    name: 'audit-gate: a flag without its value exits 2',
+    guard: AUDIT_GATE,
+    args: ['--exceptions'],
+    expectExit: 2,
+    expectOutput: ['--exceptions needs a value', 'usage:'],
+  },
+  {
+    name: 'audit-gate: started as a script it asks the npm that runs it, and without one it exits 2 and names the npm script',
+    fn: () => {
+      const stub = auditStub({ production: ['prod-high'] });
+      const start = (npm) => {
+        const env = { ...process.env };
+        delete env.npm_execpath;
+        if (npm) env.npm_execpath = npm;
+        const r = spawnSync(process.execPath, [AUDIT_GATE, ...stub.args], { encoding: 'utf-8', env });
+        return { status: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+      };
+      const withNpm = start(stub.npm);
+      const without = start(null);
+      return (
+        expectEqual('exit code with npm', withNpm.status, 1) ??
+        expectEqual('calls', stub.calls(), 'production 1, full 1') ??
+        expectEqual('exit code without npm', without.status, 2) ??
+        (without.out.includes('npm run audit:gate') ? null : `no hint in ${JSON.stringify(without.out)}`)
+      );
+    },
+  },
+  {
+    // With either setting in .npmrc or the environment npm can report a clean tree over a lockfile with a high advisory.
+    name: 'audit-gate: both calls override the npm settings offline and package-lock (21 WR-01)',
+    fn: async () => {
+      const stub = auditStub({ production: ['clean'] });
+      await runAuditGate(stub.args, { npm: stub.npm, backoffMs: 0, today: AUDIT_TODAY, log: () => {} });
+      const start = 'audit --json --offline=false --package-lock=true';
+      return expectEqual('arguments', stub.argv(), `${start} --omit=dev\n${start} --include=dev`);
+    },
+  },
+  {
+    name: 'audit-gate: ci.yml runs the audit in a job CI OK needs (CI-06)',
+    fn: () => realGateProblems(AUDIT_WIRING),
+  },
+  {
+    name: 'audit-gate: a lost or weakened audit step is reported (CI-06)',
+    fn: () => {
+      const { workflow, pkg } = gateWiring();
+      const copies = gateCopies(workflow, AUDIT_WIRING, {
+        'another exception list': `${AUDIT_RUN} -- --exceptions other.json`,
+        'npm audit itself': 'npm audit --omit=dev --audit-level=high',
+      });
+      if (!copies) return 'no run line to mutate';
+      const unnoticed = unnoticedLoss(workflow, pkg, AUDIT_WIRING, copies.lost);
+      if (unnoticed) return unnoticed;
+      for (const command of [undefined, `${AUDIT_SCRIPT} || true`]) {
+        const script = { scripts: { ...pkg.scripts, 'audit:gate': command } };
+        if (gateWiringProblems(workflow, script, AUDIT_WIRING).length === 0) return `npm script ${command}: not reported`;
+      }
+      return null;
+    },
+  },
+  {
+    // A link to a copy, never to the repo: the cleanup loop deletes recursively.
+    name: 'scripts/ci: every script runs through a linked folder (20 WR-04)',
+    fn: () => {
+      const root = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-selftest-')), 'root');
+      ciScriptTempRoots.push(root);
+      const copy = path.join(root, 'ci');
+      const link = path.join(root, 'link');
+      fs.cpSync(path.join(repoRoot, 'scripts', 'ci'), copy, { recursive: true });
+      // audit-gate.mjs takes its retry from the terrain scripts, one folder up and across.
+      fs.mkdirSync(path.join(root, 'terrain'));
+      fs.copyFileSync(path.join(repoRoot, 'scripts', 'terrain', 'fetch-retry.mjs'), path.join(root, 'terrain', 'fetch-retry.mjs'));
+      fs.symlinkSync(copy, link, 'junction');
+      const scripts = fs.readdirSync(copy).filter((name) => name.endsWith('.mjs'));
+      const problems = [];
+      for (const name of ['audit-gate.mjs', 'check-client-js.mjs', 'check-snapshot-commit.mjs', 'check-visual-run.mjs', 'classify-changes.mjs']) {
+        if (!scripts.includes(name)) problems.push(`${name} is not in scripts/ci`);
+      }
+      for (const name of scripts) {
+        for (const [label, dir, flags] of [
+          ['directly', copy, []],
+          ['through the link', link, []],
+          ['through the link with --preserve-symlinks-main', link, ['--preserve-symlinks-main']],
+        ]) {
+          const r = spawnSync(process.execPath, [...flags, path.join(dir, name), '--bogus'], { encoding: 'utf-8', input: '' });
+          const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+          if (!r.status || !out.includes('unknown argument --bogus')) {
+            problems.push(`${name} started ${label}: exit ${r.status}, output ${JSON.stringify(out.slice(0, 200))}`);
+          }
+        }
+      }
+      return problems.length ? problems.join('; ') : null;
     },
   },
   {
@@ -3319,7 +4620,7 @@ const cases = [
     fn: () => ciOkCase('push', needsOf({ 'dependency-review': 'skipped' }), 0),
   },
   {
-    name: 'ci-ok.jq: pull_request, all seven success passes',
+    name: 'ci-ok.jq: pull_request, all five success passes',
     fn: () => ciOkCase('pull_request', needsOf(), 0),
   },
   {
@@ -3327,16 +4628,16 @@ const cases = [
     fn: () => ciOkCase('pull_request', needsOf({ 'dependency-review': 'skipped' }), 1),
   },
   {
-    name: 'ci-ok.jq: e2e-tests failure fails',
-    fn: () => ciOkCase('push', needsOf({ 'dependency-review': 'skipped', 'e2e-tests': 'failure' }), 1),
+    name: 'ci-ok.jq: build-and-smoke failure fails',
+    fn: () => ciOkCase('push', needsOf({ 'dependency-review': 'skipped', 'build-and-smoke': 'failure' }), 1),
   },
   {
     name: 'ci-ok.jq: unit-tests cancelled fails (a cancelled re-run never reports green)',
     fn: () => ciOkCase('pull_request', needsOf({ 'unit-tests': 'cancelled' }), 1),
   },
   {
-    name: 'ci-ok.jq: build skipped on push fails (only dependency-review may skip)',
-    fn: () => ciOkCase('push', needsOf({ 'dependency-review': 'skipped', build: 'skipped' }), 1),
+    name: 'ci-ok.jq: build-and-smoke skipped on push fails (only dependency-review may skip)',
+    fn: () => ciOkCase('push', needsOf({ 'dependency-review': 'skipped', 'build-and-smoke': 'skipped' }), 1),
   },
   {
     name: 'ci-ok.jq: an empty needs object fails',
@@ -3347,7 +4648,7 @@ const cases = [
     fn: () => ciOkCase('pull_request', needsOf({ changes: null }), 1),
   },
   {
-    name: 'ci-ok.jq: docs-only pull_request with the six heavy jobs skipped passes',
+    name: 'ci-ok.jq: docs-only pull_request with the four heavy jobs skipped passes',
     fn: () => ciOkCase('pull_request', needsOf(allHeavy('skipped'), 'true'), 0),
   },
   {
@@ -3355,16 +4656,16 @@ const cases = [
     fn: () => ciOkCase('push', needsOf({ ...allHeavy('skipped'), 'dependency-review': 'skipped' }, 'true'), 0),
   },
   {
-    name: 'ci-ok.jq: docs-only with e2e-tests failure fails',
-    fn: () => ciOkCase('pull_request', needsOf({ ...allHeavy('skipped'), 'e2e-tests': 'failure' }, 'true'), 1),
+    name: 'ci-ok.jq: docs-only with build-and-smoke failure fails',
+    fn: () => ciOkCase('pull_request', needsOf({ ...allHeavy('skipped'), 'build-and-smoke': 'failure' }, 'true'), 1),
   },
   {
     name: 'ci-ok.jq: changes failure with the heavy jobs skipped fails',
     fn: () => ciOkCase('pull_request', needsOf({ ...allHeavy('skipped'), changes: 'failure' }, null), 1),
   },
   {
-    name: 'ci-ok.jq: docs_only "false" with e2e-tests skipped fails',
-    fn: () => ciOkCase('pull_request', needsOf({ 'e2e-tests': 'skipped' }, 'false'), 1),
+    name: 'ci-ok.jq: docs_only "false" with build-and-smoke skipped fails',
+    fn: () => ciOkCase('pull_request', needsOf({ 'build-and-smoke': 'skipped' }, 'false'), 1),
   },
   {
     name: 'ci-ok.jq: docs-only does not excuse dependency-review skipped on a pull_request',
@@ -4547,8 +5848,9 @@ const cases = [
 ];
 
 let failed = 0;
-if (tap) console.log(`TAP version 13\n1..${cases.length}`);
-for (const [index, c] of cases.entries()) {
+const selected = only === null ? cases : cases.filter((c) => c.name.startsWith(only));
+if (tap) console.log(`TAP version 13\n1..${selected.length}`);
+for (const [index, c] of selected.entries()) {
   if (c.fn) {
     let error;
     try {
@@ -4599,13 +5901,16 @@ function report(index, c, problems, output) {
   }
 }
 
-for (const file of [lowerUpdateBaseline, raiseUpdateBaseline, raisePaletteRatchet, lowerPaletteRatchet, pngIgnoredRoot, pngStrayRoot, classnamesMovedRoot, classnamesMovedChangedRoot, classnamesUnchangedRoot, snapshotMergeRoot, parityGoodRoot, parityBadRoot, parityNestedFloorRoot, parityUnflooredLineRoot, ciGateRenamedRoot, ciGateNoChangesNeedRoot, ciGateUnconditionedRoot, ciGatePathsIgnoreRoot, photoDataControlRoot, photoDataOffsetRoot, photoDataRomeRoot, photoDataHomeCauseRoot, photoDataGpsRoot, photoDataOffPlateRoot, photoDataAerialAltRoot, photoDataDjiGroundRoot, photoDataGroundSourceRoot, photoMapMissingRoot, photoMapOrphanRoot, photoMapDuplicateRoot, photoMapUnknownRegionRoot, photoMapUnknownPlateRoot, photoMapCountryRoot, photoMapMovedRoot, photoDeriveRoot, exifMappedRoot, exifUnmappedRoot, exifDuplicateRoot, terrainFixtureRoot, terrainLaeaRoot, terrainStripRoot, terrainStripBandRoot, terrainUnreadableRoot, terrainMissingRoot, terrainRemoveRoot, terrainDropCheckRoot, terrainDropWriteRoot, fetchOutRoot, ...ciGateTempRoots, ...clientJsTempRoots, ...telemetryTempRoots, ...privacyTempRoots]) {
+for (const file of [lowerUpdateBaseline, raiseUpdateBaseline, raisePaletteRatchet, lowerPaletteRatchet, pngIgnoredRoot, pngStrayRoot, classnamesMovedRoot, classnamesMovedChangedRoot, classnamesUnchangedRoot, snapshotMergeRoot, parityGoodRoot, parityBadRoot, parityNestedFloorRoot, parityUnflooredLineRoot, ciGateRenamedRoot, ciGateNoChangesNeedRoot, ciGateUnconditionedRoot, ciGatePathsIgnoreRoot, photoDataControlRoot, photoDataOffsetRoot, photoDataRomeRoot, photoDataHomeCauseRoot, photoDataGpsRoot, photoDataOffPlateRoot, photoDataAerialAltRoot, photoDataDjiGroundRoot, photoDataGroundSourceRoot, photoMapMissingRoot, photoMapOrphanRoot, photoMapDuplicateRoot, photoMapUnknownRegionRoot, photoMapUnknownPlateRoot, photoMapCountryRoot, photoMapMovedRoot, photoDeriveRoot, exifMappedRoot, exifUnmappedRoot, exifDuplicateRoot, terrainFixtureRoot, terrainLaeaRoot, terrainStripRoot, terrainStripBandRoot, terrainUnreadableRoot, terrainMissingRoot, terrainRemoveRoot, terrainDropCheckRoot, terrainDropWriteRoot, fetchOutRoot, ...testCountTempFiles, ...ciGateTempRoots, ...clientJsTempRoots, ...ciScriptTempRoots, ...auditTempRoots, ...telemetryTempRoots, ...privacyTempRoots]) {
   if (file) fs.rmSync(path.dirname(file), { recursive: true, force: true });
 }
 
-if (tap) {
-  console.log(`# tests ${cases.length}\n# pass ${cases.length - failed}\n# fail ${failed}`);
+const filter = only === null ? '' : ` (--only ${only})`;
+if (selected.length === 0) {
+  console.error(`selftest: no case name starts with the text${filter}`);
+} else if (tap) {
+  console.log(`# tests ${selected.length}\n# pass ${selected.length - failed}\n# fail ${failed}${filter}`);
 } else {
-  console.log(`selftest: ${cases.length - failed}/${cases.length} cases passed`);
+  console.log(`selftest: ${selected.length - failed}/${selected.length} cases passed${filter}`);
 }
-process.exit(failed > 0 ? 1 : 0);
+process.exit(failed > 0 || selected.length === 0 ? 1 : 0);

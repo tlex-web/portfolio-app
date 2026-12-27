@@ -150,11 +150,12 @@
 
 **CI/CD:**
 - GitHub Actions workflow at `.github/workflows/ci.yml`
-- Jobs: changes, lint-and-typecheck, unit-tests, e2e-tests (one leg each for Chromium, Firefox and WebKit), visual-regression, build, dependency-review (pull requests only), security-audit, ci-ok
+- Jobs: changes, lint-and-typecheck, unit-tests, build-and-smoke (one build, the client-JS budget and the Chromium smoke suite), dependency-review (pull requests only), security-audit, ci-ok
 - Runs on Node 24, Ubuntu latest
-- `visual-baselines.yml` runs the visual and `perf` suites on demand, `upstash-keepalive.yml` runs daily
+- `full-suite.yml` runs by hand: the E2E suite in Chromium, Firefox and WebKit, the visual regression and the `perf` budgets
+- `visual-baselines.yml` runs by hand and takes new screenshot baselines; `upstash-keepalive.yml` runs daily
 - Codecov integration for coverage reports
-- Artifact uploads for test reports and builds
+- Artifact uploads: the Playwright report when the smoke job fails, the reports and measurements of the full suite, and new baselines
 
 ---
 

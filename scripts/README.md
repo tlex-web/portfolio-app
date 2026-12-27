@@ -112,13 +112,13 @@ node scripts/guards/check-served-images.mjs --root <dir>
 
 It runs in `npm run lint` and CI, so it catches a committed original only after the push; there is no pre-commit hook. Never stage `assets/photos-original/` or `public/images/landscapes/` (both gitignored).
 
-### `check-ci-gate.mjs` (GUARD-07, GUARD-08)
+### `check-ci-gate.mjs` (GUARD-07, GUARD-08, GUARD-11)
 
-`CI OK` (job `ci-ok`, the last job in `.github/workflows/ci.yml`) is the only check the `main` ruleset requires. It runs with `if: always()`, needs every other `ci.yml` job and passes only when `scripts/ci/ci-ok.jq` accepts `toJSON(needs)`: the `changes` job (`Classify changes`) must succeed, and every other result must be `success`, except `dependency-review`, which may be `skipped` outside `pull_request`, and the six heavy jobs, which may be `skipped` when `changes` reported `docs_only` `true`. An empty `needs`, a missing or failed `changes`, a `failure`, a `cancelled` or any other `skipped` fails it.
+`CI OK` (job `ci-ok`, the last job in `.github/workflows/ci.yml`) is the only check the `main` ruleset requires. It runs with `if: always()`, needs every other `ci.yml` job and passes only when `scripts/ci/ci-ok.jq` accepts `toJSON(needs)`: the `changes` job (`Classify changes`) must succeed, and every other result must be `success`, except `dependency-review`, which may be `skipped` outside `pull_request`, and the four heavy jobs (`lint-and-typecheck`, `unit-tests`, `build-and-smoke` and `security-audit`), which may be `skipped` when `changes` reported `docs_only` `true`. An empty `needs`, a missing or failed `changes`, a `failure`, a `cancelled` or any other `skipped` fails it.
 
-The docs-only fast path (D-08, D-09): `scripts/ci/classify-changes.mjs` gets every changed file name, old names of renames included, from one compare API call. The diff is docs-only only when every path is under `.planning/` or is exactly `README.md`, `AGENTS.md`, `scripts/README.md`, `e2e/visual/README.md` or `.github/copilot-instructions.md`. There is no `*.md` rule, because the READMEs under `scripts/guards/__selftest__/` are fixtures. A pull request compares with its base, a push to any branch but `main` compares with `main` (the merge-base, so the whole branch counts, not just the latest push), and a push to `main` compares with the previous tip. No base commit (a new branch), a failed compare call, an empty list or a list of 300 or more files runs the full CI. None of those docs files may feed the stylesheet, since a docs-only diff skips build and visual regression: `app/globals.css` excludes each one from Tailwind's sources with `@source not`, and a selftest runs Tailwind's own scanner to keep the two lists in step. This guard keeps a job from escaping that aggregate. It reads the workflow YAML line by line, with comments stripped.
+The docs-only fast path (D-08, D-09): `scripts/ci/classify-changes.mjs` gets every changed file name, old names of renames included, from one compare API call. The diff is docs-only only when every path is under `.planning/` or is exactly `README.md`, `AGENTS.md`, `scripts/README.md`, `e2e/visual/README.md` or `.github/copilot-instructions.md`. There is no `*.md` rule, because the READMEs under `scripts/guards/__selftest__/` are fixtures. A pull request compares with its base, and a push to a `ci/` branch or `develop` compares with `main` (the merge-base, so the whole branch counts, not just the latest push). A push to `main` never takes the fast path: every merge runs all checks, a docs-only one too, because its `CI OK` releases to production. No base commit (a new branch), a failed compare call, an empty list or a list of 300 or more files runs the full CI. None of those docs files may feed the stylesheet, since a docs-only diff skips the build and the smoke tests: `app/globals.css` excludes each one from Tailwind's sources with `@source not`, and a selftest runs Tailwind's own scanner to keep the two lists in step. This guard keeps a job from escaping that aggregate. It reads the workflow YAML line by line, with comments stripped.
 
-A pull request whose head commit carries a GitHub skip marker (`[skip ci]`, `[ci skip]`, `[no ci]`, `[skip actions]`, `[actions skip]` or the trailer `skip-checks: true`) starts no CI, so `CI OK` stays pending and the pull request cannot merge. To unblock it, push a commit without the marker. Keep pull request titles free of markers too: this repository's merge commits carry the title, so a marker there would keep CI from running on `main`.
+A pull request whose head commit carries a GitHub skip marker (`[skip ci]`, `[ci skip]`, `[no ci]`, `[skip actions]`, `[actions skip]` or the trailer `skip-checks: true`) starts no CI, so `CI OK` stays pending and the pull request cannot merge. To unblock it, push a commit without the marker. This repository's merge commits carry the pull request title, so a marker there would start no CI on `main`, and production would wait for a `CI OK` that never comes. The step "No skip marker in the pull request title" in the `changes` job therefore reads the current title from the API at every pull request run. A title with a marker fails the step, and `CI OK` with it. To fix that, edit the title and re-run the workflow. Two ways for a marker to reach `main` stay open: a title edited after the last run, because editing starts no run, and a merge message written by hand. So check both before merging.
 
 | Rule | Fails on |
 |------|----------|
@@ -131,7 +131,10 @@ A pull request whose head commit carries a GitHub skip marker (`[skip ci]`, `[ci
 | expression names | a job `name:` holding `${{` in any workflow, `ci.yml` included (the two `CI OK` name rules see only a literal `CI OK`, so a name built from parts would slip past them; 13 IN-03) |
 | `checks: write`, `statuses: write` | any workflow line granting one of them, directly or through `permissions: write-all` (such a job could post a forged `CI OK` check run or commit status) |
 | token scope | a job with no `permissions:` block in a workflow that sets none at the top (the repository default token may include `checks: write`) |
-| triggers | `ci.yml` without `push` or `pull_request` in `on:` |
+| triggers | `ci.yml` without `push` or `pull_request` in `on:`, or with no `on:` block at all |
+| trigger allow list | any other trigger in `ci.yml`'s `on:` block, such as `workflow_dispatch`, `schedule`, `workflow_call` or `merge_group`: such a start could post a `CI OK` for a commit whose pull request never passed. A line the guard can't read as an event name counts as a forbidden trigger, so write `on:` as a block map; the block-list form fails too (GUARD-11) |
+| `concurrency` | a `concurrency` key anywhere in `ci.yml`, at workflow or job level. GitHub cancels a waiting run of the same group even without `cancel-in-progress`, and a run on `main` that never finishes leaves production waiting for its `CI OK` (GUARD-11) |
+| `continue-on-error` | a `continue-on-error` key anywhere in `ci.yml`, on a job or a step, whatever its value. GitHub then reports the failure as a success, so `CI OK` would never see it |
 | no path filter | a `paths:` or `paths-ignore:` key anywhere in `ci.yml`'s `on:` block (a workflow skipped by its trigger filter leaves `CI OK` pending) |
 | heavy-job set | the jobs whose `if:` reads `needs.changes.outputs.docs_only` differ from the ids in the one `IN(...)` call of `scripts/ci/ci-ok.jq`, or one of those jobs does not need `changes` |
 | `pull_request_target` | any workflow line outside a comment that names the event, in `ci.yml` too, whether `on:` is a block, a flow map, a list or quoted (such a workflow runs with the base repository's token on pull requests from anyone; Phase 19.1, D-01) |
@@ -144,15 +147,68 @@ npm run guard:ci
 node scripts/guards/check-ci-gate.mjs --root <dir>
 ```
 
-A new `ci.yml` job must join `ci-ok.needs` in the same commit. A new heavy job also gets the docs-only `if:` and joins the `IN(...)` list. The selftest runs the `ci-ok.jq` and `classify` cases (the jq cases need `jq` on the PATH, as `ubuntu-latest` has) and at least one failing case per rule, from the fixtures under `scripts/guards/__selftest__/ci-gate/` (plus temp copies of `good/` for the rename, jq-verdict, `paths-ignore`, heavy-set, job-name, token-scope and `pull_request_target` variants). The `workflow-shell` cases run the real `run:` block of the step "Classify the diff" (the `changes` job in `ci.yml`) under a stub `gh` (`scripts/guards/lib/workflow-shell.mjs`), with real `jq` and real `node scripts/ci/classify-changes.mjs`. They need bash and never skip: Git Bash on Windows (found through `git --exec-path`, never the WSL `bash` on the PATH) and `/bin/bash` elsewhere, and without one they fail naming the paths tried. `GUARD_SELFTEST_WORKFLOW_DIR` points them at a mutated copy of `ci.yml`, to see a case go red.
+A new `ci.yml` job must join `ci-ok.needs` in the same commit. A new heavy job also gets the docs-only `if:` and joins the `IN(...)` list. The selftest runs the `ci-ok.jq` and `classify` cases (the jq cases need `jq` on the PATH, as `ubuntu-latest` has) and at least one failing case per rule, from the fixtures under `scripts/guards/__selftest__/ci-gate/` (plus temp copies of `good/` for the rename, jq-verdict, `paths-ignore`, heavy-set, job-name, token-scope, trigger, `concurrency`, `continue-on-error` and `pull_request_target` variants). Every failure message of the guard and both usage errors have a case (GUARD-12); `GUARD_SELFTEST_CI_GATE` points the `ci-gate:` cases at a mutated copy of the guard, to see one go red when its check is gone. The `workflow-shell` cases run the real `run:` blocks of the steps "Classify the diff" and "No skip marker in the pull request title" (the `changes` job in `ci.yml`) under a stub `gh` (`scripts/guards/lib/workflow-shell.mjs`), with real `jq` and real `node scripts/ci/classify-changes.mjs`. They need bash and never skip: Git Bash on Windows (found through `git --exec-path`, never the WSL `bash` on the PATH) and `/bin/bash` elsewhere, and without one they fail naming the paths tried. The `client-js:`, `smoke-step:` and `audit-gate:` wiring cases read the real `ci.yml` and fail when the client-JS check, the smoke suite or the audit no longer counts: its step is gone, piped, conditional, allowed to fail, given a `shell` of its own or (not for the audit) before the build, its job or the workflow sets a default shell (`defaults: run: shell:`), or its job ignores failures or is missing from `ci-ok.needs`. For the smoke suite the flag `--fail-on-flaky-tests` must stay too. `GUARD_SELFTEST_WORKFLOW_DIR` points these cases and the `workflow-shell` ones at a mutated copy of `ci.yml`, to see one go red.
+
+### When a release is stuck
+
+Vercel builds every merge to `main` but holds the production deployment until the merge commit has its own `CI OK`. The green `CI OK` of the pull request doesn't count for that. If a release waits, look for the run of the merge commit:
+
+```bash
+git ls-remote origin refs/heads/main   # the SHA of the newest merge commit
+# Its run is the one with this headSha, and databaseId is the RUN_ID. No such headSha means no run.
+gh run list --workflow ci.yml --branch main --limit 5 --json databaseId,headSha,status,conclusion,displayTitle
+gh run view RUN_ID --log-failed        # why it failed
+```
+
+| What you see | What to do |
+|--------------|------------|
+| still running | wait |
+| failed on a runner fault or a flaky test | re-run it, if you may (see below): `gh run rerun RUN_ID`. A green `CI OK` then releases the deployment |
+| failed for a real reason | fix it in a new pull request; its merge commit gets its own run. A docs-only merge in between doesn't release the broken code, because every merge to `main` runs all checks. A re-run doesn't help, because it uses the code and the workflow of the same commit |
+| no run at all, for example after a skip marker in the merge message | there is nothing to re-run. Check that the pull request's own `CI OK` was green (`gh pr checks NUMBER`), then use Force Promote on the deployment in Vercel. Or merge a further pull request; its merge commit starts a run with all checks, even if it changes only docs |
+
+**Who may do this:** a green re-run on `main` releases to production, and so does a Force Promote. So Tim starts them himself, or he allows exactly that one. An agent shows him the run and the step it proposes, and waits.
 
 ### Other guards
 
 - `check-install-parity.mjs` (`guard:parity`): npm ci everywhere, Node 24 pins, Playwright image matches the lockfile, version floors. A floor in `version-floors.json` applies to every lockfile copy of the package, nested `.../node_modules/<name>` copies included. It is either a string (one minimum for all copies) or a list with one floor per version line (the major, or major.minor for 0.x), for example `"fflate": ["0.6.11", "0.8.3"]`; with a list, a copy on a line that has no floor fails.
-- `test-count.mjs` (`guard:tests`, CI unit job): the test count may only go up; no skipped or focused tests.
+- `test-count.mjs` (`guard:tests`, CI unit job): the test count may only go up; no skipped or focused tests. It lists the e2e tests once and checks two more things. Every test pinned in `scripts/guards/smoke-tests.json` must run in the `smoke` project, and every listed test must run in at least one project of the full suite (`chromium`, `firefox`, `webkit`, `visual-dark`, `visual-light`, `perf`), so no test can count without running. For the second check the script sets `PW_LIST_ALL`, which adds the listing-only project `every-test`; a listing without it fails.
+  - **The smoke list** is a minimum. To add a smoke test, tag it with `{ tag: '@smoke' }`; its key may join the list but doesn't have to. After renaming a pinned test, replace its key. To drop one, remove the tag and the key in one commit that says why. The guard prints the key it misses. The header of the script explains the format.
+  - **Name a project when you run Playwright.** A bare `npx playwright test` (`npm run test:e2e` too) runs every project, so the smoke tests run twice in Chromium. Use `npx playwright test --project=chromium`, or `--project=smoke` for the smoke suite alone.
 - `test-count.mjs --scan-only` (`guard:tests:scan`, last step of `npm run lint`): runs only the `.only(` / `.skip(` / `.fixme(` scan over `e2e/` and the unit-test folders, needs no Jest results, and closes the local gap where a focused or skipped e2e test failed only in CI; `guard:tests` in CI is unchanged.
 - `same-classnames.mjs`: proves a refactor left every `className` literal unchanged. A moved or renamed file is paired with its old path, and a run against a ref that compared no file fails.
-- `scripts/ci/check-client-js.mjs` (`budget:client-js`, CI build job): the raw byte sum of every `.js` file below `.next/static/chunks`, checked against the cap in `scripts/ci/client-js-budget.json` (the base plus its allowance lines). It exits 0 within the cap, 1 over it (the last line names the overage in bytes) and 2 when the chunks folder is missing or empty, the budget is missing or invalid, or an argument is wrong. `--report-only` prints the same report and exits 0 over the cap or without a budget file. It needs a build, so it is not part of `npm run lint`. Run `rm -rf .next/static` before a local build, because old chunks stay there and inflate the sum, and `git restore public/service-worker.js` after it. A local figure is information only: the Linux build in CI is the one that counts.
+- `scripts/ci/check-client-js.mjs` (`budget:client-js`, CI job Build and Smoke): the raw byte sum of every `.js` file below `.next/static/chunks`, checked against the cap in `scripts/ci/client-js-budget.json` (the base plus its allowance lines). It exits 0 within the cap, 1 over it (the last line names the overage in bytes) and 2 when the chunks folder is missing or empty, the budget is missing or invalid, or an argument is wrong. `--report-only` prints the same report and exits 0 over the cap or without a budget file. It needs a build, so it is not part of `npm run lint`. Run `rm -rf .next/static` before a local build, because old chunks stay there and inflate the sum, and `git restore public/service-worker.js` after it. A local figure is information only: the Linux build in CI is the one that counts.
+- `scripts/ci/audit-gate.mjs` (`audit:gate`, CI job Security Audit): judges the JSON report of `npm audit`, never its exit code. A high or critical advisory in a production package fails; a low or moderate one there, and everything in development packages only, is a warning. A call without a valid report within 60 s counts as failed and is tried three times. If the production call still fails, the gate fails; if only the second call, for the development findings, does, that is a warning. It exits 0 when it passes, 1 for a blocking advisory, an invalid exception or a misread report, and 2 when the production call failed, the exception list can't be read or an argument is wrong. It asks the npm registry, so it is not part of `npm run lint`. Start it with `npm run`, because it calls the npm that runs it.
+  - **When it fails on an advisory:** look for an update first, then for an entry under `overrides` in `package.json`, which can help even when npm says there is no fix. Only then comes the exception list.
+  - **The exception list** is `scripts/ci/audit-exceptions.json`. An entry has `ghsa`, `package`, `reason`, `added` and `expires`, the dates as YYYY-MM-DD in UTC, and takes out exactly one advisory of one package. It lasts 30 days at most and is valid through its last day; that is Tim's rule, and each entry needs his OK. An expired, longer or incomplete entry fails the gate. One that matches no production advisory, or whose advisory has a fix by now, is a warning.
+
+## Full suite (manual)
+
+`.github/workflows/full-suite.yml` runs the checks that are too slow for every pull request. It starts by hand only and isn't part of `CI OK`, so it blocks no merge by itself. Start it on a branch, or in the browser under Actions, "Full suite", "Run workflow":
+
+```bash
+gh workflow run full-suite.yml --ref BRANCH -f part=all
+gh run list --workflow full-suite.yml --branch BRANCH --limit 1   # the run id
+gh run view RUN_ID --json displayTitle,headSha,conclusion,jobs    # what a record needs
+```
+
+GitHub offers the start once the file is on `main`, and the branch needs the file as well, so it must contain Phase 21.
+
+| `part` | Runs |
+|--------|------|
+| `all` (default) | everything below, five jobs |
+| `e2e` | E2E Tests in Chromium, Firefox and WebKit, one job each; a flaky test fails its job |
+| `visual` | Visual Regression against the committed PNGs (`e2e/visual/README.md`) |
+| `perf` | Performance Budgets: the Home measurement (HOME-08) and the photo page's LCP budget (PERF-04) |
+
+**What counts as a record:** a green run named "Full suite (all)" with all five jobs successful, noted with its run id and SHA. A run with another part ends green too, because its other jobs are skipped, so it is never a record of the full suite.
+
+Run it with `all`:
+
+- before merging an upgrade of Next, React, Playwright, motion or Three, and before merging any Dependabot major; a monthly group that moves one of these packages counts
+- after a risky change to the lightbox, the proxy, the CSP, the service worker, the terrain build or view transitions
+- once at the close of every feature phase, recorded in its VERIFICATION with run id and SHA
+- when a smoke failure looks like an engine problem
 
 ## Adding New Scripts
 

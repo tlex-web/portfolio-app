@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
 /**
- * Guard (GUARD-07, GUARD-08): no ci.yml job can escape the CI OK aggregate, no
- * workflow-level filter can leave CI OK pending, and no other workflow can forge it
+ * Guard (GUARD-07, GUARD-08, GUARD-11): no ci.yml job can escape the CI OK aggregate, no
+ * workflow-level filter can leave CI OK pending, and no other workflow, trigger or
+ * concurrency setting can forge or cancel it
  *
  * The main ruleset requires one check, `CI OK` (job `ci-ok` at the end of
  * .github/workflows/ci.yml). It is only as strong as its `needs` list: a job
@@ -54,6 +55,19 @@
  *      rules 2 and 5 see only a literal CI OK, so a name built from parts, say
  *      `${{ format('CI {0}', 'OK') }}`, would slip past them and post a CI OK
  *      check run; no workflow needs an expression name)
+ *  19. ci.yml's `on:` block declares nothing but the two triggers of rule 8
+ *      (Phase 21, D-22): a manual, scheduled or reusable start could post a
+ *      CI OK for a commit whose pull request never passed. This is an allow
+ *      list, and a line that is no readable event name (a block list, `? name`,
+ *      `<<: *x`) counts as a trigger that is not on it
+ *  20. no `concurrency` key anywhere in ci.yml, at workflow or job level
+ *      (Phase 21, D-23): GitHub cancels a waiting run of the same group even
+ *      without `cancel-in-progress`, and production waits for the CI OK of the
+ *      merge commit. Every line outside a comment is scanned, as in rule 11
+ *  21. no `continue-on-error` key anywhere in ci.yml, on a job or a step (21
+ *      WR-02): GitHub then reports the failed job or step as a success, so
+ *      `needs` never shows the failure to CI OK. The value doesn't matter, and
+ *      every line outside a comment is scanned, as in rule 11
  *
  * Phase 19.1 retired numbers 12 to 15 and 17; before it, 11 was another rule.
  *
@@ -82,6 +96,7 @@
  *   - an anchor, a tag or an alias on a job's keys or a token scope, or an alias
  *     as a job name (`name: *x`)
  *   - a token scope whose `write` stands on the next line
+ *   - `concurrency` or `continue-on-error` as an explicit key (`? concurrency`)
  */
 
 import fs from 'fs';
@@ -95,12 +110,16 @@ const CI_OK_JQ = 'scripts/ci/ci-ok.jq';
 /** Rule 6: the scopes that can report a required check, each as [scope, pattern]. */
 const REPORTING_SCOPES = ['checks', 'statuses'].map((scope) => [scope, new RegExp(`(^|[\\s{,])['"]?${scope}['"]?\\s*:\\s*['"]?write\\b`)]);
 const WRITE_ALL = /(^|[\s{,])['"]?permissions['"]?\s*:\s*['"]?write-all\b/;
-/** Rule 11: the event name as a whole word, on any line (readTriggers misses block lists and flow lists over lines). */
+/** Rule 11: the event name as a whole word, on any line (readTriggers sees only the `on:` block, and no block lists). */
 const PULL_REQUEST_TARGET = /(^|[^A-Za-z0-9_-])pull_request_target(?![A-Za-z0-9_-])/;
-/** Rule 8: the events that must start ci.yml. */
+/** Rules 8 and 19: the events that must start ci.yml, and the only ones that may. */
 const REQUIRED_TRIGGERS = ['push', 'pull_request'];
 /** Rule 9: a `paths:` or `paths-ignore:` key anywhere in the `on:` block. */
 const PATHS_FILTER = /(^|[\s{,])['"]?(paths|paths-ignore)['"]?\s*:/;
+/** Rule 20: a `concurrency` key anywhere in ci.yml, at workflow or job level, in block or flow form. */
+const CONCURRENCY = /(^|[\s{,])['"]?concurrency['"]?\s*:/;
+/** Rule 21: a `continue-on-error` key anywhere in ci.yml, on a job or a step, in block or flow form. */
+const CONTINUE_ON_ERROR = /(^|[\s{,])['"]?continue-on-error['"]?\s*:/;
 /** Rule 10: the classifier job and the output the heavy jobs' `if:` reads. */
 const CHANGES_ID = 'changes';
 const DOCS_ONLY_OUTPUT = 'needs.changes.outputs.docs_only';
@@ -304,15 +323,27 @@ const jobName = (job) => {
   return text.join(block[1] === '>' ? ' ' : '\n');
 };
 
-/** The top-level `on:` key and its body as [{ line, index }] (key line first), or null. */
+/** How many flow brackets a line opens minus how many it closes, outside quotes. */
+const openBrackets = (line) => {
+  const bare = line.replace(/'[^']*'|"[^"]*"/g, '');
+  return (bare.match(/[[{]/g) ?? []).length - (bare.match(/[\]}]/g) ?? []).length;
+};
+
+/**
+ * The top-level `on:` key and its body as [{ line, index }] (key line first), or
+ * null. A line at column 0 ends it, except where YAML goes on: the items of a
+ * block list, and anything before an open flow bracket is closed (rule 19).
+ */
 function readOnBlock(lines) {
   const start = lines.findIndex((l) => /^['"]?on['"]?\s*:/.test(l));
   if (start === -1) return null;
   const block = [{ line: lines[start], index: start }];
+  let open = openBrackets(lines[start]);
   for (let i = start + 1; i < lines.length; i++) {
     const line = lines[i];
-    if (line.trim() !== '' && indentOf(line) === 0) break;
+    if (open <= 0 && line.trim() !== '' && indentOf(line) === 0 && !/^-\s/.test(line)) break;
     block.push({ line, index: i });
+    open += openBrackets(line);
   }
   return block;
 }
@@ -320,7 +351,9 @@ function readOnBlock(lines) {
 /**
  * The event names an `on:` block declares: block-map keys one level down, or
  * the inline value as a scalar (`on: push`), a flow list (`[push, ...]`) or
- * the top-level keys of a flow map (`{ push: {...}, ... }`).
+ * the top-level keys of a flow map (`{ push: {...}, ... }`). A line of the
+ * block form that is no readable event name comes back as its own text, so rule
+ * 19 rejects it instead of missing it.
  */
 function readTriggers(block) {
   const inline = block[0].line.replace(/^['"]?on['"]?\s*:\s*/, '').trim();
@@ -330,8 +363,7 @@ function readTriggers(block) {
     const childIndent = indentOf(body[0].line);
     return body
       .filter(({ line }) => indentOf(line) === childIndent)
-      .map(({ line }) => /^\s*['"]?([A-Za-z_]+)['"]?\s*:?/.exec(line)?.[1])
-      .filter(Boolean);
+      .map(({ line }) => /^\s*(['"]?)([A-Za-z_]+)\1\s*(?::|$)/.exec(line)?.[2] ?? line.trim());
   }
   const text = [inline, ...block.slice(1).map(({ line }) => line.trim())].join(' ');
   if (!text.startsWith('[') && !text.startsWith('{')) return [unquote(text)];
@@ -476,7 +508,19 @@ if (ciLines === null) {
     checkTimeouts(CI_FILE, jobs);
   }
 
+  // 20. no concurrency key, with or without an on: block
+  // 21. no continue-on-error key
+  ciLines.forEach((line, i) => {
+    if (CONCURRENCY.test(line)) {
+      fail(CI_FILE, `line ${i + 1} sets concurrency; GitHub would cancel or replace runs of the group, and production waits for a run on main that never finishes`);
+    }
+    if (CONTINUE_ON_ERROR.test(line)) {
+      fail(CI_FILE, `line ${i + 1} sets continue-on-error; the failure would count as a success and never reach CI OK`);
+    }
+  });
+
   // 8. push and pull_request triggers
+  // 19. and no other trigger
   // 9. no workflow-level paths or paths-ignore filter
   const on = readOnBlock(ciLines);
   if (!on) {
@@ -485,6 +529,9 @@ if (ciLines === null) {
     const triggers = readTriggers(on);
     for (const t of REQUIRED_TRIGGERS) {
       if (!triggers.includes(t)) fail(CI_FILE, `ci.yml has no ${t} trigger`);
+    }
+    for (const t of triggers) {
+      if (!REQUIRED_TRIGGERS.includes(t)) fail(CI_FILE, `ci.yml has the trigger "${t}"; only push and pull_request may start it`);
     }
     for (const { line, index } of on) {
       const m = PATHS_FILTER.exec(line);

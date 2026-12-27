@@ -34,11 +34,16 @@ const prod = !!process.env.CI || !!process.env.PW_PROD;
 const token = `nf-${crypto.randomUUID().slice(0, 8)}`;
 
 /**
- * Markup without script elements (and their attributes). Only for text that
- * every page's flight payload carries (the root not-found boundary), never
- * for the token.
+ * Markup without script elements (and their attributes), parsed by the browser
+ * in `page`; DOMParser runs no script. Only for text that every page's flight
+ * payload carries (the root not-found boundary), never to look for the token.
  */
-const withoutScripts = (html: string) => html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
+const withoutScripts = (page: Page, html: string) =>
+  page.evaluate((source) => {
+    const parsed = new DOMParser().parseFromString(source, 'text/html');
+    for (const script of parsed.querySelectorAll('script')) script.remove();
+    return parsed.documentElement.outerHTML;
+  }, html);
 
 /** Server HTML with the flight payload's escaped quotes (\") unescaped, so its segment arrays read as JSON. */
 const unescapeQuotes = (html: string) => html.replaceAll('\\"', '"');
@@ -81,7 +86,7 @@ async function expectServerRendered404(response: APIResponse) {
 
 test.describe('Unknown detail slugs: server-rendered 404 (EDGE-01)', () => {
   for (const miss of MISSES) {
-    test(`${miss.path.replace(token, '<token>')}: HTTP 404 with h1 and one main in the server HTML, no slug echo`, async ({
+    test(`${miss.path.replace(token, '<token>')}: HTTP 404 with h1 and one main in the server HTML, no slug echo`, { tag: '@smoke' }, async ({
       request,
     }) => {
       const { body, main } = await expectServerRendered404(await request.get(miss.path));
@@ -149,11 +154,14 @@ test.describe('Unknown detail slugs: server-rendered 404 (EDGE-01)', () => {
     }
   });
 
-  test('a known photo slug passes through the proxy with HTTP 200', async ({ request }) => {
+  test('a known photo slug passes through the proxy with HTTP 200', async ({
+    page,
+    request,
+  }) => {
     const response = await request.get(`/photos/${SLUGS.matterhornFromZermatt}`);
     expect(response.status()).toBe(200);
     // The not-found boundary is serialized into every page's flight payload, so read the markup.
-    const markup = withoutScripts(await response.text());
+    const markup = await withoutScripts(page, await response.text());
     expect(markup).not.toContain('Page not found');
     expect(markup).not.toMatch(H1_HTML);
   });

@@ -19,6 +19,11 @@ const NBSP = ' ';
 /** A photo's published view, named by its id (18-26, Pitfall 8). */
 const viewOf = (id: string, views = publishedViews) => views.find((v) => v.id === id)!;
 const committed: PhotoViewInput = { photos, editorial, imageManifest };
+/** True for wikipedia.org and its language hosts, by the host of the parsed URL. */
+const isWikipedia = (href: string) => {
+  const { hostname } = new URL(href);
+  return hostname === 'wikipedia.org' || hostname.endsWith('.wikipedia.org');
+};
 /** The four v2.0 Zermatt photos, named, as their published views. */
 const v20Views = Object.values(SLUGS).map(viewBySlug);
 
@@ -70,7 +75,7 @@ describe('hotspot view-model (D-09, IN-02)', () => {
     const sources = v20Views.flatMap((v) =>
       v.hotspots.flatMap((h) => h.facts.map((f) => f.source))
     );
-    const wiki = sources.filter((s) => s.kind === 'link' && s.href.includes('wikipedia.org'));
+    const wiki = sources.filter((s) => s.kind === 'link' && isWikipedia(s.href));
     expect(wiki.length).toBeGreaterThan(0);
     for (const s of wiki) expect(s).toMatchObject({ kind: 'link', label: 'Wikipedia' });
   });

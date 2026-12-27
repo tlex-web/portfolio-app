@@ -15,8 +15,20 @@ import { HONEYPOT_FIELD } from '../../lib/contact/api-contract';
  * | PROD_FORM_SEND=1      | YES, one    | +1    | Resend and the recipient are set up: |
  * |                       |             |       | the whole path through the real form |
  * | PROD_FORM_LIMIT=1     | no          | rest  | the Upstash limiter really counts:   |
- * |                       |             |       | honeypot posts until a 429. Locks    |
- * |                       |             |       | this IP out for up to an hour        |
+ * |                       |             |       | honeypot posts until a 429. Prints   |
+ * |                       |             |       | the LIMIT-PROBE line. Locks this IP  |
+ * |                       |             |       | out for up to an hour                |
+ *
+ * The limit test prints one line when it is refused, for example
+ *
+ *   LIMIT-PROBE: 429 on request 7 of this run (7 sent), Retry-After 3540 s
+ *
+ * The number counts every feedback request of this run, the browser's own send
+ * included, and not the limiter's window: a second run inside the window is
+ * refused on its first same-origin request. The foreign-origin post is sent, so
+ * it counts, but it is refused before the limiter and uses no slot. Retry-After
+ * is the header as the server sent it, in seconds, or "none" when it is missing.
+ * A "Rate limited" failure of the other levels names its request the same way.
  *
  * Production fails closed (GUARD-09): with the Upstash variables missing, or
  * Upstash unreachable, the limiter refuses and every same-origin POST answers
@@ -75,16 +87,27 @@ async function openContact(page: Page) {
     .toBe(true);
 }
 
+/**
+ * Requests this run has sent to the feedback route. One worker, no retries and
+ * serial tests (playwright.prod.config.ts), so one counter holds for the run.
+ */
+let sent = 0;
+
 /** Posts JSON the way the form does, with the Origin header a browser would send. */
 function postFeedback(request: APIRequestContext, origin: string, data: unknown) {
+  sent += 1;
   return request.post(FEEDBACK_PATH, { headers: { origin }, data });
 }
 
-/** A used-up window says nothing about the route, so the failure says that and not more. */
+/**
+ * A used-up window says nothing about the route, so the failure says that, which
+ * request was refused, and not more. Call it before the next request is sent.
+ */
 function expectNotRateLimited(status: number, retryAfter: string | undefined) {
   expect(
     status,
-    `Rate limited from this IP, so no result. Run again in ${retryAfter ?? '?'} s.`
+    `Rate limited from this IP on request ${sent} of this run (${sent} sent), so no result. ` +
+      `Run again in ${retryAfter ?? '?'} s.`
   ).not.toBe(429);
 }
 
@@ -152,6 +175,7 @@ test.describe('Contact form on production, opt-in', () => {
           new URL(response.url()).pathname === FEEDBACK_PATH &&
           response.request().method() === 'POST'
       );
+      sent += 1; // The browser sends this one, not postFeedback.
       await sendButton(page).click();
       const response = await answer;
       expectNotRateLimited(response.status(), response.headers()['retry-after']);
@@ -167,10 +191,12 @@ test.describe('Contact form on production, opt-in', () => {
 
   if (LIMIT) {
     test('the limiter refuses requests past its window', async ({ request, baseURL }) => {
+      let refused = false;
       let retryAfter: string | undefined;
-      for (let probe = 0; probe < LIMIT_PROBES && retryAfter === undefined; probe += 1) {
+      for (let probe = 0; probe < LIMIT_PROBES && !refused; probe += 1) {
         const response = await postFeedback(request, originOf(baseURL), honeypotBody());
         if (response.status() === 429) {
+          refused = true;
           retryAfter = response.headers()['retry-after'];
         } else {
           expect(response.status(), LIMITER_UNAVAILABLE).not.toBe(503);
@@ -179,12 +205,20 @@ test.describe('Contact form on production, opt-in', () => {
         }
       }
 
+      // Before the assertions, so a refusal without a usable header is still on record.
+      if (refused) {
+        console.log(
+          `LIMIT-PROBE: 429 on request ${sent} of this run (${sent} sent), ` +
+            `Retry-After ${retryAfter === undefined ? 'none' : `${retryAfter} s`}`
+        );
+      }
+
       expect(
-        retryAfter,
+        refused,
         `No 429 after ${LIMIT_PROBES} requests: the limiter allowed every request, so production is not ` +
           "reading the Upstash variables (check that VERCEL_ENV reaches the function as 'production')"
-      ).toBeDefined();
-      expect(Number(retryAfter)).toBeGreaterThan(0);
+      ).toBe(true);
+      expect(Number(retryAfter), 'the 429 carries a Retry-After above 0').toBeGreaterThan(0);
     });
   }
 });

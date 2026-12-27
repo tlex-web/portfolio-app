@@ -111,7 +111,7 @@ test.describe('Production service worker (EDGE-02, D-12)', () => {
     await context.unroute('**/roadmap');
   });
 
-  test('offline: a visited page comes from the cache, an unvisited one gets the styled /offline @chromium-only @prod-only', async ({
+  test('offline: a visited page comes from the cache, an unvisited one gets the styled /offline @chromium-only @prod-only', { tag: '@smoke' }, async ({
     page,
     context,
   }) => {

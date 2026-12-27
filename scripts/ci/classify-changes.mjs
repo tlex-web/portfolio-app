@@ -5,7 +5,7 @@
  * (GUARD-08, D-08, D-09)
  *
  * A diff is docs-only when every changed path is under `.planning/` or is one
- * of the exact files in DOCS_ONLY_FILES. Then the six heavy CI jobs skip and
+ * of the exact files in DOCS_ONLY_FILES. Then the four heavy CI jobs skip and
  * scripts/ci/ci-ok.jq accepts those skips. Anything it cannot be sure of runs
  * the full CI:
  *   - an empty list (nothing to classify, or the diff could not be read);
@@ -13,7 +13,8 @@
  *   - any path outside the list. There is no extension rule: the READMEs
  *     under scripts/guards/__selftest__/ are guard fixtures, so code.
  * The caller passes the old name of every renamed file as well, so a move
- * from lib/ into .planning/ still counts as a code change.
+ * from lib/ into .planning/ still counts as a code change. It doesn't ask for a
+ * push to main, which always runs the full CI.
  *
  * Usage (CLI):
  *   <newline-separated paths> | node scripts/ci/classify-changes.mjs [--truncated]
@@ -23,7 +24,6 @@
 
 import { fileURLToPath } from 'url';
 import fs from 'fs';
-import path from 'path';
 
 /** The D-09 files outside .planning/ that count as docs (exact repo-relative paths). */
 export const DOCS_ONLY_FILES = ['README.md', 'AGENTS.md', 'scripts/README.md', 'e2e/visual/README.md', '.github/copilot-instructions.md'];
@@ -72,5 +72,7 @@ function main(argv) {
   console.log(`reason=${reason.replace(/[\r\n]+/g, ' ')}`);
 }
 
-const invoked = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (invoked) main(process.argv.slice(2));
+// Both real paths, so a start through a linked folder runs too instead of ending in a silent exit 0.
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+  main(process.argv.slice(2));
+}

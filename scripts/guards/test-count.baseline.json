@@ -1,7 +1,7 @@
 {
-  "jest": 2805,
-  "e2e": 851,
-  "total": 3656,
-  "recordedAt": "2026-11-26",
-  "commit": "7850ac7f65852d53cbc9708bf0c90504b510e826"
+  "jest": 2941,
+  "e2e": 877,
+  "total": 3818,
+  "recordedAt": "2026-12-27",
+  "commit": "ad2072081e1bccd733efc3d5560b9c53f90a0d84"
 }

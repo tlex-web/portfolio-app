@@ -70,7 +70,7 @@ describe('SummitPlaque (HOME-06, D-03, D-13)', () => {
     expect(container.querySelector('dl')).toHaveClass('summit-compact:motion-safe:hidden');
     expect(container.querySelector('[data-summit-plaque]')).toHaveClass('summit-compact:motion-safe:max-w-80');
     const gradients = [...container.querySelectorAll('*')].filter((el) =>
-      /(^|\s)(\S+:)*bg-(linear|radial|conic|gradient)-/.test(el.getAttribute('class') ?? ''),
+      /(?:^|\s)(?:\S+:)?bg-(?:linear|radial|conic|gradient)-/.test(el.getAttribute('class') ?? ''),
     );
     expect(gradients).toEqual([]);
   });

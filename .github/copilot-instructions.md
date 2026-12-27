@@ -20,7 +20,7 @@ This is a **Next.js 16 App Router** portfolio showcasing landscape photography a
 npm run dev          # Start the dev server (webpack, http://localhost:3000)
 npm test             # Run Jest unit/integration tests (61 tests)
 npm run test:watch   # Watch mode for TDD
-npm run test:e2e     # Run Playwright end-to-end tests
+npm run test:e2e -- --project=chromium  # Run Playwright end-to-end tests in Chromium
 npm run test:e2e:ui  # Run e2e tests with UI mode
 npm run lint         # ESLint check
 npm run build        # Production build
@@ -38,8 +38,11 @@ npm run build        # Production build
 **End-to-End Tests (Playwright)**
 - Tests live in `e2e/` directory with `*.spec.ts` pattern
 - Test critical user flows: navigation, gallery interactions, form submissions, project browsing
-- Run locally with `npm run test:e2e` (auto-starts dev server)
-- CI runs e2e tests on Chromium, Firefox, and WebKit
+- Run locally with `npm run test:e2e -- --project=chromium` (auto-starts dev server)
+- On every pull request and every push to `main`, CI runs only the smoke suite: the tests tagged `{ tag: '@smoke' }`, in Chromium
+- The whole suite in Chromium, Firefox and WebKit runs by hand, in the workflow "Full suite" (`.github/workflows/full-suite.yml`); `scripts/README.md` says when
+- Smoke suite against the dev server: `npx playwright test --project=smoke`
+- Smoke suite as in CI: `npm run build`, then `CI=1 PW_PREBUILT=1 npx playwright test --project=smoke --fail-on-flaky-tests` with port 3000 free, then `git restore public/service-worker.js`
 
 **When to Run Tests**
 - After editing forms, API routes, or validation logic
@@ -50,7 +53,7 @@ npm run build        # Production build
 - **Type checking**: `npm run type-check` (tsc --noEmit) - run before committing
 - **Linting**: `npm run lint` (ESLint 9 flat config in `eslint.config.mjs`, then the guards in `scripts/guards/` and `npm run data:check`)
 - **Format code**: `npm run format` (Prettier)
-- **Run all tests**: `npm test && npm run test:e2e`
+- **Run all tests**: `npm test && npm run test:e2e -- --project=chromium`
 - **Test coverage**: `npm run test:coverage`
 
 **Note on ESLint**: This project uses ESLint 9 with the flat config in `eslint.config.mjs`.
@@ -156,22 +159,25 @@ When adding pages or critical flows:
 ## Continuous Integration
 
 **GitHub Actions Workflows**
-- `.github/workflows/ci.yml`: Runs lint, type-check, unit tests, e2e tests, and build
-- Separate jobs for: linting, unit tests, e2e tests, build, security audit, dependency review
-- E2e tests run on Chrome, Firefox, and Safari (WebKit)
-- Build artifacts uploaded for 7 days
-- Playwright reports uploaded on test failure
+- `.github/workflows/ci.yml`: runs on every pull request and on pushes to `main`, `develop` and `ci/**`. Jobs: Classify changes, Lint and Type Check, Unit Tests, Build and Smoke, Security Audit, Dependency Review (pull requests only) and `CI OK`, the only required check
+- Build and Smoke (`build-and-smoke`): one production build, the client-JS budget, then the Chromium smoke suite against that build
+- `.github/workflows/full-suite.yml` ("Full suite", started by hand): e2e tests in Chromium, Firefox and WebKit, visual regression and the performance budgets. It isn't part of `CI OK`
+- `.github/workflows/visual-baselines.yml` (started by hand): takes new screenshot baselines
+- CI uploads the Playwright report only when Build and Smoke fails, and keeps it for 14 days. The build itself isn't uploaded
+- A diff that touches only `.planning/` and the docs files listed in `scripts/ci/classify-changes.mjs` skips the heavy jobs on a pull request or a `ci/` branch. A push to `main` always runs them
 
 **Dependabot Configuration**
-- `.github/dependabot.yml`: Weekly dependency updates on Mondays
-- Groups minor/patch updates together
+- `.github/dependabot.yml`: version updates for npm and GitHub Actions once a month, on the first. A version has to be out for 7 days first
+- npm minor and patch updates come in the groups `development-dependencies` and `production-dependencies`. `tailwindcss` and `@tailwindcss/postcss` share the group `tailwind`, majors included. All GitHub Actions updates share the group `github-actions`
+- Security updates come at once, without the schedule or the 7 days, in their own groups `production-security` and `development-security`
+- `@playwright/test` is in no group and comes alone: its container tags in the workflow files have to change in the same pull request
 - Ignores major version updates for Next.js, React (requires manual review)
 - Auto-labels PRs with `dependencies`, `automated`
 
 **Running CI Locally**
 ```bash
 npm run lint && npm run type-check && npm test && npm run build
-npm run test:e2e  # Separate command for e2e
+npm run test:e2e -- --project=chromium  # Separate command for e2e
 ```
 
 ## Deployment (Vercel)
@@ -199,9 +205,9 @@ Set in Vercel dashboard (not in repo):
 
 ### Deployment Process
 1. **Push to GitHub**: Code in `main` branch triggers deployment
-2. **GitHub Actions CI**: Runs lint, type-check, tests (must pass)
-3. **Vercel Build**: Auto-triggered after CI passes
-4. **Deploy**: Live at `https://www.tlui.de`
+2. **GitHub Actions CI**: Runs lint, type-check, unit tests, one build and the smoke suite; `CI OK` must pass
+3. **Vercel Build**: Starts with the push, but production waits for the `CI OK` of the merge commit
+4. **Deploy**: Live at `https://www.tlui.de`. If a release hangs, follow the steps for it in `scripts/README.md`
 
 ### Performance Notes
 - Three.js/WebGL works on Vercel Edge with client-side rendering
