@@ -96,7 +96,6 @@ Recent decisions affecting current work:
 
 Carried from v2.1, with the phase that closes each:
 
-- [Phase 19] Client JS is 9 B under the phase cap (1,832,008 of 1,832,017 B), so the next phase that adds client code needs a new base and cap. (PERF-03, Phase 20)
 - [Phase 19] Redo the drone-loop transfer projection from 2027-01-19, 30 days after the region pages went live. Today it rests on 0 recorded `/photos` views, so only the figure of 14,925 plays to 50 GB is meaningful. Also open: whether Vercel Analytics records `/photos` visits at all, and whether Firefox asks for the film again on each pass (`19-TRANSFER.md`). (VIDEO-05, Phase 25)
 - [Phase 13] Dependabot PR #165 (Playwright 1.66) is red until the container tag moves with it. Check there whether its Firefox fixes microsoft/playwright#43967, so that the `@firefox-43967` tags can go. (DEPS-08, Phase 20)
 - [Phase 16] WR-05's BEV scale assertion has not run against a live tile yet; it runs on the next `terrain:fetch:bev`.

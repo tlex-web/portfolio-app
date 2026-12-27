@@ -168,10 +168,8 @@ Design system: the "topographic survey": tokens v2 (night-map OKLCH primitives a
 Known tech debt, from the v2.1 audit (full list in `.planning/milestones/v2.1-MILESTONE-AUDIT.md`):
 - For Tim to decide: fix the dev-only npm advisories or not (production has none), and whether the audit step should fail `CI OK`. The step also stays green when the audit call itself fails
 - The drone loop's Pause button is below the first screen on 1440 px wide windows up to 800 px high (todo)
-- Client JS is 9 B under the Phase 19 cap; the next phase needs a new base
 - Redo the drone-loop transfer projection from 2027-01-19; today it rests on 0 recorded `/photos` views
 - `@firefox-43967` keeps 5 tests off Firefox until Playwright ships the fixed browser. Dependabot PR #165 (Playwright 1.66) is red until the container tag moves with it
-- Photo page LCP was measured at 4,128 ms, with no budget set
 - The Home and default meta description still says "Landscape photographs from the Matterhorn region"
 - `DIAGONAL_REGION_PLATES` is hard-coded for Zermatt and Ortler; a further region may need a row
 - The production limit probe doesn't print which request got the 429; some `check-ci-gate.mjs` failures have no selftest case
@@ -314,6 +312,8 @@ UI audit (2026-10-10, the starting point for v2.0):
 | Slim CI: basics plus a Chromium smoke suite on every pull request and push to `main`; the full three-engine suite, visual regression and baselines run by hand only (2026-12-26) | "It is just a portfolio page and doesn't require an extensive pipeline." The repository is public, so the gain is speed, fewer runs and a shorter production hold, not saved minutes. Tim chose the recommended options for all three | — Pending |
 | Dependabot monthly and grouped; the audit fails `CI OK` on production high or critical advisories and on audit errors (2026-12-26) | 11 of 37 CI runs in 30 days were Dependabot pull requests; dev-only findings stay warnings | — Pending |
 | REGION-F3 and PHOTO-F3 ship now but show only when useful (2026-12-26) | The regions hold 7, 2 and 2 photos; the index appears past a threshold and a filter only when it splits the set, tested with injected data | — Pending |
+| Client-JS budget (PERF-03): base and cap 1,841,772 B in 24 files, with no allowance line yet, in `scripts/ci/client-js-budget.json` (2026-12-27). Each feature phase (22 to 25) may add one allowance line of 4,096 B, in its first plan and in a commit without feature code (20 D-20). A base reset is a commit that changes only the budget file, records the bytes, the cause and the triggering commit, and needs Tim's OK (20 D-21) | Tim: "A1 and B1" (2026-12-27; A1 is a cap equal to the base) and "yes to all" for the 4,096 B (2026-12-26). Method: the raw byte sum of every `.js` file under `.next/static/chunks` after `npm run build`, measured by CI run 52037099794 on commit `19d6bb7` (Linux; the CI build is the one that counts) | ✓ Good — a build over the cap fails the CI build job and `CI OK`; CI run 52041122086 on `9272e16` is exactly at the cap |
+| Photo page LCP budget (PERF-04): 4,600 ms for the median of `/photos/riffelsee-reflection`, in `e2e/perf/photo-baseline.json` (2026-12-27). The region pages stay record-only | Tim: "A1 and B1" (2026-12-27; B1 is the median plus 10 %, rounded up to the next 100 ms). Measured median 4,160 ms, perf run 52039294942 on commit `19d6bb7`: Pixel 7 profile, 4x CPU slowdown, median of five in the CI container. The gate runs in the on-demand `perf` suite; Phase 21 moves it to the full suite | ✓ Good — perf run 52043158294 on `9272e16` passed with 4,168 ms |
 
 ## Evolution
 
