@@ -6,16 +6,16 @@ current_phase: 21
 current_phase_name: Slim CI & CI Policy
 status: executing
 stopped_at: "Phase 21 planned: 14 plans in 10 waves, checked; 21-02 waits for Tim's five answers"
-last_updated: "2026-12-27T16:24:12.949Z"
+last_updated: "2026-12-27T16:43:06.586Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 21 execution started
-state_head: 9f6925db4bff9cf9d0fb8198d0def8d1953cdee8
+state_head: f2884db5b99b3883e9d109301795d3f905cc1160
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 24
-  completed_plans: 10
-  percent: 17
+  completed_plans: 11
+  percent: 18
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-27)
 ## Current Position
 
 Phase: 21 (Slim CI & CI Policy) — EXECUTING
-Plan: 1 of 14
-Status: Executing Phase 21
+Plan: 2 of 14
+Status: In progress
 Last activity: 2026-12-27 — Phase 21 execution started
 
-Progress: [██░░░░░░░░] 17%
+Progress: [██░░░░░░░░] 18%
 
 ## Performance Metrics
 
@@ -55,6 +55,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 20 P08 | 32 min | 3 tasks | 1 files |
 | Phase 20 P09 | 28 min | 3 tasks | 6 files |
 | Phase 20 P10 | 52 min | 3 tasks | 8 files |
+| Phase 21 P01 | 17 min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -92,6 +93,9 @@ Recent decisions affecting current work:
 - [Phase 20]: 20-10: draft pull request #175 is open to main with all 16 checks green on 0dac823; Tim merges it with a merge commit, which deploys to production
 - [Phase 20]: 20-10: the known-good heavy baseline before the CI cut is CI run 52044682777 on 411cae4 (chromium 804, firefox 712, webkit 710, Visual Regression PASS) (D-35)
 - [Phase 20]: UAT: Tim confirmed the four facts and accepted the two conclusions of 20-VERIFICATION.md ("pass", 2026-12-27), so the report is `passed` and the phase is closed
+- [Phase 21]: 21-01: the e2e listing always runs with CI set, so the ratchet counts 877 e2e tests on every machine; its baseline is 3,802 (2,925 Jest and 877 e2e), and the tree already holds 3,818
+- [Phase 21]: 21-01: the client-JS budget rejects an allowance line over 4,096 B, without a phase or reason, or for a phase that already has one; every script in scripts/ci runs when started through a link, and the selftest checks each .mjs in that folder with --bogus
+- [Phase 21]: 21-01: the photo LCP gate also checks status, page, LCP element and run count; its container proof is still open (21-04)
 
 ### Pending Todos
 
