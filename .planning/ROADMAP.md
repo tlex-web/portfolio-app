@@ -179,6 +179,7 @@ Plans:
 
 **Wave 10** *(blocked on Wave 9 completion and on Tim's merge)*
 - [ ] 21-14-PLAN.md — On `main`: the Vercel hold, the alert list, Dependabot, the first full suite with Tim's OK, the closing pull request, and the `ci/*` branches deleted after his OK
+**UI hint**: no
 **UI-SPEC**: Not needed. No UI change.
 **Research**: Needed during planning: smoke membership, widths and runtime, and whether `--workers=2` is stable in the container; a service-worker smoke check needs its own override, because the smoke project blocks service workers; the guard rule design (triggers, skip markers, `concurrency`) and the `ci-ok.jq` and selftest constants that change with the job set; how to prove the push path on a `ci/21-*` branch before the merge.
 **Inputs from Tim**: The rule for an advisory with no fix (research leaning: an expiring exception list, 30 days or less, with a guard); the dependency-review severity (keep `moderate`, or match the audit at `high`); the Dependabot cooldown (7 days or the 3-day default) and the GitHub Actions cadence; an explicit OK at the time to delete the `ci/*` branches; any CodeQL dismissal; merging this phase's pull request on its own, then watching the Vercel hold.
