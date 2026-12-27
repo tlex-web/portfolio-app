@@ -83,6 +83,27 @@ jobs:
           cat "$RUNNER_TEMP/classify.txt"
           grep '^docs_only=' "$RUNNER_TEMP/classify.txt" >> "$GITHUB_OUTPUT"
 
+      # CI-02 (D-25): main's merge commits carry the pull request title, and a
+      # GitHub skip marker there would start no CI on main, so production would
+      # wait with no run to repeat. The title is text from anybody: it goes from
+      # the API to a file to a variable and is never printed, because a line that
+      # starts with :: would be read as a workflow command.
+      - name: No skip marker in the pull request title
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          # The API, not the event: a re-run gets the old event data.
+          gh api "repos/$REPO/pulls/$PR" > "$RUNNER_TEMP/pull.json"
+          title=$(jq -er .title "$RUNNER_TEMP/pull.json")
+          if grep -qiE '\[(skip ci|ci skip|no ci|skip actions|actions skip)\]|skip-checks:[[:space:]]*true' <<< "$title"; then
+            echo "::error::The pull request title holds a GitHub skip marker. The merge commit would carry it, so main would start no CI and production would wait. Edit the title and re-run this workflow."
+            exit 1
+          fi
+
   # Job budgets (13 WR-05) sit well above the observed runs (lint about 1.5 min,
   # unit tests 2, build 1.2, security audit 1, dependency review a few seconds).
   # They make a hung step fail CI OK instead of holding it pending for GitHub's

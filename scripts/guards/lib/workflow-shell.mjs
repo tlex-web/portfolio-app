@@ -1,18 +1,19 @@
 /**
  * Runs the shell of a real workflow step under a stub `gh` (selftest only)
  *
- * The `changes` job of ci.yml carries its logic in a `run: |` block (step
- * "Classify the diff") that no guard executes. This module lifts a named step's
- * block out of the real workflow file at test time, runs it the way GitHub does
+ * The `changes` job of ci.yml carries its logic in the `run: |` blocks of two
+ * steps ("Classify the diff", "No skip marker in the pull request title") that no
+ * guard executes. This module lifts a named step's block out of the real workflow
+ * file at test time, runs it the way GitHub does
  * (`bash --noprofile --norc -eo pipefail <file>`) with the step's env set, and
  * returns what the step did: exit status, output, the lines it appended to
  * GITHUB_OUTPUT and every `gh` call.
  *
- * The stub `gh` never reaches a network: it answers the compare API from a
- * canned body and refuses every other call. It is written at run time with LF
- * endings (a committed shell file could check out with CRLF) as a function that
- * BASH_ENV sources. Everything lives in an os.tmpdir() directory removed
- * afterwards.
+ * The stub `gh` never reaches a network: it answers the compare API and the pull
+ * request API from canned bodies and refuses every other call. It is written at
+ * run time with LF endings (a committed shell file could check out with CRLF) as
+ * a function that BASH_ENV sources. Everything lives in an os.tmpdir() directory
+ * removed afterwards.
  *
  * Bash is never taken from PATH: on Windows that is C:\Windows\System32\bash.exe
  * (WSL), which exits 1 with no output. findBash() returns Git Bash from
@@ -105,8 +106,9 @@ export function extractRunBlock(workflowFile, { name }) {
  * bash reads before the script (so the block itself runs unmodified). A function
  * wins over any PATH lookup and costs a fork instead of a process start, which
  * matters on Windows. Each call is logged to $STUB_LOG, one line per call. Only
- * `gh api <compare path>` is answered; anything else returns 97, so a call the
- * cases do not expect fails the step.
+ * `gh api <compare path>` and `gh api repos/<owner>/<repo>/pulls/<number>` are
+ * answered; anything else returns 97, so a call the cases do not expect fails the
+ * step.
  */
 const STUBS = `gh() {
   { printf 'gh'; for a in "$@"; do printf ' %s' "$a"; done; printf '\n'; } >> "$STUB_LOG"
@@ -118,6 +120,9 @@ const STUBS = `gh() {
           repos/*/compare/main...*) if [ -n "\${STUB_COMPARE_MAIN_FILE:-}" ]; then cat "$STUB_COMPARE_MAIN_FILE"; return $?; fi ;;
         esac
         cat "$STUB_COMPARE_FILE"; return $? ;;
+      repos/*/pulls/[0-9]*)
+        if [ "\${STUB_PULL_FAIL:-}" = 1 ]; then echo "gh: HTTP 404" >&2; return 1; fi
+        cat "$STUB_PULL_FILE"; return $? ;;
       *) echo "stub gh: unknown api path $2" >&2; return 97 ;;
     esac
   fi
@@ -139,10 +144,12 @@ const WIN32_JQ = 'jq() { command jq --binary "$@"; }\n';
  *   - compare: a value written as JSON to a file the stub serves for the compare API
  *   - compareMain: when given, served instead of `compare` for a compare against main
  *     (`compare/main...<head>`), so a case can give the branch and the push different diffs
+ *   - pull: a value written as JSON to a file the stub serves for the pull request API, so a
+ *     title with shell characters reaches the step as data; STUB_PULL_FAIL=1 makes the call fail
  *   - cwd: where the block runs (default: the temp work dir, so a stray file lands there)
  *   - output: the text appended to GITHUB_OUTPUT; calls: one entry per gh call
  */
-export function runStep(block, { env = {}, compare, compareMain, cwd } = {}) {
+export function runStep(block, { env = {}, compare, compareMain, pull, cwd } = {}) {
   const bash = requireBash();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guard-selftest-shell-'));
   try {
@@ -160,7 +167,7 @@ export function runStep(block, { env = {}, compare, compareMain, cwd } = {}) {
     fs.writeFileSync(ghOutput, '');
     const stepEnv = { ...process.env };
     for (const key of Object.keys(stepEnv)) {
-      if (/^(GITHUB_|RUNNER_|STUB_)/.test(key) || ['REPO', 'REF', 'GH_TOKEN', 'EVENT', 'BASE', 'HEAD'].includes(key)) delete stepEnv[key];
+      if (/^(GITHUB_|RUNNER_|STUB_)/.test(key) || ['REPO', 'REF', 'GH_TOKEN', 'EVENT', 'BASE', 'HEAD', 'PR'].includes(key)) delete stepEnv[key];
     }
     Object.assign(stepEnv, env, {
       BASH_ENV: posix(bashEnv),
@@ -177,6 +184,11 @@ export function runStep(block, { env = {}, compare, compareMain, cwd } = {}) {
       const file = path.join(dir, 'compare-main-body.json');
       fs.writeFileSync(file, JSON.stringify(compareMain));
       stepEnv.STUB_COMPARE_MAIN_FILE = posix(file);
+    }
+    if (pull !== undefined) {
+      const file = path.join(dir, 'pull-body.json');
+      fs.writeFileSync(file, JSON.stringify(pull));
+      stepEnv.STUB_PULL_FILE = posix(file);
     }
     const r = spawnSync(bash, ['--noprofile', '--norc', '-eo', 'pipefail', posix(script)], {
       cwd: cwd ?? work,

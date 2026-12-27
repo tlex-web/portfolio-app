@@ -289,7 +289,7 @@ async function docsOnlyTailwindSources(css) {
   return { scanned: DOCS_ONLY_FILES.filter((f) => files.includes(f)) };
 }
 
-// Workflow shell: the `changes` job's run block of the real ci.yml, run under a stub gh (GUARD-08, 13-VALIDATION G2).
+// Workflow shell: the `changes` job's run blocks of the real ci.yml, run under a stub gh (GUARD-08, 13-VALIDATION G2; the title step: D-25).
 // GUARD_SELFTEST_WORKFLOW_DIR points the cases (and the ci-gate cases on full-suite.yml) at mutated copies, to prove they can fail.
 const WORKFLOW_DIR = process.env.GUARD_SELFTEST_WORKFLOW_DIR ?? path.join(repoRoot, '.github', 'workflows');
 const CI_YML = path.join(WORKFLOW_DIR, 'ci.yml');
@@ -329,6 +329,33 @@ function changesCase(compare, expected, { env = {}, calls, compareMain } = {}) {
 }
 const filesOf = (...names) => ({ files: names.map((filename) => (typeof filename === 'string' ? { filename } : filename)) });
 const manyDocs = (n) => filesOf(...Array.from({ length: n }, (_, i) => `.planning/phases/note-${i}.md`));
+
+const titleBlock = () => extractRunBlock(CI_YML, { name: 'No skip marker in the pull request title' });
+/** The one line the title step prints for a title with a marker, whatever the title says. */
+const TITLE_ERROR =
+  '::error::The pull request title holds a GitHub skip marker. The merge commit would carry it, so main would start no CI and production would wait. Edit the title and re-run this workflow.\n';
+/**
+ * The title step on a pull request body; null when it reads that pull request once and either exits 0
+ * without a word (`blocked` false) or fails with exactly TITLE_ERROR. Comparing the whole output
+ * proves that no part of a title is printed.
+ */
+function titleCase(pull, blocked) {
+  const r = runStep(titleBlock(), { pull, env: { GH_TOKEN: 'dummy', REPO: REPO_SLUG, PR: '41' } });
+  const problems = [];
+  if (blocked ? r.status === 0 : r.status !== 0) problems.push(`expected ${blocked ? 'a failure' : 'exit 0'}, got ${r.status}`);
+  if (r.stdout.replace(/\r/g, '') !== (blocked ? TITLE_ERROR : '')) problems.push(blocked ? 'stdout is not the one error line' : 'stdout is not empty');
+  if (r.stderr !== '') problems.push('stderr is not empty');
+  if (JSON.stringify(r.calls) !== JSON.stringify([`gh api repos/${REPO_SLUG}/pulls/41`])) problems.push('expected one call for the pull request');
+  return withTail(problems, r);
+}
+/** titleCase over several titles, naming the first one that fails. */
+const titlesCase = (titles, blocked) =>
+  firstProblem(titles, (title) => {
+    const error = titleCase({ title }, blocked);
+    return error && `title ${JSON.stringify(title)}: ${error}`;
+  });
+/** What GitHub reads as "start no run" (docs: Skipping workflow runs). */
+const SKIP_MARKERS = ['[skip ci]', '[ci skip]', '[no ci]', '[skip actions]', '[actions skip]', 'skip-checks:true', 'skip-checks: true'];
 
 const WORKFLOW_SHELL_CASES = [
   // changes / Classify the diff (G2)
@@ -414,6 +441,58 @@ const WORKFLOW_SHELL_CASES = [
   {
     name: 'workflow-shell changes: a compare body with no files key gives docs_only=false',
     fn: () => changesCase({ status: 'identical' }, 'false'),
+  },
+  // changes / No skip marker in the pull request title (D-25)
+  ...SKIP_MARKERS.map((marker) => ({
+    name: `workflow-shell changes: a pull request title with ${marker} fails, in any letter case and place`,
+    fn: () => titlesCase([marker, `Fix the map ${marker}`, `${marker.toUpperCase()} Fix the map`], true),
+  })),
+  {
+    name: 'workflow-shell changes: a pull request title that only talks about skipping passes without output',
+    fn: () => titlesCase(['Skip CI for docs', 'Explain the ci skip marker', '[ci] skip a flaky test', 'Fix [skip] ci', 'skip-checks: false', 'Fix the map'], false),
+  },
+  {
+    name: 'workflow-shell changes: a pull request title with shell code or a workflow command is judged by its marker alone, runs nothing and is not printed',
+    fn: () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guard-selftest-'));
+      try {
+        const ran = path.join(dir, 'ran');
+        const touch = `touch ${ran.split(path.sep).join('/')}`;
+        const titles = [`$(${touch})`, `\`${touch}\``, `"; ${touch}; "`, `'; ${touch}; '`, `x\\"$(${touch})`, '::error::pwned', '::add-mask::map', '-e $HOME *'];
+        return (
+          titlesCase(titles, false) ??
+          titlesCase(
+            titles.map((title) => `${title} [skip ci]`),
+            true,
+          ) ??
+          (fs.existsSync(ran) ? 'a title was run as shell code' : null)
+        );
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'workflow-shell changes: a failing pull request call fails the title step after one call',
+    fn: () => {
+      const r = runStep(titleBlock(), { env: { GH_TOKEN: 'dummy', REPO: REPO_SLUG, PR: '41', STUB_PULL_FAIL: '1' } });
+      const problems = [];
+      if (r.status === 0) problems.push('expected a failure, got exit 0');
+      if (r.stdout !== '') problems.push('stdout is not empty');
+      if (JSON.stringify(r.calls) !== JSON.stringify([`gh api repos/${REPO_SLUG}/pulls/41`])) problems.push('expected one call for the pull request');
+      return withTail(problems, r);
+    },
+  },
+  {
+    name: 'workflow-shell changes: an answer without a title fails the title step instead of passing unread',
+    fn: () => {
+      const r = runStep(titleBlock(), { pull: { number: 41 }, env: { GH_TOKEN: 'dummy', REPO: REPO_SLUG, PR: '41' } });
+      return r.status === 0 ? `expected a failure, got exit 0 ${tail(r)}` : null;
+    },
+  },
+  {
+    name: 'workflow-shell changes: the title step holds no expression in its shell text',
+    fn: () => (titleBlock().includes('${{') ? 'an expression stands in the run block, so its value would be read as shell code' : null),
   },
 ];
 
