@@ -1,4 +1,4 @@
-import { pageMetadata } from '@/lib/metadata';
+import { SITE_DESCRIPTION, pageMetadata } from '@/lib/metadata';
 
 /**
  * pageMetadata (SEO-01; 12-RESEARCH finding 2).
@@ -29,5 +29,17 @@ describe('pageMetadata (SEO-01)', () => {
     expect(Object.keys(metadata).sort()).toEqual(['alternates', 'description', 'title']);
     expect(metadata).not.toHaveProperty('openGraph');
     expect(metadata).not.toHaveProperty('twitter');
+  });
+});
+
+/**
+ * The approved text, word for word (20-CONTEXT D-27, D-28). It is the root
+ * default and Home's description, so a change to it needs a new approval.
+ */
+describe('SITE_DESCRIPTION (SEO-05)', () => {
+  it('is the approved description, word for word', () => {
+    expect(SITE_DESCRIPTION).toBe(
+      'Tim Lui is a developer and photographer. Landscape photographs from across the Alps and software projects.'
+    );
   });
 });
