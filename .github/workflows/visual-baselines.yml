@@ -5,6 +5,8 @@ name: Update visual baselines
 # Tim downloads, reviews and commits the PNGs by hand (e2e/visual/README.md).
 
 on:
+  push:
+    branches: ['ci/21-full-suite*']
   workflow_dispatch:
     inputs:
       update_mode:

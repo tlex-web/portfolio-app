@@ -13,6 +13,8 @@ name: Full suite
 run-name: Full suite (${{ inputs.part || 'all' }})
 
 on:
+  push:
+    branches: ['ci/21-full-suite*']
   workflow_dispatch:
     inputs:
       part:
