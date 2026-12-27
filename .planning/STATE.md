@@ -5,11 +5,11 @@ milestone_name: Survey Refinements
 current_phase: 21
 current_phase_name: Slim CI & CI Policy
 status: planning
-stopped_at: "Phase 20 closed after Tim's \"pass\"; #175 waits for its checks and his merge, then discuss Phase 21"
-last_updated: "2026-12-27T11:56:12.532Z"
+stopped_at: Phase 21 context gathered
+last_updated: "2026-12-27T13:18:50.819Z"
 last_activity: 2026-12-27
 last_activity_desc: "Completed quick task 261227-hp0: fix the service worker build hash on Vercel"
-state_head: e13a09a6627ea0b93ad5e83f299d77734bab0d56
+state_head: 4c656e33fb237f45342253795008ee071c5b6aed
 progress:
   total_phases: 6
   completed_phases: 1
@@ -164,9 +164,9 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T10:04:27.022Z
-Stopped at: Phase 20 closed after Tim's "pass"; #175 waits for its checks and his merge, then discuss Phase 21
-Resume file: None
+Last session: 2026-12-27T13:18:50.614Z
+Stopped at: Phase 21 context gathered
+Resume file: .planning/phases/21-slim-ci-ci-policy/21-CONTEXT.md
 
 ## Operator Next Steps
 
