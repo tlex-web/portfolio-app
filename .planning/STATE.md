@@ -5,11 +5,11 @@ milestone_name: Survey Refinements
 current_phase: 21
 current_phase_name: Slim CI & CI Policy
 status: executing
-stopped_at: "Phase 21: 21-01 to 21-13 done, #178 is a draft; review warnings fixed locally; waiting for Tim's answer on CR-01 (A, B or C), then push, his merge, then 21-14"
-last_updated: "2026-12-27T20:44:40.002Z"
+stopped_at: "Phase 21: 21-01 to 21-13 done, code review closed; final proof and push to #178, then Tim merges it with a merge commit, then 21-14"
+last_updated: "2026-12-27T22:16:55.715Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 21 execution started
-state_head: 4eb5c365c808de0a10454f43cd048c10ca554203
+state_head: 433e0b2fcdbeb2d7083c6b8d40bc89d5f07a26ae
 progress:
   total_phases: 6
   completed_phases: 1
@@ -132,6 +132,7 @@ Recent decisions affecting current work:
 - [Phase 21]: 21-13: draft pull request #178 is open to `main` at a756013 with every check green, the audit gate, the dependency review and the title step included; CodeQL reports 0 open alerts on it, and it changes the line of each of the 11
 - [Phase 21]: 21-13: three timed runs of #178 reach `CI OK` in 202, 203 and 210 s with 418, 409 and 396 job-seconds (run 52163442162), against 1,214 s and 3,560 job-seconds before; the smoke run keeps its three widths
 - [Phase 21]: 21-13: the test-count baseline is 3,818 (2,941 Jest and 877 e2e)
+- [Phase 21]: Code review: Tim decided on 2026-12-27 "yes, run all checks on every push to main, A": the docs-only fast path no longer applies to pushes to `main`, because a green `CI OK` there releases everything below it
 
 ### Pending Todos
 
@@ -151,7 +152,7 @@ Carried from v2.1, with the phase that closes each:
 - [Phase 19] Redo the drone-loop transfer projection from 2027-01-19, 30 days after the region pages went live. Today it rests on 0 recorded `/photos` views, so only the figure of 14,925 plays to 50 GB is meaningful. Also open: whether Vercel Analytics records `/photos` visits at all, and whether Firefox asks for the film again on each pass (`19-TRANSFER.md`). (VIDEO-05, Phase 25)
 - [Phase 16] WR-05's BEV scale assertion has not run against a live tile yet; it runs on the next `terrain:fetch:bev`.
 - [Milestone] No commit on `main` has had a failed `CI OK` since the production gate exists, so a red one being held back has not been observed. A pending one was held for 22 minutes on 2026-12-20. (CI-02 in Phase 21 observes the hold on its own merge commit.)
-- [Phase 21 review] CR-01 waits for Tim's decision, and #178 must not be merged before it: a docs-only merge on `main` gets a green `CI OK` without checks, also on top of a red merge commit, and would release the held code. Asked on 2026-12-27, not answered yet: A (recommended) every push to `main` runs all checks and the fast path stays for docs-only pull requests; B the fast path stays on `main` only on top of a green commit; C only a README warning. He chose the fast path himself in Phase 13 (D-08). With the change also close the `defaults: run: shell:` gap of `21-REVIEW-FIX.md`, prove it on `ci/21-final-b`, then push the phase branch; the local commits after a756013 are not pushed yet.
+- [Phase 21 review] Resolved on 2026-12-27: Tim decided CR-01 with "yes, run all checks on every push to main, A", so the docs-only fast path counts for pull requests and other branches only (`b599f39`). All warnings of `21-REVIEW.md` are fixed (`21-REVIEW-FIX.md`); IN-04 is open in the phase folder's `deferred-items.md`.
 
 ### Quick Tasks Completed
 
@@ -205,9 +206,9 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T20:44:39.382Z
-Stopped at: Phase 21: 21-01 to 21-13 done, #178 is a draft; review warnings fixed locally; waiting for Tim's answer on CR-01 (A, B or C), then push, his merge, then 21-14
-Resume file: .planning/phases/21-slim-ci-ci-policy/21-REVIEW.md
+Last session: 2026-12-27T22:16:55.224Z
+Stopped at: Phase 21: 21-01 to 21-13 done, code review closed; final proof and push to #178, then Tim merges it with a merge commit, then 21-14
+Resume file: None
 
 ## Operator Next Steps
 
