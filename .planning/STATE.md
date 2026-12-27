@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 21
 current_phase_name: Slim CI & CI Policy
 status: executing
-stopped_at: "Executing Phase 21: 21-01, 21-02, 21-03, 21-05 and 21-06 done; 21-04 (proof on GitHub) next"
-last_updated: "2026-12-27T17:19:22.555Z"
+stopped_at: "Executing Phase 21: 21-01 to 21-06 done; 21-07 (CI guard) next"
+last_updated: "2026-12-27T17:41:44.098Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 21 execution started
-state_head: c2b58d0bb92feedf5f308729a08a388f3635ebea
+state_head: 96240f61710811ca575b25173b01dc6b26b1d0a4
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 24
-  completed_plans: 15
-  percent: 23
+  completed_plans: 16
+  percent: 24
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-27)
 ## Current Position
 
 Phase: 21 (Slim CI & CI Policy) — EXECUTING
-Plan: 6 of 14
+Plan: 7 of 14
 Status: In progress
 Last activity: 2026-12-27 — Phase 21 execution started
 
-Progress: [██░░░░░░░░] 23%
+Progress: [██░░░░░░░░] 24%
 
 ## Performance Metrics
 
@@ -60,6 +60,7 @@ Progress: [██░░░░░░░░] 23%
 | Phase 21 P05 | 8 min | 2 tasks | 7 files |
 | Phase 21 P06 | 9 min | 1 tasks | 9 files |
 | Phase 21 P02 | checkpoint | 1 tasks | 0 files |
+| Phase 21 P04 | 22 min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -108,6 +109,8 @@ Recent decisions affecting current work:
 - [Phase 21]: 21-06: `scripts/guards/smoke-tests.json` pins the 25 smoke tests, and `guard:tests` fails when one leaves the `smoke` project or when a test runs in none of the six full-suite projects; renaming a pinned test needs a change of that list in the same commit
 - [Phase 21]: 21-02: Tim answered all five questions with "yes, all recommended" (2026-12-27): an exception list with entries of at most 30 days, dependency review at moderate, Dependabot cooldown 7 days, GitHub Actions updates monthly, and all three push groups
 - [Phase 21]: 21-02: the push permission covers new `ci/21-*` branches, the phase branch with its pull requests, and re-runs of that pull request's CI; it excludes force pushes, pushes to `main`, PNG commits, merging, re-runs on `main`, starting the full suite on `main` and deleting branches
+- [Phase 21]: 21-04: the full suite is proven on GitHub: run 52144189157 on aca667f (parent 5eefc1d), chromium 804, firefox 712, webkit 710, Visual Regression PASS, photo 4,164 ms, Home 3,072 ms. The proof goes stale if `full-suite.yml` or `visual-baselines.yml` changes on the phase branch
+- [Phase 21]: 21-04: the changed baseline workflow is proven by run 52144188989 (70 pictures, 0 changed), and the old CI is green on the same code (run 52144189046); all gaps of `20-VALIDATION.md` are closed
 
 ### Pending Todos
 
@@ -180,8 +183,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T17:19:21.914Z
-Stopped at: Executing Phase 21: 21-01, 21-02, 21-03, 21-05 and 21-06 done; 21-04 (proof on GitHub) next
+Last session: 2026-12-27T17:41:43.621Z
+Stopped at: Executing Phase 21: 21-01 to 21-06 done; 21-07 (CI guard) next
 Resume file: None
 
 ## Operator Next Steps
