@@ -704,7 +704,7 @@ const UNREADABLE_JOBS = 'other.yml: has no jobs the guard can read under a top-l
 /** A workflow with one scoped and timed job, whose `on:` block is the text `on` (rule 11). */
 const labelsWorkflow = (on) =>
   `name: Labels\n\n${on}\n\njobs:\n  labels:\n    name: Labels\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions:\n      contents: read\n    steps:\n      - run: echo hi\n`;
-/** `on:` forms that name pull_request_target (rule 11), as [form, text]. readTriggers does not see it in the last three. */
+/** `on:` forms that name pull_request_target (rule 11), as [form, text]. */
 const TARGET_ON_FORMS = [
   ['a block map', 'on:\n  pull_request_target:\n    types: [opened]'],
   ['a flow list', 'on: [push, pull_request_target]'],
@@ -776,6 +776,60 @@ const fullSuiteCase = (name, edit, expectExit, expectOutput) =>
     expectExit,
     expectOutput,
   );
+
+/** `push:` and `pull_request:` as a block map, for the forms that add one more event below them. */
+const BOTH_TRIGGERS_BLOCK = 'on:\n  push:\n  pull_request:';
+/**
+ * `on:` forms of ci.yml with a trigger beside push and pull_request, or one the reader can't read as an
+ * event name (rule 19, D-22), as [form, text, what the guard names, number of failures (default 1)].
+ */
+const FORBIDDEN_ON_FORMS = [
+  ...['workflow_dispatch', 'schedule', 'workflow_call', 'repository_dispatch', 'merge_group', 'pull_request_review'].map((event) => [
+    `${event} in a block map`,
+    `${BOTH_TRIGGERS_BLOCK}\n  ${event}:`,
+    [event],
+  ]),
+  ['a quoted event name', `${BOTH_TRIGGERS_BLOCK}\n  'workflow_dispatch':`, ['workflow_dispatch']],
+  ['an event under a quoted "on": key', '"on":\n  push:\n  pull_request:\n  workflow_dispatch:', ['workflow_dispatch']],
+  ['an event in a flow list', 'on: [push, pull_request, workflow_dispatch]', ['workflow_dispatch']],
+  ['an event in a flow list that closes at column 0', 'on: [\n  push,\n  pull_request,\n  workflow_dispatch\n]', ['workflow_dispatch']],
+  ['an event at column 0 of a flow list', 'on: [push, pull_request,\nworkflow_dispatch]', ['workflow_dispatch']],
+  ['an event in a flow map', 'on: { push: {}, pull_request: {}, workflow_dispatch: {} }', ['workflow_dispatch']],
+  ['a bare last event in a flow map that closes at column 0', 'on: {\n  push: {},\n  pull_request: {},\n  workflow_dispatch\n}', ['workflow_dispatch']],
+  ['an event below a branches list that closes at column 0', 'on:\n  push:\n    branches: [main\n]\n  pull_request:\n  workflow_dispatch:', ['workflow_dispatch']],
+  ['an event name that only starts like an allowed one', `${BOTH_TRIGGERS_BLOCK}\n  push-x:`, ['push-x:']],
+  ['an explicit key', `${BOTH_TRIGGERS_BLOCK}\n  ? workflow_dispatch`, ['? workflow_dispatch']],
+  ['a merge key', `${BOTH_TRIGGERS_BLOCK}\n  <<: *manual`, ['<<: *manual']],
+  // Valid forms the reader doesn't read: every line counts as a forbidden trigger, beside the two of rule 8.
+  ['a block list', 'on:\n  - push\n  - pull_request', ['- push', '- pull_request'], 4],
+  ['a block list at column 0', 'on:\n- push\n- pull_request', ['- push', '- pull_request'], 4],
+  ['a flow list on the next line', 'on:\n  [push, pull_request]', ['[push, pull_request]'], 3],
+];
+/** What rule 19 says about the triggers `names`. */
+const forbiddenTriggers = (names) => names.map((name) => `ci.yml: ci.yml has the trigger "${name}"; only push and pull_request may start it`);
+/** `on:` forms of ci.yml with nothing but push and pull_request, which pass rules 8 and 19 in either order. */
+const ALLOWED_ON_FORMS = [
+  ['a block map', 'on:\n  pull_request:\n  push:'],
+  ['a flow list', 'on: [pull_request, push]'],
+  ['a flow list that closes at column 0', 'on: [\n  pull_request,\n  push\n]'],
+  ['a flow map', 'on: { pull_request: {}, push: {} }'],
+  ['a block map with a lone bracket in a quoted branch filter', "on:\n  pull_request:\n    branches: ['x[']\n  push:"],
+];
+/** Adds `lines` above the top-level `jobs:` key, and to the build job below its name. */
+const atTop = (lines) => (text) => text.replace(/^jobs:/m, () => `${lines}\n\njobs:`);
+const inBuildJob = (lines) => (text) => text.replace(/^ {4}name: Build Application(?=\r?$)/m, (name) => `${name}\n${lines}`);
+/** Ways to write `concurrency` in ci.yml (rule 20, D-23), as [form, edit of ci.yml, number of failures (default 1)]. */
+const CONCURRENCY_FORMS = [
+  ['as text at the top', atTop('concurrency: ci-main')],
+  ['as a block at the top', atTop('concurrency:\n  group: ci-main\n  cancel-in-progress: false')],
+  ['as a flow map at the top', atTop('concurrency: { group: ci-main }')],
+  ['with a quoted key', atTop('"concurrency": ci-main')],
+  ['as text in a job', inBuildJob('    concurrency: build')],
+  ['as a block in a job', inBuildJob('    concurrency:\n      group: build')],
+  // Such a job also breaks rules 3 and 16.
+  ['as a key in a job written as a flow map', (text) => text.replace(/^ {2}build:/m, '  extra: { runs-on: ubuntu-latest, concurrency: extra }\n$&'), 3],
+];
+const CONCURRENCY_FOUND = ['ci.yml: line ', ' sets concurrency; '];
 
 /** Adds the unknown id `ghost` to the ci-ok job's block list of needs. */
 const ghostNeed = (text) => text.replace(/^ {6}- changes(\r?\n)/m, '$&      - ghost$1');
@@ -978,7 +1032,7 @@ const CI_GATE_PARSER_CASES = [
     'rule 11: pull_request_target beside push and pull_request in ci.yml fails',
     () => tempCiEdit((text) => text.replace(/^ {2}pull_request:(\r?\n)/m, '  pull_request_target:$1$&')),
     1,
-    ['ci.yml: line 10 uses pull_request_target', 'ci-gate: 1 failure(s)'],
+    ['ci.yml: line 10 uses pull_request_target', ...forbiddenTriggers(['pull_request_target']), 'ci-gate: 2 failure(s)'],
   ),
   ciGateCase(
     'rule 11: the event name only in a comment passes',
@@ -1074,6 +1128,31 @@ const CI_GATE_PARSER_CASES = [
     1,
     ['ci.yml: ci-ok does not run jq with -f scripts/ci/ci-ok.jq', 'ci-gate: 1 failure(s)'],
   ),
+  // Phase 21 (GUARD-11, D-22): nothing but push and pull_request starts ci.yml, whatever form its on: takes.
+  ...FORBIDDEN_ON_FORMS.map(([form, on, names, count = 1]) =>
+    ciGateCase(`rule 19: ci.yml with ${form} fails`, () => tempOnForm(`${on}\n\n`), 1, [...forbiddenTriggers(names), `ci-gate: ${count} failure(s)`]),
+  ),
+  ciGateCase('rule 19: ci.yml with an event in a CRLF file fails', () => tempCrlfRoot((text) => text.replace(ON_BLOCK, () => `${BOTH_TRIGGERS_BLOCK}\n  workflow_dispatch:\n\n`)), 1, [
+    ...forbiddenTriggers(['workflow_dispatch']),
+    'ci-gate: 1 failure(s)',
+  ]),
+  ...ALLOWED_ON_FORMS.map(([form, on]) => ciGateCase(`rule 19: pull_request and push, in that order, as ${form} pass`, () => tempOnForm(`${on}\n\n`), 0, ['ci-gate: OK'])),
+  ciGateCase('ci.yml with an empty on: block fails rule 8 for both triggers (GUARD-11)', () => tempOnForm('on:\n\n'), 1, [
+    'ci.yml has no push trigger',
+    'ci.yml has no pull_request trigger',
+    'ci-gate: 2 failure(s)',
+  ]),
+  // Phase 21 (GUARD-11, D-23): no concurrency key, so no run on main is cancelled or replaced.
+  ...CONCURRENCY_FORMS.map(([form, edit, count = 1]) =>
+    ciGateCase(`rule 20: concurrency ${form} fails`, () => tempCiEdit(edit), 1, [...CONCURRENCY_FOUND, `ci-gate: ${count} failure(s)`]),
+  ),
+  ciGateCase('rule 20: concurrency in a CRLF file fails', () => tempCrlfRoot(atTop('concurrency: ci-main')), 1, [...CONCURRENCY_FOUND, 'ci-gate: 1 failure(s)']),
+  ciGateCase('rule 20: concurrency in a ci.yml without an on: block fails beside the missing block', () => tempCiEdit((text) => atTop('concurrency: ci-main')(text.replace(ON_BLOCK, ''))), 1, [
+    ...CONCURRENCY_FOUND,
+    'has no top-level on: block',
+    'ci-gate: 2 failure(s)',
+  ]),
+  ciGateCase('rule 20: concurrency only in comments passes', () => tempCiEdit(atTop('# concurrency: never in this file')), 0, ['ci-gate: OK']),
   // Phase 21 (D-24): the manual full suite can't report the required check, and the guard says so on the real file.
   fullSuiteCase('as committed passes', null, 0, ['ci-gate: OK']),
   fullSuiteCase(

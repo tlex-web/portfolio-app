@@ -112,7 +112,7 @@ node scripts/guards/check-served-images.mjs --root <dir>
 
 It runs in `npm run lint` and CI, so it catches a committed original only after the push; there is no pre-commit hook. Never stage `assets/photos-original/` or `public/images/landscapes/` (both gitignored).
 
-### `check-ci-gate.mjs` (GUARD-07, GUARD-08)
+### `check-ci-gate.mjs` (GUARD-07, GUARD-08, GUARD-11)
 
 `CI OK` (job `ci-ok`, the last job in `.github/workflows/ci.yml`) is the only check the `main` ruleset requires. It runs with `if: always()`, needs every other `ci.yml` job and passes only when `scripts/ci/ci-ok.jq` accepts `toJSON(needs)`: the `changes` job (`Classify changes`) must succeed, and every other result must be `success`, except `dependency-review`, which may be `skipped` outside `pull_request`, and the six heavy jobs, which may be `skipped` when `changes` reported `docs_only` `true`. An empty `needs`, a missing or failed `changes`, a `failure`, a `cancelled` or any other `skipped` fails it.
 
@@ -131,7 +131,9 @@ A pull request whose head commit carries a GitHub skip marker (`[skip ci]`, `[ci
 | expression names | a job `name:` holding `${{` in any workflow, `ci.yml` included (the two `CI OK` name rules see only a literal `CI OK`, so a name built from parts would slip past them; 13 IN-03) |
 | `checks: write`, `statuses: write` | any workflow line granting one of them, directly or through `permissions: write-all` (such a job could post a forged `CI OK` check run or commit status) |
 | token scope | a job with no `permissions:` block in a workflow that sets none at the top (the repository default token may include `checks: write`) |
-| triggers | `ci.yml` without `push` or `pull_request` in `on:` |
+| triggers | `ci.yml` without `push` or `pull_request` in `on:`, or with no `on:` block at all |
+| trigger allow list | any other trigger in `ci.yml`'s `on:` block, such as `workflow_dispatch`, `schedule`, `workflow_call` or `merge_group`: such a start could post a `CI OK` for a commit whose pull request never passed. A line the guard can't read as an event name counts as a forbidden trigger, so write `on:` as a block map; the block-list form fails too (GUARD-11) |
+| `concurrency` | a `concurrency` key anywhere in `ci.yml`, at workflow or job level. GitHub cancels a waiting run of the same group even without `cancel-in-progress`, and a run on `main` that never finishes leaves production waiting for its `CI OK` (GUARD-11) |
 | no path filter | a `paths:` or `paths-ignore:` key anywhere in `ci.yml`'s `on:` block (a workflow skipped by its trigger filter leaves `CI OK` pending) |
 | heavy-job set | the jobs whose `if:` reads `needs.changes.outputs.docs_only` differ from the ids in the one `IN(...)` call of `scripts/ci/ci-ok.jq`, or one of those jobs does not need `changes` |
 | `pull_request_target` | any workflow line outside a comment that names the event, in `ci.yml` too, whether `on:` is a block, a flow map, a list or quoted (such a workflow runs with the base repository's token on pull requests from anyone; Phase 19.1, D-01) |
@@ -144,7 +146,7 @@ npm run guard:ci
 node scripts/guards/check-ci-gate.mjs --root <dir>
 ```
 
-A new `ci.yml` job must join `ci-ok.needs` in the same commit. A new heavy job also gets the docs-only `if:` and joins the `IN(...)` list. The selftest runs the `ci-ok.jq` and `classify` cases (the jq cases need `jq` on the PATH, as `ubuntu-latest` has) and at least one failing case per rule, from the fixtures under `scripts/guards/__selftest__/ci-gate/` (plus temp copies of `good/` for the rename, jq-verdict, `paths-ignore`, heavy-set, job-name, token-scope and `pull_request_target` variants). The `workflow-shell` cases run the real `run:` block of the step "Classify the diff" (the `changes` job in `ci.yml`) under a stub `gh` (`scripts/guards/lib/workflow-shell.mjs`), with real `jq` and real `node scripts/ci/classify-changes.mjs`. They need bash and never skip: Git Bash on Windows (found through `git --exec-path`, never the WSL `bash` on the PATH) and `/bin/bash` elsewhere, and without one they fail naming the paths tried. `GUARD_SELFTEST_WORKFLOW_DIR` points them at a mutated copy of `ci.yml`, to see a case go red.
+A new `ci.yml` job must join `ci-ok.needs` in the same commit. A new heavy job also gets the docs-only `if:` and joins the `IN(...)` list. The selftest runs the `ci-ok.jq` and `classify` cases (the jq cases need `jq` on the PATH, as `ubuntu-latest` has) and at least one failing case per rule, from the fixtures under `scripts/guards/__selftest__/ci-gate/` (plus temp copies of `good/` for the rename, jq-verdict, `paths-ignore`, heavy-set, job-name, token-scope, trigger, `concurrency` and `pull_request_target` variants). Every failure message of the guard and both usage errors have a case (GUARD-12); `GUARD_SELFTEST_CI_GATE` points the `ci-gate:` cases at a mutated copy of the guard, to see one go red when its check is gone. The `workflow-shell` cases run the real `run:` block of the step "Classify the diff" (the `changes` job in `ci.yml`) under a stub `gh` (`scripts/guards/lib/workflow-shell.mjs`), with real `jq` and real `node scripts/ci/classify-changes.mjs`. They need bash and never skip: Git Bash on Windows (found through `git --exec-path`, never the WSL `bash` on the PATH) and `/bin/bash` elsewhere, and without one they fail naming the paths tried. `GUARD_SELFTEST_WORKFLOW_DIR` points them at a mutated copy of `ci.yml`, to see a case go red.
 
 ### Other guards
 
