@@ -90,7 +90,7 @@ Full details: [milestones/v2.1-ROADMAP.md](milestones/v2.1-ROADMAP.md)
   3. `npm audit` lists no development-only advisory that has an update or override available, and each one left is recorded with a reason.
   4. A committed script measures client JS against a new base and cap with a per-feature allowance, and a build over the cap fails CI. The photo page has an LCP budget (median of five runs on the on-demand perf profile) that the full suite enforces.
   5. The Home and default meta descriptions describe the Alps-wide album, not only "the Matterhorn region". The R3F `THREE.Clock` warning is gone after the upgrades or kept with a recorded reason, and the real-Safari Tab check in `WINDOWS.md` is run, or retired with Tim's recorded reason.
-**Plans**: 9/10 plans executed in 10 waves (serial: one worktree, one lockfile, and D-03's fixed order)
+**Plans**: 10/10 plans executed in 10 waves (serial: one worktree, one lockfile, and D-03's fixed order)
 
 Plans:
 **Wave 1**
@@ -121,7 +121,7 @@ Plans:
 - [x] 20-09-PLAN.md — Commit both budgets as gates, prove them in CI and with the second `perf` dispatch, record them in PROJECT.md
 
 **Wave 10** *(blocked on Wave 9 completion)*
-- [ ] 20-10-PLAN.md — Label the February codebase maps, take in `main` after #170, record the last full CI run, open the draft pull request and see its checks through
+- [x] 20-10-PLAN.md — Label the February codebase maps, take in `main` after #170, record the last full CI run, open the draft pull request and see its checks through
 **UI-SPEC**: Not needed. No UI change; the only possible pixel change is the Playwright 1.66 re-baseline.
 **Research**: Not needed (known upgrade and measurement procedures). Read at execution: the browser versions Playwright 1.66 actually installs (the research disagrees: Chromium 160 or 161), its aria-snapshot change for `[required]` and `<option>` names, and whether a Linux CI build and a local Windows build give the same client-JS sum.
 **Baselines**: Only the Playwright 1.66 re-baseline, as its own declared set; Tim commits the PNGs.
@@ -267,7 +267,7 @@ Plans:
 | 18. Immersive Survey Layout | v2.1 | 29/29 | Complete | 2026-11-26 |
 | 19. Drone Loops | v2.1 | 8/8 | Complete | 2026-12-19 |
 | 19.1. Close gap: GUARD-08 — remove the skip relay | v2.1 | 2/2 | Complete | 2026-12-20 |
-| 20. Toolchain & Baselines | v2.2 | 9/10 | In Progress | - |
+| 20. Toolchain & Baselines | v2.2 | 10/10 | In Progress | - |
 | 21. Slim CI & CI Policy | v2.2 | 0/TBD | Not started | - |
 | 22. Region Page Refinements | v2.2 | 0/TBD | Not started | - |
 | 23. Lightbox, Enquiry & Rights | v2.2 | 0/TBD | Not started | - |

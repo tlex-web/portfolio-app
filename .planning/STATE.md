@@ -4,18 +4,18 @@ milestone: v2.2
 milestone_name: Survey Refinements
 current_phase: 20
 current_phase_name: Toolchain & Baselines
-status: executing
-stopped_at: Completed 20-09-PLAN.md
-last_updated: "2026-12-27T02:21:57.609Z"
+status: verifying
+stopped_at: Completed 20-10-PLAN.md
+last_updated: "2026-12-27T03:15:00.304Z"
 last_activity: 2026-12-26
 last_activity_desc: Phase 20 execution started
-state_head: 7fba41e56dc34c1101e482b0d96a1fcd97a1131c
+state_head: 84a1dd4561a831f91fbc1dc964262f73bdb30806
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 10
-  completed_plans: 9
-  percent: 15
+  completed_plans: 10
+  percent: 17
 ---
 
 # Project State
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-26)
 
 Phase: 20 (Toolchain & Baselines) — EXECUTING
 Plan: 10 of 10
-Status: In progress
+Status: Phase complete — ready for verification
 Last activity: 2026-12-26 — Phase 20 execution started
 
-Progress: [██░░░░░░░░] 15%
+Progress: [██░░░░░░░░] 17%
 
 ## Performance Metrics
 
@@ -54,6 +54,7 @@ Progress: [██░░░░░░░░] 15%
 | Phase 20 P07 | 8 min | 2 tasks | 7 files |
 | Phase 20 P08 | 32 min | 3 tasks | 1 files |
 | Phase 20 P09 | 28 min | 3 tasks | 6 files |
+| Phase 20 P10 | 52 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -87,6 +88,9 @@ Recent decisions affecting current work:
 - [Phase 20]: 20-09: the client-JS cap (1,841,772 B) is enforced in the CI build job without --report-only; CI run 52041122086 on 9272e16 is exactly at the cap, so one more byte fails CI
 - [Phase 20]: 20-09: the photo LCP budget (4,600 ms) is a gate of the on-demand perf suite; perf run 52043158294 on 9272e16 passed with 4,168 ms, and Home passed HOME-08 with 3,080 ms and 449,467 B
 - [Phase 20]: 20-09: all three approved dispatches of the phase are used (visual 52024456268, perf 52039294942 and 52043158294); a further one needs a new question to Tim
+- [Phase 20]: 20-10: Tim merged #170 as 67b5962 and allowed the phase branch, its draft pull request, later commits of this phase and re-runs of flaky or runner failures ("yes", 2026-12-27)
+- [Phase 20]: 20-10: draft pull request #175 is open to main with all 16 checks green on 0dac823; Tim merges it with a merge commit, which deploys to production
+- [Phase 20]: 20-10: the known-good heavy baseline before the CI cut is CI run 52044682777 on 411cae4 (chromium 804, firefox 712, webkit 710, Visual Regression PASS) (D-35)
 
 ### Pending Todos
 
@@ -155,10 +159,12 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T02:21:57.563Z
-Stopped at: Completed 20-09-PLAN.md
+Last session: 2026-12-27T03:15:00.267Z
+Stopped at: Completed 20-10-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
 
+- Tim: look at the Upstash database behind the contact form's limiter (see Blockers/Concerns)
+- Tim: after Phase 20 is verified, mark pull request #175 ready and merge it with a merge commit; it deploys to production
 - After the Phase 20 pull request is merged, check that Dependabot has closed #173 (Playwright 1.66.1) by itself. If it is still open a day later, Tim closes it (20-CONTEXT D-09)
