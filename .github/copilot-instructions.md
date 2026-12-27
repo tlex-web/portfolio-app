@@ -20,7 +20,7 @@ This is a **Next.js 16 App Router** portfolio showcasing landscape photography a
 npm run dev          # Start the dev server (webpack, http://localhost:3000)
 npm test             # Run Jest unit/integration tests (61 tests)
 npm run test:watch   # Watch mode for TDD
-npm run test:e2e     # Run Playwright end-to-end tests
+npm run test:e2e -- --project=chromium  # Run Playwright end-to-end tests in Chromium
 npm run test:e2e:ui  # Run e2e tests with UI mode
 npm run lint         # ESLint check
 npm run build        # Production build
@@ -38,7 +38,7 @@ npm run build        # Production build
 **End-to-End Tests (Playwright)**
 - Tests live in `e2e/` directory with `*.spec.ts` pattern
 - Test critical user flows: navigation, gallery interactions, form submissions, project browsing
-- Run locally with `npm run test:e2e` (auto-starts dev server)
+- Run locally with `npm run test:e2e -- --project=chromium` (auto-starts dev server)
 - On every pull request and every push to `main`, CI runs only the smoke suite: the tests tagged `{ tag: '@smoke' }`, in Chromium
 - The whole suite in Chromium, Firefox and WebKit runs by hand, in the workflow "Full suite" (`.github/workflows/full-suite.yml`); `scripts/README.md` says when
 - Smoke suite against the dev server: `npx playwright test --project=smoke`
@@ -53,7 +53,7 @@ npm run build        # Production build
 - **Type checking**: `npm run type-check` (tsc --noEmit) - run before committing
 - **Linting**: `npm run lint` (ESLint 9 flat config in `eslint.config.mjs`, then the guards in `scripts/guards/` and `npm run data:check`)
 - **Format code**: `npm run format` (Prettier)
-- **Run all tests**: `npm test && npm run test:e2e`
+- **Run all tests**: `npm test && npm run test:e2e -- --project=chromium`
 - **Test coverage**: `npm run test:coverage`
 
 **Note on ESLint**: This project uses ESLint 9 with the flat config in `eslint.config.mjs`.
@@ -177,7 +177,7 @@ When adding pages or critical flows:
 **Running CI Locally**
 ```bash
 npm run lint && npm run type-check && npm test && npm run build
-npm run test:e2e  # Separate command for e2e
+npm run test:e2e -- --project=chromium  # Separate command for e2e
 ```
 
 ## Deployment (Vercel)
