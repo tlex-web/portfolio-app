@@ -18,6 +18,8 @@ Full suite start (Tim, 2026-12-27): "Yes", his whole reply to "May I start the "
 
 First full suite on main: red, run 52182001518 on 1089c3d02b87786d474b2ba73a2e735d087f110e, attempt 1; four of five jobs green, Performance Budgets failed. It is no phase-close record, so success criterion 4 stays open until a full run is green
 
+Photo budget gate (Tim, 2026-12-28): "yes, accept the preview too and open the draft pull request", his whole reply to "Should I use option A, and may I push the fix to a new branch and open a separate draft pull request to `main` for it?"; option A was "The check also accepts this photo's own preview". Draft pull request: #180
+
 ## The Merge Commit's CI
 
 | Job | Result | Duration |
