@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 1
-waived_count: 1
+open_count: 0
+waived_count: 2
 fixed_count: 5
 total_count: 7
-last_updated: 2026-11-02T02:24:34.868Z
+last_updated: 2026-12-27T01:06:38.143Z
 ---
 
 # Broken Windows Ledger
@@ -17,7 +17,7 @@ last_updated: 2026-11-02T02:24:34.868Z
 |----|-------|------|------|------|-------------|--------|--------|-------------|-------------|
 | 1 | 09 | stub | components/home/terrain/TerrainCanvas.tsx |  | TerrainCanvas renders no scene until 09-08 adds the terrain mesh as children (intentional, plan-stated) | fixed |  | 2026-10-25T01:10:40.435Z | 2026-10-25T01:29:53.825Z |
 | 2 | 10 | stub | components/photos/PhotoViewer.tsx |  | Viewer chrome groups data-chrome-left/right are empty (only the page's 'All photographs' link from 768 px) until 10-05 (Close), 10-06 (stepping, counter) and 10-10/10-11 (Zoom, Hide labels) fill them; the 56 px bar shows blank meanwhile (intentional, plan-stated) | fixed |  | 2026-10-26T11:09:20.392Z | 2026-10-26T15:26:25.274Z |
-| 3 | 10 | unrun-verify | e2e/photos-sweep.spec.ts |  | 10-12 E5 composite: the Tab-wrap leg was not run in local WebKit (CSP upgrade-insecure-requests blocks localhost hydration, 10 deferred item); Chromium and Firefox pass, Tim's real-Safari UAT covers it | open |  | 2026-10-26T15:49:04.457Z |  |
+| 3 | 10 | unrun-verify | e2e/photos-sweep.spec.ts |  | 10-12 E5 composite: the Tab-wrap leg was not run in local WebKit (CSP upgrade-insecure-requests blocks localhost hydration, 10 deferred item); Chromium and Firefox pass, Tim's real-Safari UAT covers it | waived | Linux WebKit in CI already runs the Tab and Shift+Tab steps on every push. The row only stood in for a local WebKit run that was blocked at the time. I accept that macOS Safari's default of skipping links and buttons on Tab stays untested. | 2026-10-26T15:49:04.457Z | 2026-12-27T01:06:38.143Z |
 | 4 | 11 | stub | app/(site)/projects/[slug]/page.tsx |  | Demo section has its h2 but no intro paragraph; Tim-approved intro copy (D-16) lands in 11-09 | fixed |  | 2026-11-01T15:23:59.475Z | 2026-11-01T21:48:41.157Z |
 | 5 | 11 | stub | components/projects/DemoTerminal.tsx |  | No D-04 risk badge in the terminal body and no grade sentence in the sr-only text yet; 11-03 adds both | waived | void: D-04 retired by D-24; the D-26 note line replaces the badge (11-03) | 2026-11-01T15:23:59.895Z | 2026-11-01T20:27:49.330Z |
 | 6 | 11 | stub | components/projects/CaseStudy.tsx |  | CaseStudy slots problem, pipeline, safety/privacy, metrics, stack, next-steps return null until 11-11 and 11-13 add renderers (data already complete) | fixed |  | 2026-11-01T21:13:56.063Z | 2026-11-01T22:25:38.526Z |
@@ -58,10 +58,10 @@ last_updated: 2026-11-02T02:24:34.868Z
     "file": "e2e/photos-sweep.spec.ts",
     "line": null,
     "description": "10-12 E5 composite: the Tab-wrap leg was not run in local WebKit (CSP upgrade-insecure-requests blocks localhost hydration, 10 deferred item); Chromium and Firefox pass, Tim's real-Safari UAT covers it",
-    "status": "open",
-    "reason": "",
+    "status": "waived",
+    "reason": "Linux WebKit in CI already runs the Tab and Shift+Tab steps on every push. The row only stood in for a local WebKit run that was blocked at the time. I accept that macOS Safari's default of skipping links and buttons on Tab stays untested.",
     "recorded_at": "2026-10-26T15:49:04.457Z",
-    "resolved_at": null,
+    "resolved_at": "2026-12-27T01:06:38.143Z",
     "milestone": "v2.0"
   },
   {

@@ -178,7 +178,7 @@ Known tech debt, from the v2.1 audit (full list in `.planning/milestones/v2.1-MI
 - 11 CodeQL alerts (tests, the guard selftest and one offline script) and 4 moderate development-only Dependabot alerts are open
 - About 24 `ci/*` branches remain on origin, for Tim to delete
 - The `THREE.Clock` warning in the console on Home's 3D path is kept (re-checked on 2026-12-27 with three 0.187.0 and @react-three/fiber 9.8.2). three deprecated `Clock` in r183, and React Three Fiber creates one per canvas (`events-*.esm.js`, `new THREE.Clock()`). No stable release drops it: https://github.com/pmndrs/react-three-fiber/issues/3741 was closed with "Clock is removed in v10", and v10 is a beta. Re-check when 10.0.0 is stable with a React 19.3 peer range
-- Carried from v2.0: 08 review CR-01 (accepted, D-12), and one unrun real-Safari Tab check in `WINDOWS.md`
+- Carried from v2.0: 08 review CR-01 (accepted, D-12)
 
 <details>
 <summary>Pre-v2.0 UI audit</summary>
