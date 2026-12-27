@@ -4,10 +4,11 @@ import { test, expect, devices, type Browser } from '@playwright/test';
 import { regionPhotoViews } from '@/lib/regions';
 
 /**
- * Region and photo page LCP, record-only (18-19; 18-RESEARCH "sizes per
- * breakpoint (13 #34) and LCP"). There is no prior number to gate against, so
- * this spec asserts only that every sample measured something; a gate can
- * follow from the next phase, against the first recorded baseline.
+ * Region and photo page LCP (18-19; 18-RESEARCH "sizes per breakpoint (13 #34)
+ * and LCP"). The photo page is a gate (PERF-04, plan 20-09): its median may be
+ * at most `photoLcpBudgetMs` in e2e/perf/photo-baseline.json, the budget Tim set,
+ * and a median equal to it passes. The two region pages are record-only: every
+ * sample must have measured something, with no upper limit.
  *
  * Same lab profile as HOME-08 (e2e/perf/home-baseline.spec.ts): an emulated
  * Pixel 7 with 4x CPU slowdown and a ~1.6 Mbps / 150 ms network, a fresh
@@ -24,11 +25,11 @@ import { regionPhotoViews } from '@/lib/regions';
  * Saalfelden and the photo page, so the log line shows which image each number
  * belongs to. `runId` is the GitHub Actions run the numbers come from.
  *
- * On demand only, through the `perf` project, never in the functional or
- * visual runs. 18-29's declared dispatch ("Update visual baselines", suite
- * perf) records the first baseline in the Playwright container. The JSON is
- * written to PHOTO_LCP_OUT (default test-results/photo-baseline.json), attached
- * to the test, and summarised in one 'PHOTO-LCP:' log line.
+ * On demand only, through the `perf` project ("Update visual baselines", suite
+ * perf), never in the functional or visual runs; Phase 21 moves it to the full
+ * suite. The JSON is written to PHOTO_LCP_OUT (default
+ * test-results/photo-baseline.json), attached to the test, and summarised in one
+ * 'PHOTO-LCP:' log line, all before the gate, so a failing run keeps its evidence.
  * PHOTO_LCP_RUNS (default 5) lets a local structural run take one sample;
  * recorded baselines always use the default (the HOME08_RUNS convention).
  */
@@ -117,7 +118,9 @@ async function measureLcp(browser: Browser, baseURL: string, url: string): Promi
   }
 }
 
-test('region and photo page mobile LCP (record-only)', async ({ browser }, testInfo) => {
+test('photo page mobile LCP within its budget (PERF-04), region pages record-only', async ({
+  browser
+}, testInfo) => {
   expect(Number.isInteger(RUNS) && RUNS > 0, 'PHOTO_LCP_RUNS must be a positive integer').toBe(
     true
   );
@@ -197,4 +200,13 @@ test('region and photo page mobile LCP (record-only)', async ({ browser }, testI
       `photo ${result.photoLcpMs.toFixed(0)} ms [${result.photoLcpFile}] ` +
       `(median of ${RUNS}; ${REGION_PATH}, ${LOOP_REGION_PATH}, ${photoPath}) -> ${out}`
   );
+
+  // PERF-04 gate. The regions stay record-only.
+  const { photoLcpBudgetMs } = JSON.parse(
+    fs.readFileSync(path.join(configDir, 'e2e/perf/photo-baseline.json'), 'utf-8')
+  ) as { photoLcpBudgetMs: number };
+  expect(
+    result.photoLcpMs,
+    `PERF-04: median photo LCP ${result.photoLcpMs} ms must be <= the budget of ${photoLcpBudgetMs} ms`
+  ).toBeLessThanOrEqual(photoLcpBudgetMs);
 });

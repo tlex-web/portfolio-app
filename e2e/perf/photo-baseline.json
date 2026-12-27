@@ -1,0 +1,12 @@
+{
+  "photoLcpBudgetMs": 4600,
+  "measuredMedianMs": 4160,
+  "photoLcpFile": "r004-011-1600.02d567de4f.avif",
+  "page": "/photos/riffelsee-reflection",
+  "runs": 5,
+  "runId": "52039294942",
+  "commit": "19d6bb7bfa63cf8dafef9445ed33ff773642b64f",
+  "playwrightVersion": "1.66.1",
+  "containerTag": "mcr.microsoft.com/playwright:v1.66.1-noble",
+  "recordedAt": "2026-12-27T01:43:27.072Z"
+}

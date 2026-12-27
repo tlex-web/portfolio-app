@@ -303,11 +303,11 @@ jobs:
           FEEDBACK_RECIPIENT_EMAIL: test@example.com
           FEEDBACK_FROM_EMAIL: noreply@example.com
 
-      # Report only for now: the base is measured from this step's log in plan
-      # 20-08. Plan 20-09 commits the budget file and removes the flag, and from
-      # then on a build over the cap fails this job (D-36).
+      # A build over the cap in scripts/ci/client-js-budget.json fails this job.
+      # Raise the cap only with an allowance line in its own commit, without
+      # feature code (D-20); reset the base only with Tim's OK (D-21).
       - name: Check client JS budget (PERF-03)
-        run: npm run budget:client-js -- --report-only
+        run: npm run budget:client-js
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
