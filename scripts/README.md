@@ -154,8 +154,10 @@ A new `ci.yml` job must join `ci-ok.needs` in the same commit. A new heavy job a
 Vercel builds every merge to `main` but holds the production deployment until the merge commit has its own `CI OK`. The green `CI OK` of the pull request doesn't count for that. If a release waits, look for the run of the merge commit:
 
 ```bash
-gh run list --workflow ci.yml --branch main --limit 5   # find the SHA of the merge commit
-gh run view RUN_ID --log-failed                         # why it failed
+git ls-remote origin refs/heads/main   # the SHA of the newest merge commit
+# Its run is the one with this headSha, and databaseId is the RUN_ID. No such headSha means no run.
+gh run list --workflow ci.yml --branch main --limit 5 --json databaseId,headSha,status,conclusion,displayTitle
+gh run view RUN_ID --log-failed        # why it failed
 ```
 
 | What you see | What to do |
