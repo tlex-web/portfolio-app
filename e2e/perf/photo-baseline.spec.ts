@@ -10,9 +10,9 @@ import { photoGateProblems, type PhotoGateBaseline, type PhotoGateSample } from 
  * at most `photoLcpBudgetMs` in e2e/perf/photo-baseline.json, the budget Tim set,
  * and a median equal to it passes. The gate (./photo-gate.ts) also checks that
  * every run got a 200 from the page the budget was measured on, that the LCP
- * element was that photo, and that the number of runs is the baseline's (20
- * WR-01). The two region pages are record-only: every sample must have measured
- * something, with no upper limit.
+ * element was that photo (its large picture or its preview), and that the number
+ * of runs is the baseline's (20 WR-01). The two region pages are record-only:
+ * every sample must have measured something, with no upper limit.
  *
  * Same lab profile as HOME-08 (e2e/perf/home-baseline.spec.ts): an emulated
  * Pixel 7 with 4x CPU slowdown and a ~1.6 Mbps / 150 ms network, a fresh

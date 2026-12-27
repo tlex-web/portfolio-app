@@ -4,6 +4,13 @@
  * for the page, photo and number of runs it was measured with, so those are
  * checked as well as the time. Nothing is rounded.
  *
+ * Two files of the photo count: the large picture and the page's own preview, a
+ * 1024 WebP that components/photos/StagePhoto.tsx stacks under it. Both paint at
+ * the same size, and a later picture replaces the LCP element only if it is
+ * larger, so the one that paints first is the LCP element. The large picture
+ * also exists in 1024, as AVIF, so for the preview the file type must match too.
+ * The limit: in a run where the preview wins, a slower large picture doesn't show.
+ *
  * Pure and without a Playwright import, so Jest proves each fault
  * (lib/__tests__/photo-lcp-gate.test.ts); the suite itself runs by hand only.
  */
@@ -28,6 +35,8 @@ export interface PhotoGateResult {
 export interface PhotoGateBaseline {
   photoLcpBudgetMs: number;
   photoLcpFile: string;
+  /** The page's preview of the same photo; without it only photoLcpFile passes. */
+  photoLcpPreviewFile?: string;
   page: string;
   runs: number;
 }
@@ -35,9 +44,23 @@ export interface PhotoGateBaseline {
 /** The name up to the first dot: photo and width, without the content hash. */
 const stem = (file: string) => file.split('.')[0];
 
+/** The file type: the text after the last dot. */
+const fileType = (file: string) => file.split('.').pop();
+
+/** Whether a file is the budget's photo: its large picture or the page's preview. */
+function isBudgetPhoto(file: string, baseline: PhotoGateBaseline): boolean {
+  if (!file) return false;
+  if (stem(file) === stem(baseline.photoLcpFile)) return true;
+  const preview = baseline.photoLcpPreviewFile;
+  return !!preview && stem(file) === stem(preview) && fileType(file) === fileType(preview);
+}
+
 /** One text per problem; empty when the gate passes. */
 export function photoGateProblems(result: PhotoGateResult, baseline: PhotoGateBaseline): string[] {
   const problems: string[] = [];
+  const accepted = baseline.photoLcpPreviewFile
+    ? `${baseline.photoLcpFile} or its preview ${baseline.photoLcpPreviewFile}`
+    : baseline.photoLcpFile;
 
   for (const [i, sample] of result.samples.entries()) {
     const { photoStatus, photoPage, photoLcpMs, photoLcpFile } = sample;
@@ -48,10 +71,10 @@ export function photoGateProblems(result: PhotoGateResult, baseline: PhotoGateBa
     if (photoPage !== baseline.page) {
       problems.push(`${run} measured the page ${photoPage}, the budget is for ${baseline.page}`);
     }
-    if (!photoLcpFile || stem(photoLcpFile) !== stem(baseline.photoLcpFile)) {
+    if (!isBudgetPhoto(photoLcpFile, baseline)) {
       problems.push(
         `${run} the LCP element is ${photoLcpFile || 'a text or other element with no file'}, ` +
-          `the budget is for ${baseline.photoLcpFile}`
+          `the budget is for ${accepted}`
       );
     }
     if (!Number.isFinite(photoLcpMs) || photoLcpMs <= 0) {
