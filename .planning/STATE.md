@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 20
 current_phase_name: Toolchain & Baselines
 status: executing
-stopped_at: Completed 20-02-PLAN.md
-last_updated: "2026-12-26T22:55:51.997Z"
+stopped_at: Completed 20-03-PLAN.md
+last_updated: "2026-12-27T00:06:16.458Z"
 last_activity: 2026-12-26
 last_activity_desc: Phase 20 execution started
-state_head: 5e3c5122e843328399d840f5591a5ac0724c56ae
+state_head: 4bbdd34cc878050ec465f533eeceea2cd02f7641
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 10
-  completed_plans: 2
-  percent: 3
+  completed_plans: 3
+  percent: 5
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-26)
 ## Current Position
 
 Phase: 20 (Toolchain & Baselines) — EXECUTING
-Plan: 3 of 10
+Plan: 4 of 10
 Status: In progress
 Last activity: 2026-12-26 — Phase 20 execution started
 
-Progress: [░░░░░░░░░░] 3%
+Progress: [█░░░░░░░░░] 5%
 
 ## Performance Metrics
 
@@ -47,6 +47,7 @@ Progress: [░░░░░░░░░░] 3%
 |------|----------|-------|-------|
 | Phase 20 P01 | 28 min | 2 tasks | 2 files |
 | Phase 20 P02 | 45 min | 3 tasks | 6 files |
+| Phase 20 P03 | 69 min | 2 tasks | 71 files |
 
 ## Accumulated Context
 
@@ -64,6 +65,8 @@ Recent decisions affecting current work:
 - [Phase 20]: 20-01: motion 15.0.3 is zero-diff under Visual Regression (ci/20-01 run 52012990645), so D-04 needed no decision and 20-02 can start
 - [Phase 20]: 20-02: Tim approved all 21 versions of 20-ADVISORIES.md on 2026-12-26 ("yes") and refused none, so 20-05 may install its advisory fixes as listed
 - [Phase 20]: 20-02: Playwright is 1.66.1 in one commit (4d3d69e) with its four container tags and the floor; no test expectation had to change locally
+- [Phase 20]: 20-03: Tim accepted all 70 changed baselines on 2026-12-27 ("yes") and committed them as fee6069; Chromium 161 draws letters differently, and in two pictures the altitude rail's tick marks also move one pixel. CI run 52026537864 on ci/20-03b proves them
+- [Phase 20]: 20-03: one of the three approved dispatches is used (visual, run 52024456268); the two perf dispatches are left for 20-08 and 20-09
 
 ### Pending Todos
 
@@ -132,8 +135,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-26T22:55:51.960Z
-Stopped at: Completed 20-02-PLAN.md
+Last session: 2026-12-27T00:06:16.423Z
+Stopped at: Completed 20-03-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
