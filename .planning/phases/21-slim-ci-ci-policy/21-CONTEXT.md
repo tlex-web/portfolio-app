@@ -2,7 +2,7 @@
 
 **Gathered:** 2026-12-27
 **Status:** Ready for planning
-**Mode:** `/gsd-discuss-phase 21 --auto`. Claude picked the recommended option for every gray area and put no question to Tim. A decision below is Tim's only where it says "Carried forward" and names its source. Every input the roadmap reserves for Tim stays a checkpoint, listed under "Tim's checkpoints"; the matching decision says "recommended, Tim confirms".
+**Mode:** `/gsd-discuss-phase 21 --auto`. Claude picked the recommended option for every gray area and put no question to Tim. A decision below is Tim's only where it says "Carried forward" and names its source. Every input the roadmap reserves for Tim stays a checkpoint, listed under "Tim's checkpoints"; the matching decision says "recommended, Tim confirms". The decisions below carry dated amendments by Claude after research (`21-RESEARCH.md`, C1 to C8); none of them changes a decision of Tim's.
 
 <domain>
 ## Phase Boundary
@@ -42,7 +42,9 @@ Requirements: CI-01 to CI-08, GUARD-11, GUARD-12, CLEAN-02, CLEAN-03.
 - **D-05:** The smoke run uses `--fail-on-flaky-tests`, as the E2E legs do today.
 - **D-06:** `test-count.mjs` pins the minimum smoke list. It reads a committed list of `file::title` keys and fails when one of them is missing from the `smoke` project in the listing it already loads. Adding smoke tests needs no edit; removing one shows up as a diff of that list. Selftest cases cover a missing key, an empty list and an unreadable list.
 - **D-07:** `test-count.mjs` also fails when a listed test runs in none of the full-suite projects (`chromium`, `firefox`, `webkit`, `visual-dark`, `visual-light`, `perf`), so a test can't stop running everywhere while it still counts (research Pitfall 8). It gets a selftest case with an orphan test.
+  - Amended by Claude after research, 2026-12-27 (C2): Playwright leaves a test that every project excludes out of its listing. So the check needs a listing-only project without filters (`every-test`), which exists only when `PW_LIST_ALL` is set; `test-count.mjs` sets it. It stays one listing.
 - **D-08:** The test-count baseline is raised with `--update` before the cut. It still holds 3,656 from 2026-11-26, and Phase 20 already ran 2,914 Jest tests against 2,805 in it, so tests could vanish during this phase without the ratchet noticing.
+  - Amended by Claude after research, 2026-12-27 (C4): `test-count.mjs` sets `CI=1` for the listing it starts, because a listing without `CI` lacks 11 e2e tests. The figures of CI run 52109078791 are 2,925 Jest and 877 e2e tests, 3,802 together.
 
 ### Job shape of `ci.yml` (CI-01, CI-02)
 - **D-09:** The jobs are `changes`, `lint-and-typecheck`, `unit-tests`, `build-and-smoke` (name "Build and Smoke"), `security-audit`, `dependency-review` and `ci-ok`. `build-and-smoke` replaces `build`, `e2e-tests` and `visual-regression`. It needs only `changes`, so it runs beside lint and unit tests instead of after them.
@@ -56,6 +58,7 @@ Requirements: CI-01 to CI-08, GUARD-11, GUARD-12, CLEAN-02, CLEAN-03.
 ### Full suite (CI-04)
 - **D-16:** New file `.github/workflows/full-suite.yml`, workflow name "Full suite", started by `workflow_dispatch` only, top-level `permissions: contents: read`, no secrets. The job names are "E2E Tests" (matrix over three engines), "Visual Regression" and "Performance Budgets". The E2E and visual steps move over unchanged, with `--fail-on-flaky-tests`, `--update-snapshots=none` and their timeouts.
 - **D-17:** One input, `part`: `all` (default), `e2e`, `visual` or `perf`. The run name shows the part, so a partial run can't be taken for the full record. Only a green `all` run counts as a phase-close record. The input reaches the shell through `env` only.
+  - Amended by Claude after research, 2026-12-27 (C1): the run name stays, but GitHub's API then returns it in place of the workflow name. Tools match this workflow by its file path, never by name.
 - **D-18:** The perf suite moves here from `visual-baselines.yml` (20 D-24) with `--project=perf`, no `--retries` flag, `PW_CONTAINER_TAG` set, `PHOTO_LCP_RUNS` not set, and both JSON uploads with `if-no-files-found: error`. `visual-baselines.yml` then only makes screenshots, so its `suite` input goes.
 - **D-19:** The list of when to run it goes into `scripts/README.md`, with a short pointer in the workflow's header:
   - before merging an upgrade of Next, React, Playwright, motion or Three, and before any Dependabot major; a monthly group that moves one of these packages counts;
@@ -65,19 +68,23 @@ Requirements: CI-01 to CI-08, GUARD-11, GUARD-12, CLEAN-02, CLEAN-03.
 
 ### Baseline workflow and zero-diff tools (CI-05)
 - **D-20:** `check-visual-run.mjs` defaults to workflow "Full suite". It must skip a run whose "Visual Regression" job was skipped by `part`, because today it takes the newest run and counts anything but `success` as a failure. A later `e2e` run on the same commit would otherwise turn a passed comparison into a failure. The selftest constant (`VISUAL_JOB`, `selftest.mjs:181`) and its fixtures follow.
+  - Amended by Claude after research, 2026-12-27 (C1): `--workflow` takes the file name, default `full-suite.yml`, and is compared with the run's `path`.
 - **D-21:** `e2e/visual/README.md` is rewritten for the new flow: push a `ci/**` branch, start "Full suite" with `part=visual` on it, then run `check-visual-run.mjs`. The old `ci/07-NN` force-push steps go. Only Tim commits PNGs, as before.
 
 ### Guard and selftest (GUARD-11, GUARD-12)
 - **D-22:** A new rule allows only `push` and `pull_request` as triggers of `ci.yml`. It is an allow list, so any other event fails, including `workflow_dispatch`, `schedule`, `workflow_call`, `repository_dispatch` and `merge_group`.
+  - Amended by Claude after research, 2026-12-27 (C3): the guard's `readTriggers` drops an event silently in four YAML forms. It is fixed together with the rule: a line it can't read stays in the list as its own text, so the allow list rejects it.
 - **D-23:** A new rule bans the `concurrency` key in `ci.yml` completely, at workflow and job level. A ban is simpler than judging an expression, and GitHub also cancels a waiting run of a group without `cancel-in-progress`.
 - **D-24:** "No other workflow reports `CI OK`" is already covered by rules 5, 6, 11 and 18. The phase checks them against `full-suite.yml` and adds only missing selftest cases.
 - **D-25:** A step in the `changes` job fails a pull request whose title holds a GitHub skip marker. `main`'s merge commits carry the pull request title, and a marker there would start no CI run, so production would wait with nothing to re-run. The step reads the current title from the API, because a re-run gets the old event data, and the title reaches the shell only as data. No new job and no new trigger type. What stays open is a title edited after the last run or a hand-written merge message; `scripts/README.md` says so.
 - **D-26:** Every failure message of `check-ci-gate.mjs` gets a selftest case that fails when its check is removed. The known gaps are in the v2.1 file `19.1 deferred-items.md`: a job name that only contains `CI OK`, no job with id `ci-ok`, an unknown id in `needs`, more than one `IN(...)`, `ci.yml` without jobs or without `on:`, an unreadable workflow file, and the word boundaries of rule 11.
+  - Amended by Claude after research, 2026-12-27 (C5): the research table (Q7) is the task list: 7 open `fail(...)` calls and the two usage errors of the script. The existing `pull_request_target` case for `ci.yml` then reports two failures, not one.
 - **D-27:** The guard stays a line-by-line reader without a YAML library (Tim, 19.1). `full-suite.yml` is written in the same plain block style as `ci.yml`.
 
 ### Audit gate and dependency review (CI-06)
 - **D-28:** `scripts/ci/audit-gate.mjs` replaces both audit steps. It parses `npm audit --omit=dev --json` and never judges by the exit code, which is 1 for findings and for a failed call alike. High or critical in production fails. Low and moderate in production, and everything in development dependencies, are warnings.
 - **D-29:** A call counts as failed when the output is no JSON, has an `error` key or lacks `metadata.vulnerabilities`. Only a failed call is retried, three attempts in all with a pause between them; findings are never retried. If the production call still fails, the gate fails. If only the second call for development findings fails, that is a warning.
+  - Amended by Claude after research, 2026-12-27 (C6): npm doesn't retry this call itself, and one hanging call lasts up to 5 minutes. Each attempt gets its own limit of 60 s, and a timeout counts as a failed call.
 - **D-30:** Recommended, Tim confirms: an advisory without a fix goes on a committed exception list with GHSA id, package, reason, date added and an expiry at most 30 days later. An expired, incomplete or longer entry fails the gate, an entry that matches no finding is a warning, and each new entry needs Tim's OK. The list starts empty; production had 0 advisories at the close of Phase 20.
 - **D-31:** Fixture selftests prove each case without a network: clean, production high, production critical, production moderate, development only, failed call, failed call that recovers on a retry, non-JSON output, valid exception, expired exception, exception without a reason.
 - **D-32:** Recommended, Tim confirms: `dependency-review` keeps `fail-on-severity: moderate`. It only judges packages a pull request adds, where a stricter limit is cheap.
@@ -92,6 +99,7 @@ Requirements: CI-01 to CI-08, GUARD-11, GUARD-12, CLEAN-02, CLEAN-03.
 - **D-37:** The photo LCP gate also checks what it measured (WR-01, G4): the page answered 200, it is the page named in `photo-baseline.json`, the LCP element is that photo in every run (name without the content hash), and the run count equals `runs`. The status is recorded in the sample first, so the evidence survives a failure. The budget stays 4,600 ms.
 - **D-38:** `check-client-js.mjs` enforces `perPhaseAllowanceBytes` (WR-03, G2): a line over the amount, a line without phase or reason, or a second line for the same phase is an invalid budget. This has to land before Phase 22 adds the first line.
 - **D-39:** `check-client-js.mjs` and `check-visual-run.mjs` compare real paths before running `main()` (WR-04, G3), so a linked folder no longer ends in a silent exit 0. The new `audit-gate.mjs` does the same from the start.
+  - Amended by Claude after research, 2026-12-27 (C8): both sides are resolved to their real path, not only the path that was typed.
 - **D-40:** After D-37 to D-39 the open rows of `20-VALIDATION.md` are closed with their evidence and `nyquist_compliant` is set.
 
 ### CodeQL and limit probe (CLEAN-02, CLEAN-03)
@@ -103,6 +111,7 @@ Requirements: CI-01 to CI-08, GUARD-11, GUARD-12, CLEAN-02, CLEAN-03.
   - #19, #20 `not-found.spec.ts`, `withoutScripts`: a stricter way to remove script elements.
 
   Each rewritten test must still fail on the fault it was written for, and no test is deleted. If one can't be fixed without weakening the test, its dismissal and the reason are Tim's.
+  - Amended by Claude after research, 2026-12-27 (C7): the shared helper for #13 and #14 goes into `e2e/helpers/`, because Jest runs every file under `__tests__/` as a test.
 - **D-42:** The alerts close only when the fix is on `main`. The phase close checks that the list of open alerts is empty.
 - **D-43:** The limit probe prints one line with the number of the request that got the 429, how many requests this run had sent by then, and the `Retry-After` value. The "rate limited" message of the default level names its request too. It is proven against a local stub. A run against production locks Tim's IP out for up to an hour, so it is optional and his call.
 
@@ -146,7 +155,6 @@ All open on 2026-12-27. None of these was put to him in this session.
 ### Claude's Discretion
 - File names of the smoke list, the exception list and the fixtures; npm script names; rule numbers and messages.
 - Timeouts of the new jobs, above the observed runs but far below 60 minutes.
-- Where the shared helper for #13 and #14 lives.
 - Whether the info findings IN-01 to IN-03 of `20-REVIEW.md` are fixed when their files are open anyway. IN-03 (the perf suite described as Home only) goes with D-18.
 - The plan split and waves, within the order of D-45.
 
