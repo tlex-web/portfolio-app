@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 20
 current_phase_name: Toolchain & Baselines
 status: executing
-stopped_at: Completed 20-06-PLAN.md
-last_updated: "2026-12-27T01:08:21.785Z"
+stopped_at: Completed 20-07-PLAN.md
+last_updated: "2026-12-27T01:17:10.867Z"
 last_activity: 2026-12-26
 last_activity_desc: Phase 20 execution started
-state_head: a99f542c02cf88d147e136fa46c893d342e83cb1
+state_head: a987a8ddc64526f9429aeeea1a60b0a5680ff07f
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 10
-  completed_plans: 6
-  percent: 10
+  completed_plans: 7
+  percent: 12
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-26)
 ## Current Position
 
 Phase: 20 (Toolchain & Baselines) — EXECUTING
-Plan: 7 of 10
+Plan: 8 of 10
 Status: In progress
 Last activity: 2026-12-26 — Phase 20 execution started
 
-Progress: [█░░░░░░░░░] 10%
+Progress: [█░░░░░░░░░] 12%
 
 ## Performance Metrics
 
@@ -51,6 +51,7 @@ Progress: [█░░░░░░░░░] 10%
 | Phase 20 P04 | 19 min | 2 tasks | 4 files |
 | Phase 20 P05 | 33 min | 3 tasks | 4 files |
 | Phase 20 P06 | 7 min | 3 tasks | 4 files |
+| Phase 20 P07 | 8 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -76,6 +77,8 @@ Recent decisions affecting current work:
 - [Phase 20]: 20-06: the THREE.Clock warning is kept: React Three Fiber 9.8.2 still creates a Clock per canvas and only the v10 beta drops it (pmndrs/react-three-fiber#3741); re-check when 10.0.0 is stable with a React 19.3 peer range
 - [Phase 20]: 20-06: the Home and default meta description is Tim's approved Alps-wide text (D-27), pinned word for word in lib/__tests__/metadata.test.ts
 - [Phase 20]: 20-06: WINDOWS.md row 3 (real-Safari Tab check) is waived with Tim's approved reason (D-31); the ledger has no open row
+- [Phase 20]: 20-07: client JS is measured by scripts/ci/check-client-js.mjs (npm run budget:client-js), the 19-01 raw byte sum; the CI build job runs it with --report-only until 20-09 commits the budget (D-36)
+- [Phase 20]: 20-07: --report-only excuses only an overage or a budget file that does not exist; a missing or empty chunks folder and an invalid budget exit 2 with it too
 
 ### Pending Todos
 
@@ -145,8 +148,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T01:08:21.749Z
-Stopped at: Completed 20-06-PLAN.md
+Last session: 2026-12-27T01:17:10.829Z
+Stopped at: Completed 20-07-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

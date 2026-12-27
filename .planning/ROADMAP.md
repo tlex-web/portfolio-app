@@ -90,7 +90,7 @@ Full details: [milestones/v2.1-ROADMAP.md](milestones/v2.1-ROADMAP.md)
   3. `npm audit` lists no development-only advisory that has an update or override available, and each one left is recorded with a reason.
   4. A committed script measures client JS against a new base and cap with a per-feature allowance, and a build over the cap fails CI. The photo page has an LCP budget (median of five runs on the on-demand perf profile) that the full suite enforces.
   5. The Home and default meta descriptions describe the Alps-wide album, not only "the Matterhorn region". The R3F `THREE.Clock` warning is gone after the upgrades or kept with a recorded reason, and the real-Safari Tab check in `WINDOWS.md` is run, or retired with Tim's recorded reason.
-**Plans**: 6/10 plans executed in 10 waves (serial: one worktree, one lockfile, and D-03's fixed order)
+**Plans**: 7/10 plans executed in 10 waves (serial: one worktree, one lockfile, and D-03's fixed order)
 
 Plans:
 **Wave 1**
@@ -112,7 +112,7 @@ Plans:
 - [x] 20-06-PLAN.md — `THREE.Clock` captured and recorded, the approved meta description with its test, the real-Safari row retired with Tim's reason
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 20-07-PLAN.md — The client-JS check with its selftest cases, report-only in CI, and a photo LCP recording with its artifact
+- [x] 20-07-PLAN.md — The client-JS check with its selftest cases, report-only in CI, and a photo LCP recording with its artifact
 
 **Wave 8** *(blocked on Wave 7 completion)*
 - [ ] 20-08-PLAN.md — Measure on the final toolchain (`ci/20-08`, first `perf` dispatch); Tim sets the client-JS base and cap and the LCP budget
@@ -267,7 +267,7 @@ Plans:
 | 18. Immersive Survey Layout | v2.1 | 29/29 | Complete | 2026-11-26 |
 | 19. Drone Loops | v2.1 | 8/8 | Complete | 2026-12-19 |
 | 19.1. Close gap: GUARD-08 — remove the skip relay | v2.1 | 2/2 | Complete | 2026-12-20 |
-| 20. Toolchain & Baselines | v2.2 | 6/10 | In Progress | - |
+| 20. Toolchain & Baselines | v2.2 | 7/10 | In Progress | - |
 | 21. Slim CI & CI Policy | v2.2 | 0/TBD | Not started | - |
 | 22. Region Page Refinements | v2.2 | 0/TBD | Not started | - |
 | 23. Lightbox, Enquiry & Rights | v2.2 | 0/TBD | Not started | - |

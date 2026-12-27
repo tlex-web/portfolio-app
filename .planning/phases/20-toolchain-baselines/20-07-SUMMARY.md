@@ -76,7 +76,7 @@ coverage:
         status: pass
     human_judgment: false
 
-duration: 9min
+duration: 8min
 completed: 2026-12-27
 ---
 
@@ -86,9 +86,9 @@ completed: 2026-12-27
 
 ## Performance
 
-- **Duration:** 9 min
+- **Duration:** 8 min
 - **Started:** 2026-12-27T01:09:11Z
-- **Completed:** 2026-12-27T01:18:00Z
+- **Completed:** 2026-12-27T01:17:00Z
 - **Tasks:** 2
 - **Files modified:** 7
 
@@ -173,7 +173,7 @@ None - no external service configuration required.
 ## Next Phase Readiness
 
 - 20-08 can push and measure. The base is the line `client-js: N bytes in M files` in the Build Application log, and the perf artifact is `photo-baseline`.
-- The local figure is 9,764 bytes and 3 files above Phase 19's 1,832,008 bytes in 21 files. The dependency updates since then are the likely cause: 20-RESEARCH (Pitfall 1) had already found 8,645 bytes of it, in the same 24 files, before the `main` merge.
+- The local figure is 9,764 bytes and 3 files above Phase 19's 1,832,008 bytes in 21 files. The dependency updates since then are the likely cause: 20-RESEARCH (Pitfall 1) had already found 8,645 bytes of it, also in 24 files, before the `main` merge.
 - For 20-09: the budget file needs whole numbers in `base.bytes`, `base.files`, `perPhaseAllowanceBytes` and every `allowances[].bytes`, and `allowances` must be a list, empty if there are no lines.
 
 ## Self-Check: PASSED
