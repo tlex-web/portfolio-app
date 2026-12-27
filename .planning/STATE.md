@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 21
 current_phase_name: Slim CI & CI Policy
 status: executing
-stopped_at: "Executing Phase 21: 21-01 to 21-11 done; 21-12 (Dependabot) next"
-last_updated: "2026-12-27T19:46:43.388Z"
+stopped_at: "Executing Phase 21: 21-01 to 21-12 done; 21-13 (draft pull request, timed runs) next"
+last_updated: "2026-12-27T19:51:58.885Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 21 execution started
-state_head: 24babc0d6459bb87f9ebce7b22a00dea1e4bff46
+state_head: 9bda8ecf8f18b080fa43b53d0db312456815ae45
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 24
-  completed_plans: 21
-  percent: 30
+  completed_plans: 22
+  percent: 31
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-27)
 ## Current Position
 
 Phase: 21 (Slim CI & CI Policy) — EXECUTING
-Plan: 12 of 14
+Plan: 13 of 14
 Status: In progress
 Last activity: 2026-12-27 — Phase 21 execution started
 
-Progress: [███░░░░░░░] 30%
+Progress: [███░░░░░░░] 31%
 
 ## Performance Metrics
 
@@ -66,6 +66,7 @@ Progress: [███░░░░░░░] 30%
 | Phase 21 P09 | 31 min | 3 tasks | 7 files |
 | Phase 21 P10 | 9 min | 2 tasks | 0 files |
 | Phase 21 P11 | 13 min | 2 tasks | 7 files |
+| Phase 21 P12 | 4 min | 1 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -126,6 +127,7 @@ Recent decisions affecting current work:
 - [Phase 21]: 21-10: the slim pipeline is proven on GitHub: green in run 52159091823 on ab60e23 (224 s to `CI OK`, 453 job-seconds, 25 smoke tests, 1,841,772 B of client JS in 24 files in the container too), and red in run 52159603986, where one deliberately failing smoke test failed Build and Smoke and `CI OK`
 - [Phase 21]: 21-11: the Security Audit job runs `npm run audit:gate`: a high or critical production advisory, or an audit call that fails three times, fails `CI OK`; development and lower findings only warn. The exception list is empty, and each entry needs Tim's OK and lasts at most 30 days. The new step has not run on GitHub yet (21-13)
 - [Phase 21]: 21-11: a new advisory can now turn `CI OK` red without a code change, on `main` too; scripts/README.md gives the order: update, then override, then an exception
+- [Phase 21]: 21-12: `dependabot.yml` opens grouped pull requests monthly for npm and GitHub Actions with a cooldown of 7 days; security updates come apart from them in a production and a development group, and Playwright comes alone. GitHub reads the file only after the merge (21-14)
 
 ### Pending Todos
 
@@ -198,8 +200,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T19:46:43.108Z
-Stopped at: Executing Phase 21: 21-01 to 21-11 done; 21-12 (Dependabot) next
+Last session: 2026-12-27T19:51:58.669Z
+Stopped at: Executing Phase 21: 21-01 to 21-12 done; 21-13 (draft pull request, timed runs) next
 Resume file: None
 
 ## Operator Next Steps
