@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 20
 current_phase_name: Toolchain & Baselines
 status: executing
-stopped_at: Completed 20-07-PLAN.md
-last_updated: "2026-12-27T01:17:10.867Z"
+stopped_at: Completed 20-08-PLAN.md
+last_updated: "2026-12-27T01:52:02.809Z"
 last_activity: 2026-12-26
 last_activity_desc: Phase 20 execution started
-state_head: a987a8ddc64526f9429aeeea1a60b0a5680ff07f
+state_head: b19794286bd8ad6ec9e13744d579204f648a143b
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 10
-  completed_plans: 7
-  percent: 12
+  completed_plans: 8
+  percent: 13
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-26)
 ## Current Position
 
 Phase: 20 (Toolchain & Baselines) — EXECUTING
-Plan: 8 of 10
+Plan: 9 of 10
 Status: In progress
 Last activity: 2026-12-26 — Phase 20 execution started
 
-Progress: [█░░░░░░░░░] 12%
+Progress: [█░░░░░░░░░] 13%
 
 ## Performance Metrics
 
@@ -52,6 +52,7 @@ Progress: [█░░░░░░░░░] 12%
 | Phase 20 P05 | 33 min | 3 tasks | 4 files |
 | Phase 20 P06 | 7 min | 3 tasks | 4 files |
 | Phase 20 P07 | 8 min | 2 tasks | 7 files |
+| Phase 20 P08 | 32 min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -79,6 +80,9 @@ Recent decisions affecting current work:
 - [Phase 20]: 20-06: WINDOWS.md row 3 (real-Safari Tab check) is waived with Tim's approved reason (D-31); the ledger has no open row
 - [Phase 20]: 20-07: client JS is measured by scripts/ci/check-client-js.mjs (npm run budget:client-js), the 19-01 raw byte sum; the CI build job runs it with --report-only until 20-09 commits the budget (D-36)
 - [Phase 20]: 20-07: --report-only excuses only an overage or a budget file that does not exist; a missing or empty chunks folder and an invalid budget exit 2 with it too
+- [Phase 20]: 20-08: Tim set the client-JS base and cap to 1,841,772 B in 24 files, with no allowance line yet ("A1 and B1", 2026-12-27); measured by CI run 52037099794 on 19d6bb7
+- [Phase 20]: 20-08: Tim set the photo LCP budget to 4,600 ms ("A1 and B1", 2026-12-27) for a measured median of 4,160 ms, perf run 52039294942 on the same commit
+- [Phase 20]: 20-08: Home passes the unchanged HOME-08 limits on Playwright 1.66 with 3,064 ms and 449,467 B; one of the three approved dispatches is left (perf, for 20-09)
 
 ### Pending Todos
 
@@ -88,6 +92,7 @@ Recent decisions affecting current work:
 
 - [Milestone] Tim merges the v2.1 close PR #170 (draft) into `main` before the first v2.2 pull request (Phase 20's).
 - [Phase 20] The development-only npm advisories, fixed and left open, are listed in `.planning/phases/20-toolchain-baselines/20-ADVISORIES.md` (none left open on 2026-12-27). Phase 21's audit gate (CI-06) starts from that list.
+- [Phases 22-25] Home has 19,303 B of JS transfer left under the HOME-08 limit (449,467 of 468,770 B, perf run 52039294942), down from 30,823 B at the end of v2.1. All feature phases share this room. HOME-08 counts transferred bytes and runs only in the `perf` suite; the 4,096 B allowance per phase counts raw file bytes. The cause of the +11,520 B was not analysed (`20-08-SUMMARY.md`).
 
 Carried from v2.1, with the phase that closes each:
 
@@ -148,8 +153,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T01:17:10.829Z
-Stopped at: Completed 20-07-PLAN.md
+Last session: 2026-12-27T01:52:02.735Z
+Stopped at: Completed 20-08-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
