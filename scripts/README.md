@@ -204,7 +204,7 @@ GitHub offers the start once the file is on `main`, and the branch needs the fil
 | `all` (default) | everything below, five jobs |
 | `e2e` | E2E Tests in Chromium, Firefox and WebKit, one job each; a flaky test fails its job |
 | `visual` | Visual Regression against the committed PNGs (`e2e/visual/README.md`) |
-| `perf` | Performance Budgets: the Home measurement (HOME-08) and the photo page's LCP budget (PERF-04) |
+| `perf` | Performance Budgets: the Home measurement (HOME-08) and the photo page's LCP budget (PERF-04). The log line `PHOTO-LCP:` also says when the photo page's large picture had arrived. That number has no limit, and it is the only one that shows a slower large picture |
 
 **What counts as a record:** a green run named "Full suite (all)" with all five jobs successful, noted with its run id and SHA. A run with another part ends green too, because its other jobs are skipped, so it is never a record of the full suite.
 
