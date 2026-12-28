@@ -30,6 +30,8 @@ Docs-only fast path: pull request #181, run 52190807892, 39 s to CI OK; Classify
 
 Branch deletion (Tim, 2026-12-28 his time): "yes, push the two tags and delete all 36 branches", his whole reply to "May I push the tags `archive/ci/21-full-suite` and `archive/ci/21-red-smoke`, and then delete all 36 `ci/*` branches on GitHub?"
 
+Branches deleted: 36, tags: archive/ci/21-full-suite and archive/ci/21-red-smoke, kept: none
+
 ## The Merge Commit's CI
 
 | Job | Result | Duration |
@@ -182,6 +184,10 @@ A branch can be made again from its SHA: `git push origin SHA:refs/heads/ci/NAME
 | ci/21-slim | ab60e235d8b8127c9e6da2e2e1fe334c25f90f71 | yes | none |
 
 The two tips that are not on `main` hold one throwaway commit each: `aca667f` started the full suite and the baseline workflow by push (21-04), and `0dd05c8` made one smoke test fail on purpose (21-10).
+
+**The deletion.** Both tags were pushed by SHA and read back from origin first. Then the branches went one after the other, each after its tip was read again; none had moved. The last one was gone at 23:59:53Z, and no `ci/*` branch is left on origin. The `ci/**` trigger in `ci.yml` stays.
+
+The other six branches had the same tips before and after: `main`, `gsd/phase-21-slim-ci-ci-policy` and four `dependabot/*`.
 
 ## Left for Tim
 
