@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 milestone: v2.2
 milestone_name: Survey Refinements
-current_phase: 21
-current_phase_name: Slim CI & CI Policy
-status: verifying
-stopped_at: "Phase 21: verified with no gap; the four checks of 21-UAT.md wait for Tim. Drafts #182 (contact form), #183 (CI) and the one with these planning files wait for his merge"
-last_updated: "2026-12-28T00:50:39Z"
+current_phase: 22
+current_phase_name: Region Page Refinements
+status: planning
+stopped_at: Phase 21 complete, ready to plan Phase 22
+last_updated: "2026-12-28T01:00:58.235Z"
 last_activity: 2026-12-28
-last_activity_desc: Phase 21 verified, human checks open
-state_head: f2566dfe6e5baeecf2eb584dfefc5ecff36c6dc5
+last_activity_desc: Phase 21 complete, transitioned to Phase 22
+state_head: 3885e9ace22c167bc0144d72f8945fe3170fef3f
 progress:
   total_phases: 6
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 24
   completed_plans: 24
   percent: 33
@@ -22,17 +22,17 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-27)
+See: .planning/PROJECT.md (updated 2026-12-28)
 
 **Core value:** A portfolio that is visually memorable and distinctive (not another generic Tailwind site) while being stable and well-maintained under the hood.
-**Current focus:** Phase 21 — Slim CI & CI Policy
+**Current focus:** Phase 22 — Region Page Refinements
 
 ## Current Position
 
-Phase: 21 (Slim CI & CI Policy) — EXECUTING
-Plan: 14 of 14
-Status: Verified with no gap; the human checks in 21-UAT.md are open
-Last activity: 2026-12-28 — Phase 21 verified, human checks open
+Phase: 22 — Region Page Refinements
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-28 — Phase 21 complete, transitioned to Phase 22
 
 Progress: [███░░░░░░░] 33%
 
@@ -147,12 +147,13 @@ Recent decisions affecting current work:
 
 - [Phase 20 review] Resolved on 2026-12-27: all three warnings about the new budget gates (WR-01, WR-03, WR-04) are fixed in 21-01 and closed in `20-VALIDATION.md`, with full-suite run 52144189157 as the container proof of the photo gate.
 - [Phase 20] `20-VERIFICATION.md` reads `stale` since `e225406`, because it covers `scripts/guards/selftest.mjs`. That commit only adds tests, so the `passed` result of 2026-12-27 stands.
+- [Phase 21] `21-VERIFICATION.md` was `passed` when the phase was closed on 2026-12-28. It reads `stale` since `main` was merged back in, because #183 changed `ci.yml`, the guard and the photo test, which it covers. Those changes were tested on their own, so the result stands.
 - [Phase 20] The development-only npm advisories, fixed and left open, are listed in `.planning/phases/20-toolchain-baselines/20-ADVISORIES.md` (none left open on 2026-12-27). Phase 21's audit gate (CI-06) starts from that list.
 - [Production] Resolved on 2026-12-27: the contact form was down from 2026-12-24 (last good keep-alive 2026-12-23) until 11:41 UTC on 2026-12-27, because Upstash had removed the free database although the daily `PING` succeeded for six weeks. Tim created a new database and set its values in GitHub and Vercel; `npm run test:prod-form` passes 4 of 4 without sending an email. The daily job writes a key since #176 (`6da8aef`); run 52099645788 wrote to the new database. Still to watch: whether a daily write keeps it alive. Upstash sends warning emails after 15 and 22 days, so about 2027-01-26 is the first date that proves it.
 - [Production] Resolved on 2026-12-27: the live service worker was never injected, because Vercel copies `public/` inside `next build` and the injection ran in npm `postbuild`. Quick task 261227-hp0 moved it to `prebuild` (#177, `d5ce656`, live 12:53 UTC). `npm run test:prod-form -- service-worker.prod` passes on production, and in a real browser the live worker installs with both contour files and serves `/offline` without a network. From now on each release reloads open tabs once (EDGE-02) and empties "Saved on this device" on `/offline`; both are the v2.0 design. The cut-over from one injected release to the next has not been watched in production yet.
 - [Phases 22-25] Home has 19,303 B of JS transfer left under the HOME-08 limit (449,467 of 468,770 B, perf run 52039294942), down from 30,823 B at the end of v2.1. All feature phases share this room. HOME-08 counts transferred bytes and runs only in the `perf` suite; the 4,096 B allowance per phase counts raw file bytes. The cause of the +11,520 B was not analysed (`20-08-SUMMARY.md`).
-- [Production] Open since 2025-11: the contact form tells the visitor that a message was sent although the send failed. `lib/email.ts` ignores the error that Resend returns instead of throwing. Reproduced on 2026-12-28 with a refused key, a used-up quota and no network. The last email known to have arrived is Tim's test of 2026-11-06; a send that failed since then would have left no trace in the site's logs. The fix is draft pull request #182 (CR-02 in `21-REVIEW.md`); after its merge one real test message shows whether sending works.
-- [Phase 21 review] Draft pull request #183 closes WR-04 (a lint or unit-test step can no longer hide its failure) and logs the arrival time of the photo page's large picture (WR-05). A limit for that time is still to be set, once a few full suite runs have measured it. The rest is in `21-REVIEW-DISPOSITION.md`.
+- [Production] Since 2025-11 the contact form told the visitor that a message was sent although the send had failed. `lib/email.ts` ignored the error that Resend returns instead of throwing. Reproduced on 2026-12-28 with a refused key, a used-up quota and no network. The last email known to have arrived is Tim's test of 2026-11-06; a send that failed since then would have left no trace in the site's logs. The fix is merged as #182 (`679a3f8`, CR-02 in `21-REVIEW.md`); one real test message still has to show that sending works.
+- [Phase 21 review] #183 (`056da0a`) closed WR-04 (a lint or unit-test step can no longer hide its failure) and logs the arrival time of the photo page's large picture (WR-05). A limit for that time is still to be set, once a few full suite runs have measured it. The rest is in `21-REVIEW-DISPOSITION.md`.
 
 Carried from v2.1, with the phase that closes each:
 
@@ -215,11 +216,11 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 ## Session Continuity
 
 Last session: 2026-12-28T00:50:39Z
-Stopped at: Phase 21: verified with no gap; the four checks of 21-UAT.md wait for Tim. Drafts #182 (contact form), #183 (CI) and the one with these planning files wait for his merge
+Stopped at: Phase 21 complete, ready to plan Phase 22
 Resume file: None
 
 ## Operator Next Steps
 
-- `/gsd-verify-work 21` goes through the four checks of `21-UAT.md`; after them Phase 21 is closed and Phase 22 starts with `/gsd-discuss-phase 22`
-- Tim merges #182 (contact form) first, then #183 (CI) and the pull request with these planning files, each with a merge commit
-- After #182 is live: send one real test message through the form
+- `/gsd-discuss-phase 22`, on a branch cut from the tip of `gsd/phase-21-slim-ci-ci-policy` (`main` `3fd6686` plus the commits that closed Phase 21)
+- Send one real test message through the contact form now that #182 is on `main`
+- On 2027-01-01 look at the first monthly Dependabot pull requests

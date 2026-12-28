@@ -71,7 +71,7 @@ Full details: [milestones/v2.1-ROADMAP.md](milestones/v2.1-ROADMAP.md)
 **Execution order:** 20 → 21 → 22 → 23 → 24 → 25, one at a time. Phase 20 upgrades the toolchain and fixes the measuring points while every push still runs the full three-engine CI with visual regression. Phase 21 cuts CI and merges alone. It closes only after two observations on `main`: Vercel holding production on its merge commit until that commit's own `CI OK`, and the first hand-started full-suite run. Phase 22 adds the view-transition name registry and the thumbnail grid that Phases 23 and 24 reuse. Phase 24 needs only Phase 22 and could run before Phase 23 if Tim prefers. Phase 25 is last and waits for 2027-01-19, when 30 days of traffic exist for the transfer re-projection. If Phase 24 closes earlier, Phase 25 waits and nothing else is blocked.
 
 - [x] **Phase 20: Toolchain & Baselines** - `main`'s Dependabot updates and Playwright 1.66 proven under the full three-engine CI, dev-only advisories fixed, a committed client-JS cap and a photo-page LCP budget, plus the meta description, `THREE.Clock` and real-Safari leftovers (completed 2026-12-27)
-- [ ] **Phase 21: Slim CI & CI Policy** - Basics plus a Chromium smoke suite on every pull request and `main` push in about 5 minutes, the full suite on demand, a stricter `CI OK` guard and audit gate, monthly grouped Dependabot, and the CodeQL, limit-probe and `ci/*` branch leftovers
+- [x] **Phase 21: Slim CI & CI Policy** - Basics plus a Chromium smoke suite on every pull request and `main` push in about 5 minutes, the full suite on demand, a stricter `CI OK` guard and audit gate, monthly grouped Dependabot, and the CodeQL, limit-probe and `ci/*` branch leftovers (completed 2026-12-28)
 - [ ] **Phase 22: Region Page Refinements** - The Pause control on the first screen, a sticky mini plate, a contact-sheet grid toggle and tag filters that appear only when useful, all server-first
 - [ ] **Phase 23: Lightbox, Enquiry & Rights** - "Ask about this photo", an image-rights page with `license` in every photo's JSON-LD, and a lightbox thumbnail index for large regions
 - [ ] **Phase 24: Overview Borders & Morph** - Data-driven plate placement, country borders on the overview, and a View Transition from an overview marker into the region page
@@ -143,7 +143,7 @@ Plans:
   3. On this phase's own merge into `main`, Vercel holds production until the merge commit's own `CI OK` turns green and then promotes it. The hold and the release are observed and recorded, and `CI OK` is still the only required check.
   4. The full suite (every Playwright test in three engines, the visual regression and the budget specs) runs green from its own hand-started workflow on `main` and never reports `CI OK`. The guard enforces that shape: it rejects a `ci.yml` with any trigger besides `push` and `pull_request`, a `concurrency` setting that can cancel a run on `main`, and any other workflow reporting `CI OK`, and every failure message of `check-ci-gate.mjs` has a selftest case. The baseline workflow and the zero-diff tooling work against the full suite, a written list says when to run it, no test was deleted, and the ratchet still counts every test.
   5. The audit gate fails `CI OK` on a high or critical advisory in production dependencies and on a failed audit call (after retrying call errors only), and only warns on development findings; a fixture selftest proves each case. Dependabot opens grouped monthly pull requests for npm and GitHub Actions, with security updates still immediate, Playwright on its own and no `reviewers` key. The 11 CodeQL alerts are fixed or dismissed with a reason, the limit probe prints which request got the 429 and its `Retry-After`, and the leftover `ci/*` branches are deleted after Tim's OK at that point, with the `ci/**` trigger kept.
-**Plans**: 14/14 plans executed in 10 waves (one plan at a time in one worktree; 21-02 asks Tim once, and 21-01, 21-03, 21-05, 21-06, 21-07 and 21-08 don't need his answers)
+**Plans**: 14/14 plans complete in 10 waves (one plan at a time in one worktree; 21-02 asks Tim once, and 21-01, 21-03, 21-05, 21-06, 21-07 and 21-08 don't need his answers)
 
 Plans:
 **Wave 1**
@@ -304,7 +304,7 @@ Plans:
 | 19. Drone Loops | v2.1 | 8/8 | Complete | 2026-12-19 |
 | 19.1. Close gap: GUARD-08 — remove the skip relay | v2.1 | 2/2 | Complete | 2026-12-20 |
 | 20. Toolchain & Baselines | v2.2 | 10/10 | Complete    | 2026-12-27 |
-| 21. Slim CI & CI Policy | v2.2 | 14/14 | In Progress | - |
+| 21. Slim CI & CI Policy | v2.2 | 14/14 | Complete    | 2026-12-28 |
 | 22. Region Page Refinements | v2.2 | 0/TBD | Not started | - |
 | 23. Lightbox, Enquiry & Rights | v2.2 | 0/TBD | Not started | - |
 | 24. Overview Borders & Morph | v2.2 | 0/TBD | Not started | - |

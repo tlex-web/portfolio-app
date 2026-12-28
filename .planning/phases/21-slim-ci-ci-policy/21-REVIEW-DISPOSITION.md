@@ -5,11 +5,11 @@ titles: json
 findings:
   - id: CR-02
     severity: critical
-    disposition: deferred
+    disposition: fixed
     title: "A failed send is reported to the visitor as sent"
   - id: WR-04
     severity: warning
-    disposition: deferred
+    disposition: fixed
     title: "The lint and unit-test jobs can still ignore their failures (rest of WR-02)"
   - id: WR-05
     severity: warning
@@ -68,9 +68,9 @@ recorded: 2026-12-28T00:50:40.650Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| CR-02 | critical | deferred | fixed in draft #182, waits for Tim's merge |
-| WR-04 | warning | deferred | fixed in draft #183, waits for Tim's merge |
-| WR-05 | warning | deferred | draft #183 logs the large picture's time without a limit; a limit follows once there are numbers |
+| CR-02 | critical | fixed | fixed in #182 (`679a3f8`) |
+| WR-04 | warning | fixed | fixed in #183 (`056da0a`) |
+| WR-05 | warning | deferred | #183 logs the large picture's time without a limit; a limit follows once there are numbers |
 | IN-04 | info | deferred | left open before the merge of #178, see deferred-items.md |
 | IN-06 | info | open | - |
 | IN-07 | info | open | - |
@@ -83,7 +83,7 @@ recorded: 2026-12-28T00:50:40.650Z
 | IN-03 | info | fixed | 21-REVIEW-FIX.md (not in the current review) |
 | IN-05 | info | fixed | 21-REVIEW-FIX.md (not in the current review) |
 
-**Tim's decision, 2026-12-28:** "yes, open all three draft pull requests", his whole reply to "Do the four checks pass? And may I push three branches and open a draft pull request to `main` for each: the contact form fix (A), the CI fixes (B and C), and the Phase 21 planning files?" It is read as a yes to the pull requests only. The four checks of `21-UAT.md` stay open.
+**Tim's decision, 2026-12-28:** "yes, open all three draft pull requests", his whole reply to "Do the four checks pass? And may I push three branches and open a draft pull request to `main` for each: the contact form fix (A), the CI fixes (B and C), and the Phase 21 planning files?" It is read as a yes to the pull requests only. Tim confirmed the four checks of `21-UAT.md` in the next reply.
 
 **A correction to WR-05:** the review and the verification found no sign that Tim was told about its side effect. The description of #180 does name it: "In a run where the preview paints first, a slower large picture doesn't show in the time." What it doesn't say is that the preview then wins every run.
 

@@ -55,4 +55,4 @@ blocked: 0
 The four checks were asked as one question on 2026-12-28: "Do all four checks pass? Reply "pass", or tell me which one is wrong."
 Tim's whole reply was "pass, all four checks hold".
 
-For checks 2 and 3 the question asked him to accept now what Dependabot will do. Nobody has seen either happen yet: the first monthly pull requests are due on 2027-01-01.
+For checks 2 and 3 the question asked Tim to accept now what Dependabot will do. Nobody has seen either happen yet: the first monthly pull requests are due on 2027-01-01.
