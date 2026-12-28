@@ -4,18 +4,18 @@ milestone: v2.2
 milestone_name: Survey Refinements
 current_phase: 21
 current_phase_name: Slim CI & CI Policy
-status: executing
-stopped_at: "Phase 21: full suite green on main (run 52188086895 on 8fa447e), closing PR #181 open; waiting for Tim's OK to delete the 36 ci/* branches (21-14 Task 3)"
-last_updated: "2026-12-27T23:54:23.170Z"
+status: verifying
+stopped_at: "Phase 21: all 14 plans done; next the phase gates and verification (no 21-VERIFICATION.md yet), then Tim merges closing PR #181"
+last_updated: "2026-12-28T00:03:30.400Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 21 execution started
-state_head: eb46b79829c78045ed122964260436f562094602
+state_head: f2566dfe6e5baeecf2eb584dfefc5ecff36c6dc5
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 24
-  completed_plans: 23
-  percent: 32
+  completed_plans: 24
+  percent: 33
 ---
 
 # Project State
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-27)
 
 Phase: 21 (Slim CI & CI Policy) — EXECUTING
 Plan: 14 of 14
-Status: In progress
+Status: Phase complete — ready for verification
 Last activity: 2026-12-27 — Phase 21 execution started
 
-Progress: [███░░░░░░░] 32%
+Progress: [███░░░░░░░] 33%
 
 ## Performance Metrics
 
@@ -68,6 +68,7 @@ Progress: [███░░░░░░░] 32%
 | Phase 21 P11 | 13 min | 2 tasks | 7 files |
 | Phase 21 P12 | 4 min | 1 tasks | 3 files |
 | Phase 21 P13 | 18 min | 3 tasks | 1 files |
+| Phase 21 P14 | 4 runs with waits | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -133,6 +134,9 @@ Recent decisions affecting current work:
 - [Phase 21]: 21-13: three timed runs of #178 reach `CI OK` in 202, 203 and 210 s with 418, 409 and 396 job-seconds (run 52163442162), against 1,214 s and 3,560 job-seconds before; the smoke run keeps its three widths
 - [Phase 21]: 21-13: the test-count baseline is 3,818 (2,941 Jest and 877 e2e)
 - [Phase 21]: Code review: Tim decided on 2026-12-27 "yes, run all checks on every push to main, A": the docs-only fast path no longer applies to pushes to `main`, because a green `CI OK` there releases everything below it
+- [Phase 21]: 21-14: on `main` Vercel held both merges of the phase until their own `CI OK` (#178: 150 s, released 1 s after it), `CI OK` is the only required check, and all 11 CodeQL alerts closed as fixed
+- [Phase 21]: 21-14: full suite run 52188086895 on 8fa447e is green (chromium 804, firefox 712, webkit 710, Visual Regression PASS, photo 4,156 ms, Home 3,080 ms); the first one (52182001518) was red only through the photo gate, fixed in #180 with Tim's OK to accept the page's own preview
+- [Phase 21]: 21-14: all 36 `ci/*` branches are deleted with Tim's OK, two throwaway tips are kept as `archive/ci/21-full-suite` and `archive/ci/21-red-smoke`, and every SHA is in `21-MAIN-RECORD.md`
 
 ### Pending Todos
 
@@ -207,9 +211,9 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-27T23:54:22.832Z
-Stopped at: Phase 21: full suite green on main (run 52188086895 on 8fa447e), closing PR #181 open; waiting for Tim's OK to delete the 36 ci/* branches (21-14 Task 3)
-Resume file: .planning/phases/21-slim-ci-ci-policy/21-MAIN-RECORD.md
+Last session: 2026-12-28T00:03:30.089Z
+Stopped at: Phase 21: all 14 plans done; next the phase gates and verification (no 21-VERIFICATION.md yet), then Tim merges closing PR #181
+Resume file: None
 
 ## Operator Next Steps
 
