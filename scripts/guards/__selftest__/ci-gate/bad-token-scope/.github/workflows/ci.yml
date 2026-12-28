@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: echo build
+      - run: npm run lint
 
   dependency-review:
     name: Dependency Review
@@ -43,3 +44,4 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           EVENT: ${{ github.event_name }}
         run: printf '%s\n' "$NEEDS" | jq -e --arg event "$EVENT" -f scripts/ci/ci-ok.jq
+      - run: node scripts/guards/check-ci-gate.mjs

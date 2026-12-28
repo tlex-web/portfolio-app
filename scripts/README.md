@@ -135,10 +135,15 @@ A pull request whose head commit carries a GitHub skip marker (`[skip ci]`, `[ci
 | trigger allow list | any other trigger in `ci.yml`'s `on:` block, such as `workflow_dispatch`, `schedule`, `workflow_call` or `merge_group`: such a start could post a `CI OK` for a commit whose pull request never passed. A line the guard can't read as an event name counts as a forbidden trigger, so write `on:` as a block map; the block-list form fails too (GUARD-11) |
 | `concurrency` | a `concurrency` key anywhere in `ci.yml`, at workflow or job level. GitHub cancels a waiting run of the same group even without `cancel-in-progress`, and a run on `main` that never finishes leaves production waiting for its `CI OK` (GUARD-11) |
 | `continue-on-error` | a `continue-on-error` key anywhere in `ci.yml`, on a job or a step, whatever its value. GitHub then reports the failure as a success, so `CI OK` would never see it |
+| `shell` | a `shell` key anywhere in `ci.yml`, on a step or under `defaults`. A shell of its own can report a failed step as a success |
+| the lint step | no job beside `ci-ok` with a step that runs exactly `npm run lint`, on one line and without a step-level `if:`. So a deleted, piped or `\|\| true` lint step fails |
+| the guard's own step | no step in `ci-ok` that runs exactly `node scripts/guards/check-ci-gate.mjs`, in the same form |
 | no path filter | a `paths:` or `paths-ignore:` key anywhere in `ci.yml`'s `on:` block (a workflow skipped by its trigger filter leaves `CI OK` pending) |
 | heavy-job set | the jobs whose `if:` reads `needs.changes.outputs.docs_only` differ from the ids in the one `IN(...)` call of `scripts/ci/ci-ok.jq`, or one of those jobs does not need `changes` |
 | `pull_request_target` | any workflow line outside a comment that names the event, in `ci.yml` too, whether `on:` is a block, a flow map, a list or quoted (such a workflow runs with the base repository's token on pull requests from anyone; Phase 19.1, D-01) |
 | timeouts | a job in `ci.yml` without a job-level `timeout-minutes`, or with one that is not a positive whole number (a hung step would run to GitHub's 360-minute default and hold `CI OK` pending) |
+
+The guard runs twice in CI: in `npm run lint`, and as the last step of `ci-ok`. A lint step that hid its own failure would hide the guard's failure too, so `ci-ok` checks the lint step, and lint checks the step in `ci-ok`. The selftest, which runs in lint, does the same for the exact commands of the type check, Jest, the test count, the client-JS budget, the smoke suite and the audit. If one of these commands changes on purpose, change it in the selftest in the same commit.
 
 The guard reads YAML line by line and catches mistakes, not somebody who hides a job on purpose. Some valid YAML gets past it, such as escaped names, a job written as a flow map, anchors, tags and aliases, and text after a `#` in some quoted values. The header of `check-ci-gate.mjs` gives examples. Phase 19.1 accepted these limits.
 
