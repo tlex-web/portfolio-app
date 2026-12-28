@@ -138,6 +138,23 @@ Run 52188086895, "Full suite (all)", started by hand at 23:27:34Z and finished a
 
 **What this doesn't show.** The large AVIF (`r004-011-1600.02d567de4f.avif`) won all five times, so the gate would have passed here without #180 as well. That it accepts the WebP preview is proven by the unit tests in `lib/__tests__/photo-lcp-gate.test.ts`, not by this run.
 
+## Two Merges One Minute Apart
+
+Tim merged #181 (`79cdaf01385a6d24fd5e5292550ce49a84595907`) at 00:08:52Z and #179 (`b66ad88c32eef72187940c67647d3bf9387fd1c5`) at 00:09:52Z on 2026-12-28. Their CI runs overlapped from 00:09:54Z to 00:12:09Z. Neither cancelled the other, and each release waited for its own `CI OK`:
+
+| | #181, planning files only | #179, resend 6.48.0 to 6.50.0 |
+|---|---|---|
+| CI run | 52192740161, attempt 1, success | 52192856972, attempt 1, success |
+| Start to the end of `CI OK` | 194 s | 211 s |
+| Vercel waiting since | 00:09:36Z | 00:10:38Z |
+| `CI OK` ended | 00:12:09Z | 00:13:25Z |
+| Released | 00:12:11Z | 00:13:27Z |
+| Production deployment | 8891019664 | 8891036615 |
+
+**A docs-only push to `main` runs everything.** #181 changed five files, all under `.planning/`. Its pull request took the fast path (above), and its push to `main` got `docs_only=false` and ran all four heavy jobs, as Tim decided for CR-01. This is the first time it happened on `main`.
+
+Both runs passed 25 smoke tests and measured 1,841,772 B of client JS in 24 files, so the resend update changed nothing there.
+
 ## The ci/* Branches
 
 The 36 branches Tim was asked about, read from origin at 2026-12-27T23:53:50Z and again at 23:57:49Z with the same tips. None has an open pull request. "On main" means that the tip is an ancestor of `origin/main` at `8fa447ee8d1417e43114cf4fc8daefa14cce90e4`.
@@ -193,10 +210,9 @@ The other six branches had the same tips before and after: `main`, `gsd/phase-21
 
 Nothing here was written to:
 
-- #173 (Playwright 1.65.0 to 1.66.1) is still open. The npm job says "No update needed for @playwright/test 1.66.1", because `main` has that version, and it didn't close the pull request.
+- #173 (Playwright 1.65.0 to 1.66.1) was still open then and is closed since. Its branch `dependabot/npm_and_yarn/playwright/test-1.66.1` is still there.
 - Two branches without an open pull request: `dependabot/npm_and_yarn/production-dependencies-8bc86981af` and `dependabot/npm_and_yarn/sharp-0.35.0`.
 
 ## Not Observed
 
-- Two merges shortly after one another: #178 and #180 came 58 minutes apart. Each got its own CI run and its own `CI OK`, but the runs didn't overlap, so nothing shows that neither would cancel the other.
 - The first monthly Dependabot pull requests: they come on the first of a month.
