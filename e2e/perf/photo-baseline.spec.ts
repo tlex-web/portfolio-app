@@ -29,6 +29,11 @@ import { photoGateProblems, type PhotoGateBaseline, type PhotoGateSample } from 
  * Saalfelden and the photo page, so the log line shows which image each number
  * belongs to. `runId` is the GitHub Actions run the numbers come from.
  *
+ * `photoLargeMs` is when the photo page's large picture had arrived, and
+ * `photoLargeFile` which file that was. It is record-only, without a limit (21
+ * WR-05): the LCP stops showing a slower large picture as soon as the preview
+ * paints first, so this number is the one that shows it.
+ *
  * On demand only, through the `perf` project ("Full suite", part perf), never in
  * the functional or visual runs. The JSON is written to PHOTO_LCP_OUT (default
  * test-results/photo-baseline.json), attached to the test, and summarised in one
@@ -64,6 +69,8 @@ interface Sample extends PhotoGateSample {
   regionLcpMs: number;
   loopRegionLcpMs: number;
   loopRegionLcpFile: string;
+  photoLargeMs: number;
+  photoLargeFile: string;
 }
 
 interface Lcp {
@@ -75,6 +82,10 @@ interface Lcp {
   status: number | null;
   /** The pathname the response came from, after any redirect (null without a response). */
   page: string | null;
+  /** When the stage's large picture had arrived (NaN on a page without one, or if it never did). */
+  largeMs: number;
+  /** The last path segment of the file the browser chose for it (empty without one). */
+  largeFile: string;
 }
 
 function median(values: number[]): number {
@@ -119,8 +130,19 @@ async function measureLcp(browser: Browser, baseURL: string, url: string): Promi
           }).observe({ type: 'largest-contentful-paint', buffered: true });
         })
     );
+    const large = await page.evaluate(() => {
+      const img = document.querySelector<HTMLImageElement>('[data-stage-layer="large"] img');
+      const url = img?.currentSrc;
+      if (!url) return { largeMs: Number.NaN, largeFile: '' };
+      const [entry] = performance.getEntriesByName(url, 'resource') as PerformanceResourceTiming[];
+      return {
+        largeMs: entry?.responseEnd ?? Number.NaN,
+        largeFile: new URL(url).pathname.split('/').pop() ?? '',
+      };
+    });
     return {
       ...lcp,
+      ...large,
       status: response?.status() ?? null,
       page: response ? new URL(response.url()).pathname : null,
     };
@@ -153,6 +175,8 @@ test('photo page mobile LCP within its budget (PERF-04), region pages record-onl
       photoPage: photo.page,
       photoLcpMs: photo.ms,
       photoLcpFile: photo.file,
+      photoLargeMs: photo.largeMs,
+      photoLargeFile: photo.largeFile,
     });
   }
 
@@ -170,6 +194,8 @@ test('photo page mobile LCP within its budget (PERF-04), region pages record-onl
     loopRegionLcpFile: [...new Set(samples.map((s) => s.loopRegionLcpFile))].join('+'),
     photoLcpMs: median(samples.map((s) => s.photoLcpMs)),
     photoLcpFile: [...new Set(samples.map((s) => s.photoLcpFile))].join('+'),
+    photoLargeMs: median(samples.map((s) => s.photoLargeMs)),
+    photoLargeFile: [...new Set(samples.map((s) => s.photoLargeFile))].join('+'),
     runs: RUNS,
     samples,
     pages: { region: REGION_PATH, loopRegion: LOOP_REGION_PATH, photo: photoPath },
@@ -195,7 +221,8 @@ test('photo page mobile LCP within its budget (PERF-04), region pages record-onl
   console.log(
     `PHOTO-LCP: region ${result.regionLcpMs.toFixed(0)} ms, ` +
       `saalfelden ${result.loopRegionLcpMs.toFixed(0)} ms [${result.loopRegionLcpFile}], ` +
-      `photo ${result.photoLcpMs.toFixed(0)} ms [${result.photoLcpFile}] ` +
+      `photo ${result.photoLcpMs.toFixed(0)} ms [${result.photoLcpFile}], ` +
+      `large picture there ${result.photoLargeMs.toFixed(0)} ms [${result.photoLargeFile}] ` +
       `(median of ${RUNS}; ${REGION_PATH}, ${LOOP_REGION_PATH}, ${photoPath}) -> ${out}`
   );
 

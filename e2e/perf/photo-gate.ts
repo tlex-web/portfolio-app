@@ -9,7 +9,9 @@
  * the same size, and a later picture replaces the LCP element only if it is
  * larger, so the one that paints first is the LCP element. The large picture
  * also exists in 1024, as AVIF, so for the preview the file type must match too.
- * The limit: in a run where the preview wins, a slower large picture doesn't show.
+ * The limit: a slower large picture never fails this gate, because the preview
+ * then paints first in every run. The suite records when the large picture had
+ * arrived (`photoLargeMs`), without a limit.
  *
  * Pure and without a Playwright import, so Jest proves each fault
  * (lib/__tests__/photo-lcp-gate.test.ts); the suite itself runs by hand only.

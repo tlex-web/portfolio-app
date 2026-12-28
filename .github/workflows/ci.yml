@@ -322,7 +322,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: scripts/ci
+          sparse-checkout: |
+            scripts/ci
+            scripts/guards
+            .github/workflows
 
       - name: Every needed job passed or skipped on purpose
         env:
@@ -331,3 +334,8 @@ jobs:
         run: |
           printf '%s\n' "$NEEDS" | jq -c 'map_values(.result)'
           printf '%s\n' "$NEEDS" | jq -e --arg event "$EVENT" -f scripts/ci/ci-ok.jq
+
+      # The guard also runs in lint, but there it can't report a lint step that
+      # hides its own failure. It needs only Node, so there is no npm ci here.
+      - name: The CI guard, outside the lint step it watches
+        run: node scripts/guards/check-ci-gate.mjs

@@ -68,12 +68,23 @@
  *      WR-02): GitHub then reports the failed job or step as a success, so
  *      `needs` never shows the failure to CI OK. The value doesn't matter, and
  *      every line outside a comment is scanned, as in rule 11
+ *  22. no `shell` key anywhere in ci.yml, on a step or under `defaults` (21
+ *      WR-04): a shell such as `bash -c "bash {0} || true"` reports every
+ *      failure as a success. Every line outside a comment is scanned
+ *  23. a job beside ci-ok has a step whose whole `run:` is `npm run lint`, on one
+ *      line and without a step-level `if:` (21 WR-04). The selftest watches the
+ *      other checks of ci.yml, and it runs in that step, so nothing in lint can
+ *      notice that the step was lost, piped or followed by `|| true`
+ *  24. the ci-ok job runs this guard in the same exact form, so rules 21 to 23
+ *      also hold when the lint step hides its own failure. Lint checks this
+ *      rule, and ci-ok checks rule 23: each watches the other
  *
  * Phase 19.1 retired numbers 12 to 15 and 17; before it, 11 was another rule.
  *
  * Usage:
  *   node scripts/guards/check-ci-gate.mjs [--root <dir>]
- *   (Runs from `npm run lint` via `npm run guard:ci`)
+ *   (Runs from `npm run lint` via `npm run guard:ci`, and in ci.yml's ci-ok job,
+ *   without npm ci: import nothing but Node's own modules here)
  *
  * Exit code 1 on any failure (one line per failure), 0 with "ci-gate: OK".
  *
@@ -96,7 +107,9 @@
  *   - an anchor, a tag or an alias on a job's keys or a token scope, or an alias
  *     as a job name (`name: *x`)
  *   - a token scope whose `write` stands on the next line
- *   - `concurrency` or `continue-on-error` as an explicit key (`? concurrency`)
+ *   - `concurrency`, `continue-on-error` or `shell` as an explicit key
+ *     (`? concurrency`)
+ * The `lint` script in package.json is outside this guard as well.
  */
 
 import fs from 'fs';
@@ -120,6 +133,11 @@ const PATHS_FILTER = /(^|[\s{,])['"]?(paths|paths-ignore)['"]?\s*:/;
 const CONCURRENCY = /(^|[\s{,])['"]?concurrency['"]?\s*:/;
 /** Rule 21: a `continue-on-error` key anywhere in ci.yml, on a job or a step, in block or flow form. */
 const CONTINUE_ON_ERROR = /(^|[\s{,])['"]?continue-on-error['"]?\s*:/;
+/** Rule 22: a `shell` key anywhere in ci.yml, on a step or under `defaults`, in block or flow form. */
+const SHELL = /(^|[\s{,])['"]?shell['"]?\s*:/;
+/** Rules 23 and 24: the lint step, and this guard's own step in the ci-ok job. */
+const LINT_RUN = 'npm run lint';
+const GUARD_RUN = 'node scripts/guards/check-ci-gate.mjs';
 /** Rule 10: the classifier job and the output the heavy jobs' `if:` reads. */
 const CHANGES_ID = 'changes';
 const DOCS_ONLY_OUTPUT = 'needs.changes.outputs.docs_only';
@@ -287,6 +305,35 @@ function extractRunCommands(lines) {
     }
   }
   return commands;
+}
+
+/**
+ * True when the job has a step whose whole `run:` is `command`, on one line and
+ * without a step-level `if:` (rules 23 and 24). A step in another form, such as a
+ * flow map or a block scalar, isn't recognised, so the guard fails instead of
+ * guessing.
+ */
+function runsExactly(job, command) {
+  const entry = jobKey(job, 'steps');
+  if (!entry) return false;
+  const steps = [];
+  let itemIndent = null;
+  for (const line of job.lines.slice(entry.index + 1)) {
+    const indent = indentOf(line);
+    const item = /^\s*- /.test(line);
+    if (indent < job.keyIndent || (indent === job.keyIndent && !item)) break; // the job's next key
+    itemIndent ??= indent;
+    if (item && indent === itemIndent) steps.push([]);
+    steps.at(-1)?.push(item && indent === itemIndent ? line.replace('- ', '  ') : line);
+  }
+  return steps.some((lines) => {
+    const keyIndent = indentOf(lines[0]);
+    const keys = lines.filter((l) => indentOf(l) === keyIndent);
+    const at = lines.findIndex((l) => indentOf(l) === keyIndent && /^\s*(['"]?)run\1\s*:/.test(l));
+    // A plain value may go on below (`| tee x` on the next line), so a deeper line spoils the match.
+    if (at === -1 || (lines[at + 1] !== undefined && indentOf(lines[at + 1]) > keyIndent)) return false;
+    return unquote(lines[at].slice(lines[at].indexOf(':') + 1)) === command && !keys.some((l) => /^\s*(['"]?)if\1\s*:/.test(l));
+  });
 }
 
 /** A block scalar header (`|`, `>-`, `|2+`), optionally followed by a comment. */
@@ -483,6 +530,14 @@ if (ciLines === null) {
       );
       if (!runsJq) fail(CI_FILE, `${CI_OK_ID} does not run jq with -f ${CI_OK_JQ}`);
       if (!fs.existsSync(path.join(root, CI_OK_JQ))) fail(CI_OK_JQ, 'does not exist');
+
+      // 24. ci-ok runs this guard, outside the lint step it protects
+      if (!runsExactly(ciOk, GUARD_RUN)) fail(CI_FILE, `${CI_OK_ID} has no step that runs exactly "${GUARD_RUN}" without an if:`);
+    }
+
+    // 23. the lint step runs and can't hide its failure
+    if (!jobs.some((j) => j !== ciOk && runsExactly(j, LINT_RUN))) {
+      fail(CI_FILE, `no job has a step that runs exactly "${LINT_RUN}" without an if:; the selftest in it watches the other checks`);
     }
 
     // 10. the docs-only skip set equals the heavy-job list in ci-ok.jq
@@ -510,12 +565,16 @@ if (ciLines === null) {
 
   // 20. no concurrency key, with or without an on: block
   // 21. no continue-on-error key
+  // 22. no shell key
   ciLines.forEach((line, i) => {
     if (CONCURRENCY.test(line)) {
       fail(CI_FILE, `line ${i + 1} sets concurrency; GitHub would cancel or replace runs of the group, and production waits for a run on main that never finishes`);
     }
     if (CONTINUE_ON_ERROR.test(line)) {
       fail(CI_FILE, `line ${i + 1} sets continue-on-error; the failure would count as a success and never reach CI OK`);
+    }
+    if (SHELL.test(line)) {
+      fail(CI_FILE, `line ${i + 1} sets shell; a shell of its own can report a failed step as a success`);
     }
   });
 

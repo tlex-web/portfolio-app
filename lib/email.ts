@@ -43,8 +43,11 @@ export async function sendFeedbackEmail(data: FeedbackEmailData): Promise<void> 
   const htmlContent = generateEmailHTML(data);
   const textContent = generateEmailText(data);
 
+  // Resend returns a failed send as `error` and doesn't throw, for a refusal and
+  // for a broken network alike. The catch is for whatever does throw.
+  let failure: string | null = null;
   try {
-    await client.emails.send({
+    const { error } = await client.emails.send({
       from: fromEmail,
       to: recipientEmail,
       subject: `Portfolio Feedback from ${data.name}`,
@@ -52,9 +55,14 @@ export async function sendFeedbackEmail(data: FeedbackEmailData): Promise<void> 
       text: textContent,
       replyTo: data.email, // Allow easy reply to the sender
     });
+    if (error) failure = error.name;
   } catch (error) {
+    failure = error instanceof Error ? error.name : 'unknown';
+  }
+
+  if (failure !== null) {
     // Only the error name: the Resend error can echo the payload (D-04)
-    console.error('Failed to send email via Resend:', error instanceof Error ? error.name : 'unknown');
+    console.error('Failed to send email via Resend:', failure);
     throw new Error('Failed to send feedback email');
   }
 }

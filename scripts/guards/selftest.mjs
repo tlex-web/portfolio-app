@@ -960,6 +960,57 @@ const CONTINUE_ON_ERROR_FORMS = [
   ['as the first, quoted key of a flow map', inBuildSteps('- {"continue-on-error":true, run: npm run lint}')],
 ];
 const CONTINUE_ON_ERROR_FOUND = ['ci.yml: line ', ' sets continue-on-error; '];
+/** A shell that reports every failure as a success (rule 22). */
+const FORGIVING_SHELL = 'bash -c "bash {0} || true"';
+/** Ways to write `shell` in ci.yml (rule 22), as [form, edit of ci.yml]. */
+const SHELL_FORMS = [
+  ['on a step', inBuildSteps(`- run: npm test\n        shell: ${FORGIVING_SHELL}`)],
+  ['as the first, quoted key of a step', inBuildSteps(`- 'shell': ${FORGIVING_SHELL}\n        run: npm test`)],
+  ['as the default of a job', inBuildJob(`    defaults:\n      run:\n        shell: ${FORGIVING_SHELL}`)],
+  ['as the default of a job in a flow map', inBuildJob(`    defaults: { run: { "shell": '${FORGIVING_SHELL}' } }`)],
+  ['as the default of the workflow', atTop(`defaults:\n  run:\n    shell: ${FORGIVING_SHELL}`)],
+  ['as the default of the workflow in a flow map', atTop(`defaults: { run: {shell: '${FORGIVING_SHELL}'} }`)],
+];
+const SHELL_FOUND = ['ci.yml: line ', ' sets shell; '];
+/** The two steps of ci.yml that watch each other, with what the guard says when one no longer counts (rules 23 and 24). */
+const WATCHED_STEPS = [
+  { rule: 23, step: 'the lint step', run: 'npm run lint', found: 'no job has a step that runs exactly "npm run lint" without an if:' },
+  {
+    rule: 24,
+    step: "the guard's own step",
+    run: 'node scripts/guards/check-ci-gate.mjs',
+    found: 'ci-ok has no step that runs exactly "node scripts/guards/check-ci-gate.mjs" without an if:',
+  },
+];
+/** Replaces the good fixture's step `- run: <run>` by `lines`; without `lines` the step is gone. */
+const editStep = (run, lines) => (text) => {
+  const step = `      - run: ${run}`;
+  const at = text.split(/\r?\n/).indexOf(step);
+  if (at === -1) throw new Error(`editStep: no step "${run}"`);
+  return text
+    .split('\n')
+    .flatMap((line, i) => (i === at ? (lines ?? []).map((l) => `      ${l}`) : [line]))
+    .join('\n');
+};
+/** Ways to lose or weaken the step that runs `run`, as [form, its new lines]. */
+const weakSteps = (run) => [
+  ['deleted', []],
+  ['commented out', [`# - run: ${run}`]],
+  ['with its failure ignored', [`- run: ${run} || true`]],
+  ['with its failure ignored after a semicolon', [`- run: ${run}; true`]],
+  ['piped', [`- run: ${run} | tee report.txt`]],
+  ['piped on the next line', [`- run: ${run}`, '    | tee report.txt']],
+  ['with an if: below it', [`- run: ${run}`, '  if: false']],
+  ['with an if: above it', ['- if: false', `  run: ${run}`]],
+  ['with a quoted "if": key', [`- run: ${run}`, '  "if": false']],
+  ['as text of another step', [`- name: ${run}`, `  run: 'echo ${run}'`]],
+  ['as a script input of an action', ['- uses: some/action@v1', '  with:', `    run: ${run}`]],
+];
+/** Forms of the same step that still run it and stop at its failure. */
+const soundSteps = (run) => [
+  ['with a name and variables', ['- name: Watched', `  run: ${run}`, '  env:', '    A: b']],
+  ['with a quoted command and a comment', [`- "run": '${run}' # watched`]],
+];
 
 /** Adds the unknown id `ghost` to the ci-ok job's block list of needs. */
 const ghostNeed = (text) => text.replace(/^ {6}- changes(\r?\n)/m, '$&      - ghost$1');
@@ -1293,6 +1344,33 @@ const CI_GATE_PARSER_CASES = [
     () => tempCiEdit(inBuildJob('    # continue-on-error: true would hide a failure\n    env: { A: b } # continue-on-error: true')),
     0,
     ['ci-gate: OK'],
+  ),
+  // Phase 21 (21 WR-04): no shell of its own, and the lint step and the guard's step in ci-ok watch each other.
+  ...SHELL_FORMS.map(([form, edit]) => ciGateCase(`rule 22: shell ${form} fails`, () => tempCiEdit(edit), 1, [...SHELL_FOUND, 'ci-gate: 1 failure(s)'])),
+  ciGateCase('rule 22: shell in a CRLF file fails', () => tempCrlfRoot(SHELL_FORMS[0][1]), 1, [...SHELL_FOUND, 'ci-gate: 1 failure(s)']),
+  ciGateCase(
+    'rule 22: shell only in comments and in other words passes',
+    () => tempCiEdit(inBuildJob('    # shell: bash\n    env: { no-shell: a, shells: b } # shell: bash')),
+    0,
+    ['ci-gate: OK'],
+  ),
+  ...WATCHED_STEPS.flatMap(({ rule, step, run, found }) => [
+    ...weakSteps(run).map(([form, lines]) =>
+      ciGateCase(`rule ${rule}: ${step} ${form} fails`, () => tempCiEdit(editStep(run, lines)), 1, [`ci.yml: ${found}`, 'ci-gate: 1 failure(s)']),
+    ),
+    ...soundSteps(run).map(([form, lines]) => ciGateCase(`rule ${rule}: ${step} ${form} passes`, () => tempCiEdit(editStep(run, lines)), 0, ['ci-gate: OK'])),
+  ]),
+  ciGateCase(
+    'rule 23: a lint step only in ci-ok fails',
+    () => tempCiEdit((text) => `${editStep('npm run lint')(text).trimEnd()}\n      - run: npm run lint\n`),
+    1,
+    [`ci.yml: ${WATCHED_STEPS[0].found}`, 'ci-gate: 1 failure(s)'],
+  ),
+  ciGateCase(
+    "rule 24: the guard's own step in another job fails",
+    () => tempCiEdit((text) => inBuildSteps(`- run: ${WATCHED_STEPS[1].run}`)(editStep(WATCHED_STEPS[1].run)(text))),
+    1,
+    [`ci.yml: ${WATCHED_STEPS[1].found}`, 'ci-gate: 1 failure(s)'],
   ),
   // Phase 21 (D-24): the manual full suite can't report the required check, and the guard says so on the real file.
   fullSuiteCase('as committed passes', null, 0, ['ci-gate: OK']),
@@ -2727,6 +2805,22 @@ const AUDIT_SCRIPT = 'node scripts/ci/audit-gate.mjs';
 const BUDGET_GATE = { step: 'budget step', run: BUDGET_RUN, afterBuild: true, script: { name: 'budget:client-js', command: BUDGET_SCRIPT } };
 const SMOKE_GATE = { step: 'smoke step', run: SMOKE_RUN, afterBuild: true };
 const AUDIT_WIRING = { step: 'audit step', run: AUDIT_RUN, afterBuild: false, script: { name: 'audit:gate', command: AUDIT_SCRIPT } };
+/** The other checks a pull request rests on (21 WR-04). Lint itself is rule 23 of the guard: this file runs in it. */
+const PLAIN_CHECKS = [
+  {
+    step: 'type check step',
+    run: 'npm run type-check',
+    afterBuild: false,
+    script: { name: 'type-check', command: 'tsc --noEmit && tsc -p tsconfig.jest.json && tsc -p tsconfig.e2e.json' },
+  },
+  { step: 'Jest step', run: 'npm test -- --coverage --json --outputFile=jest-results.json', afterBuild: false, script: { name: 'test', command: 'jest' } },
+  {
+    step: 'test-count step',
+    run: 'npm run guard:tests',
+    afterBuild: false,
+    script: { name: 'guard:tests', command: 'node scripts/guards/test-count.mjs --jest jest-results.json' },
+  },
+];
 /** The key of a YAML line (quoted or not) as [, indent, name, value], or null. */
 const yamlKey = (line) => /^( *)["']?([\w-]+)["']?:(?: +(.*))?$/.exec(line);
 /** `lines` cut before every line that starts a block at the indent of the first one. */
@@ -3515,6 +3609,21 @@ const cases = [
       return problems.length ? `renamed job: ${problems.join('; ')}` : null;
     },
   },
+  ...PLAIN_CHECKS.flatMap((gate) => [
+    { name: `plain-checks: ci.yml has the ${gate.step}, in a job CI OK needs (21 WR-04)`, fn: () => realGateProblems(gate) },
+    {
+      name: `plain-checks: a lost or weakened ${gate.step} is reported (21 WR-04)`,
+      fn: () => {
+        const { workflow, pkg } = gateWiring();
+        const copies = gateCopies(workflow, gate, {});
+        if (!copies) return 'no run line to mutate';
+        const unnoticed = unnoticedLoss(workflow, pkg, gate, copies.lost);
+        if (unnoticed) return unnoticed;
+        const script = { scripts: { ...pkg.scripts, [gate.script.name]: `${gate.script.command} || true` } };
+        return gateWiringProblems(workflow, script, gate).length === 0 ? 'weakened package script: not reported' : null;
+      },
+    },
+  ]),
   {
     name: 'smoke-step: ci.yml runs the smoke suite after the build, in a job CI OK needs (CI-03)',
     fn: () => realGateProblems(SMOKE_GATE),
