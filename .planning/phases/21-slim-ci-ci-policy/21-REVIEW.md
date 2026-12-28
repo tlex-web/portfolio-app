@@ -1,256 +1,209 @@
 ---
 phase: 21-slim-ci-ci-policy
-reviewed: 2026-12-27T20:25:00Z
+reviewed: 2026-12-28T00:20:00Z
 depth: standard
-files_reviewed: 38
+files_reviewed: 14
 files_reviewed_list:
-  - .github/workflows/ci.yml
-  - .github/workflows/full-suite.yml
-  - .github/workflows/visual-baselines.yml
-  - .github/dependabot.yml
-  - scripts/ci/ci-ok.jq
-  - scripts/ci/classify-changes.mjs
-  - scripts/ci/audit-gate.mjs
-  - scripts/ci/audit-exceptions.json
-  - scripts/ci/check-client-js.mjs
-  - scripts/ci/check-snapshot-commit.mjs
-  - scripts/ci/check-visual-run.mjs
-  - scripts/guards/check-ci-gate.mjs
-  - scripts/guards/test-count.mjs
-  - scripts/guards/smoke-tests.json
-  - scripts/guards/lib/workflow-shell.mjs
-  - scripts/guards/selftest.mjs
-  - scripts/terrain/fetch-trails.mjs
-  - playwright.config.ts
-  - package.json
-  - e2e/audit.spec.ts
-  - e2e/home-modes.spec.ts
-  - e2e/not-found.spec.ts
-  - e2e/photos.spec.ts
-  - e2e/photos-lightbox.spec.ts
-  - e2e/service-worker.spec.ts
-  - e2e/helpers/client-module.ts
-  - e2e/perf/photo-gate.ts
-  - e2e/perf/photo-baseline.spec.ts
-  - e2e/perf/home-baseline.spec.ts
-  - e2e/prod/contact-form.prod.ts
-  - lib/__tests__/photo-lcp-gate.test.ts
-  - lib/__tests__/client-graph.test.ts
-  - lib/__tests__/photos-hotspots.test.ts
-  - data/__tests__/trail-profiles.test.ts
-  - components/home/__tests__/summit.test.tsx
-  - scripts/README.md
-  - e2e/visual/README.md
   - .github/copilot-instructions.md
+  - .github/workflows/ci.yml
+  - e2e/perf/photo-baseline.json
+  - e2e/perf/photo-baseline.spec.ts
+  - e2e/perf/photo-gate.ts
+  - lib/__tests__/photo-lcp-gate.test.ts
+  - package.json
+  - scripts/README.md
+  - scripts/ci/audit-gate.mjs
+  - scripts/ci/check-visual-run.mjs
+  - scripts/ci/classify-changes.mjs
+  - scripts/guards/check-ci-gate.mjs
+  - scripts/guards/selftest.mjs
+  - scripts/guards/test-count.baseline.json
 findings:
   critical: 1
-  warning: 3
-  info: 5
-  total: 9
+  warning: 2
+  info: 3
+  total: 6
   necessity: 0
 status: issues_found
 ---
 
-# Phase 21: Code Review Report
+# Phase 21: Code Review Report (second pass)
 
-**Reviewed:** 2026-12-27T20:25:00Z
+**Reviewed:** 2026-12-28T00:20:00Z
 **Depth:** standard
-**Files Reviewed:** 38 (the list above; reviewed for what `origin/main...HEAD` adds or changes)
+**Files Reviewed:** 14, for what `git diff 5b8fcc4 HEAD` changes (HEAD is `b66ad88`)
 **Status:** issues_found
+
+The first pass is archived as `21-REVIEW.pass-1.md`. New findings continue its numbering.
 
 ## Summary
 
-The cut itself holds. The job ids in `ci.yml`, `ci-ok.needs`, the `IN(...)` list in `ci-ok.jq` and the selftest constants agree, and a failed, cancelled or unexpectedly skipped job turns `CI OK` red.
+Six of the eight fixes close their finding: CR-01, WR-01, WR-03, IN-01, IN-02 and IN-03. WR-02 is closed only in part, IN-05 leaves a small rest, and IN-04 is still open.
 
-One path to a wrong green remains, on `main`. A docs-only merge that lands on top of a red merge commit gets a green `CI OK` without running any check, and Vercel then releases the code that failed. The classifier logic is older than this diff, but the new "When a release is stuck" section recommends the step that triggers it.
+- **CR-02 is the serious one, and it is older than this phase.** Checking the resend update showed that `lib/email.ts` ignores the error that the SDK returns. When a send fails, the visitor still reads that the message was sent, and the message is lost. The update from 6.48 to 6.50 neither causes nor changes this.
+- **WR-04:** the new rule against `continue-on-error` runs only inside the lint job, so it can't stop the lint job from ignoring its own failure. `|| true` on lint, type check and unit tests passes every check.
+- **WR-05:** since #180 the photo budget no longer notices a slower large picture, however slow it gets.
 
-The audit gate can also report a clean audit without asking the registry, when an npm setting says so. The CI guard does not notice `continue-on-error` on the lint and unit-test jobs.
+### Do the fixes close their findings?
+
+| Finding | Closed? | Evidence |
+|---------|---------|----------|
+| CR-01 | yes | The step leaves with `docs_only=false` for `refs/heads/main` before anything else. Seen live: the docs-only merge `79cdaf0` (run 52192740161) ran all four heavy jobs |
+| WR-01 | yes | Both audit calls get `--offline=false --package-lock=true`, and a selftest case reads the arguments |
+| WR-02 | **in part** | See WR-04 |
+| WR-03 | yes | The `gh run list` command prints `headSha` and `databaseId`; I ran it |
+| IN-01 | yes | The start command appears only for "Visual Regression" in `full-suite.yml` |
+| IN-02 | yes | Totals with more high or critical packages than the report lists fail the gate |
+| IN-03 | yes | The comment no longer names the folder |
+| IN-04 | **open** | See below |
+| IN-05 | the four named places, yes | See IN-06 for the rest |
 
 ## Narrative Findings (AI reviewer)
 
 ## Critical Issues
 
-### CR-01: A docs-only merge after a red merge commit releases the code that failed
+### CR-02: A failed send is reported to the visitor as sent
 
-**Classification:** BLOCKER
-**File:** `.github/workflows/ci.yml:63-68`, `scripts/README.md:164-165`
-**Issue:** On a push to `main` the classifier compares only with the previous tip. The comment gives the reason: "main moves only by merged PRs that CI OK gated". That is not enough, because the merge commit's own run can fail although its pull request was green:
+**Classification:** BLOCKER (predates Phase 21; `lib/email.ts` is outside the file list and was read to judge the resend update)
+**File:** `lib/email.ts:46-59`, with `app/api/feedback/route.ts:128-143`
+**Issue:** `client.emails.send()` doesn't throw when a send fails. It returns `{ data: null, error }`, for an error answer from the API and for a broken network alike. `sendFeedbackEmail` discards the result and relies on `catch`. So the route logs `sent` and answers `200 { code: 'ok' }`, and the form says "Register signed".
 
-- The ruleset has `strict_required_status_checks_policy: false` (read from the API), so two pull requests that are each green can break together on `main`.
-- The new audit gate can turn red between the pull request and the merge.
-
-The sequence that goes wrong:
-
-1. Merge commit A holds code, and its run on `main` fails. Vercel holds A.
-2. A pull request with only `.planning/` files is merged as commit B. This repo closes phases with exactly such pull requests (21-14, D-49).
-3. B compares with A, so `docs_only=true`. Lint, unit tests, build, smoke and audit skip, and `ci-ok.jq` accepts the skips.
-4. `CI OK` on B is green, and Vercel releases B, which contains all of A's code.
-
-I ran the real "Classify the diff" block under the repo's own stub (`EVENT=push`, `REF=refs/heads/main`, a compare answer with one `.planning/` file):
+I ran the real `lib/email.ts` in a temp folder with a replaced `fetch`, with resend 6.50.0 and 6.48.0. Both gave the same result:
 
 ```
-Compared aaaaaaa1...bbbbbbb2: 1 file(s).
-docs_only=true
-reason=all 1 changed paths are docs-only; skipping the heavy jobs
+401 invalid key -> resolved, the route answers 200 ok
+429 quota       -> resolved, the route answers 200 ok
+network down    -> resolved, the route answers 200 ok
 ```
 
-The step makes one API call, the compare. It never asks how the previous tip's run ended.
+This breaks the contract in `lib/contact/api-contract.ts:18` ("A send that fails is `send-failed`, never `ok`", D-02). Sending works today, so nothing looks wrong. An expired key, a used-up quota or a sender domain that is no longer verified would lose every message without a trace in the logs.
 
-The new README section leads into this. For "no run at all" it says "Or merge a further pull request, whose merge commit starts a run". If that pull request is docs-only, its run checks nothing and still releases the merge that never had a run. The row "failed for a real reason" doesn't warn either.
+Three things hide it:
 
-The classifier logic predates the diff, and D-15 keeps the fast path unchanged. But `CI OK` on `main` is what holds production, so this needs either a fix or Tim's explicit acceptance. I did not observe the Vercel release itself; that step follows from the README's description.
+- `app/api/__tests__/feedback.test.ts:15` mocks `@/lib/email` whole, so no test runs `sendFeedbackEmail` itself.
+- `e2e/contact-form.spec.ts:11-12` states that the dummy key in CI makes the route answer `send-failed`. The code does not do that.
+- `e2e/prod/contact-form.prod.ts:183-187` takes a 200 as proof of a send.
 
-**Fix:** At minimum, correct the README in this phase:
+**Fix:** Read the returned error, and keep `catch` for anything that does throw:
 
-```markdown
-| failed for a real reason | fix it in a new pull request ... Until that is merged, merge no docs-only pull request: its run skips the checks, turns green and releases the broken code with it |
-| no run at all ... | ... Or merge a further pull request that changes code. A docs-only one skips the checks and would release the unchecked merge |
+```ts
+  let failure: string | null = null;
+  try {
+    const { error } = await client.emails.send({ /* unchanged */ });
+    if (error) failure = error.name;
+  } catch (error) {
+    failure = error instanceof Error ? error.name : 'unknown';
+  }
+  if (failure !== null) {
+    // Only the error name: the Resend error can echo the payload (D-04)
+    console.error('Failed to send email via Resend:', failure);
+    throw new Error('Failed to send feedback email');
+  }
 ```
 
-The code fix is to allow the fast path on `main` only on top of a green tip, in the classify step before the compare call:
-
-```bash
-if [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then
-  if ! gh api "repos/$REPO/commits/$BASE/check-runs?check_name=CI%20OK" > "$RUNNER_TEMP/tip.json" \
-    || ! jq -e '[.check_runs[].conclusion] | length > 0 and all(. == "success")' "$RUNNER_TEMP/tip.json" > /dev/null; then
-    echo "The previous tip has no green CI OK; running the full CI."
-    echo "docs_only=false" >> "$GITHUB_OUTPUT"
-    exit 0
-  fi
-fi
-```
-
-The job then probably needs `checks: read` (guard rule 6 bans only `write`), and the stub `gh` in `workflow-shell.mjs` must answer that path. Add cases for a red, a pending and a missing tip.
+Add a unit test for `lib/email.ts` that mocks `resend` with `{ data: null, error: { name: 'validation_error' } }` and expects a rejection. `app/` and `lib/` are product code, so this belongs in its own pull request, as #176 and #177 did.
 
 ## Warnings
 
-### WR-01: The audit gate passes without an audit when npm is set to `offline` or `package-lock=false`
+### WR-04: The lint and unit-test jobs can still ignore their failures (rest of WR-02)
 
 **Classification:** WARNING
-**File:** `scripts/ci/audit-gate.mjs:231`, `:295`, `:301`
-**Issue:** With `offline=true`, npm sends no request and returns a valid report with zero findings. With `package-lock=false`, npm audits a freshly resolved tree instead of the committed lockfile. The gate accepts both.
+**File:** `scripts/guards/check-ci-gate.mjs:67-70`, `:517-519`; `.github/workflows/ci.yml:149-153`, `:179-183`; `scripts/guards/selftest.mjs:2785-2791`
+**Issue:** Two ways are left.
 
-I ran it in a temp folder on this repo's own `package-lock.json` from commit `ebc82bc`, which has a critical `cross-spawn` advisory in production. The bundled npm and the global 11.6.1 gave the same results:
+**1. Rule 21 can't stop the case it was written for.** In CI the guard runs only in `npm run lint`, so only in the "Run ESLint" step of `lint-and-typecheck`. With `continue-on-error: true` on that step or job, the guard does fail, but GitHub ignores exactly that failure. `CI OK` then sees a success. The same holds for all other guards, the selftest included. Rule 21 works for the other jobs, and for a lint run on your own machine.
 
-| `.npmrc` | Result of the gate |
-|----------|--------------------|
-| none | `FAIL high or critical advisories in production: 3` (correct) |
-| `offline=true` | `OK no high or critical advisory in production` |
-| `package-lock=false` | `OK no high or critical advisory in production; ... development only 5` |
-| `audit=false`, `omit[]=optional`, `omit[]=peer`, `audit-level=none` | `FAIL ... 3` (correct) |
+**2. Other ways to ignore a failure pass everything.** The wiring cases watch only the budget, smoke and audit steps. I changed temp copies of `ci.yml` and ran the real guard and the selftest's own `gateWiringProblems` on them:
 
-The same happens through an environment variable such as `NPM_CONFIG_OFFLINE`. The repo tracks an `.npmrc`, empty today, so one line there would switch off the only production audit without a red run. The header lists only one thing "no script can see", a registry that answers with an empty report. This case is not that one, and it can be prevented. The script already overrides npm settings for the development call (`--include=dev`, line 300), but not here.
+| Change | Guard | Wiring check |
+|--------|-------|--------------|
+| `\|\| true` after lint, type check, Jest and the test-count ratchet | `ci-gate: OK` | 0 problems |
+| `defaults: { run: { shell: 'bash -c "bash {0} \|\| true"' } }` on both jobs | `ci-gate: OK` | 0 problems |
+| `continue-on-error: true` on the lint step | fails, but inside that step | 0 problems |
 
-**Fix:** State both settings on the command line, where they win over `.npmrc` and the environment. I checked that they do: with both bad settings present, the flags bring the critical advisory back.
+`21-REVIEW-FIX.md` mentions the `shell` gap. The header of the guard and its list of limits don't, and still promise that "no ci.yml job can escape the CI OK aggregate". I didn't try this on GitHub; the first point follows from where the guard runs.
 
-```js
-[npm, 'audit', '--json', '--offline=false', '--package-lock=true', ...args]
+**Fix:** Run the guard in the job that gives the verdict as well. It needs only Node's own modules, so no install:
+
+```yaml
+  ci-ok:
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/ci
+            scripts/guards
+            .github/workflows
+
+      - name: The CI guard, outside the job it protects
+        run: node scripts/guards/check-ci-gate.mjs
 ```
 
-Add a selftest case that the stub receives both flags.
+The guard accepts a `ci.yml` with this change (checked on a temp copy). Then add two line rules next to rule 21, each with its selftest cases: no `shell` key and no `|| true` in `ci.yml`. The file has neither today.
 
-### WR-02: Lint and unit tests can be set to ignore failures, and every guard stays green
+### WR-05: The photo budget no longer notices a slower large picture
 
 **Classification:** WARNING
-**File:** `scripts/guards/check-ci-gate.mjs:4-6`, `scripts/guards/selftest.mjs:2673-2675`, `:2732`; affected jobs at `.github/workflows/ci.yml:121` and `:149`
-**Issue:** The guard's header promises that "no ci.yml job can escape the CI OK aggregate". `continue-on-error: true` on a job is such an escape: the job's failure no longer counts, and `needs.<id>.result` reads `success`. The selftest treats it as a fault, but only for the jobs that hold the client-JS, smoke and audit steps.
+**File:** `e2e/perf/photo-gate.ts:7-12`, `:51-56`; `lib/__tests__/photo-lcp-gate.test.ts:145-148`
+**Issue:** Accepting the preview is right, because either file can be the LCP element. But the two files race, and the one that paints first wins. So once the large picture gets clearly slower, the preview wins every run, and the gate measures only the preview.
 
-I added `continue-on-error: true` to `lint-and-typecheck` and `unit-tests` in a temp copy of `ci.yml`:
+With samples as they would look if the large picture took 20 s (preview at 4,128 ms in all five runs):
 
 ```
-node scripts/guards/check-ci-gate.mjs --root <copy>          -> ci-gate: OK (exit 0)
-GUARD_SELFTEST_WORKFLOW_DIR=<copy> node .../selftest.mjs     -> selftest: 441/441 cases passed
+before #180: 5 problems; now: 0
 ```
 
-Those two jobs are most of what is left after the cut. They also run the guards and the test-count ratchet, so the protection would switch itself off. The limits in the header don't mention this. The old `ci.yml` had a step-level `continue-on-error: true` on its audit step, so it is a realistic edit here.
+Before #180 such a run failed, though with a message about the file. The header names a limit "in a run where the preview wins", which reads like a rare case. It is the normal case after any slowdown of the large picture. In the seven local loads in `21-MAIN-RECORD.md` the preview already won six times. That record shows Tim's yes to accepting the preview, but not that he was told about this side effect.
 
-The three watched steps have a smaller hole of the same kind. A `shell: bash -c "bash {0} || true"` on the smoke and audit steps also passes all `smoke-step:` and `audit-gate:` cases, although the comment at `ci.yml:237` says lint fails when the step is "allowed to fail".
+**Fix:** Measure the large picture itself, next to the LCP. In `measureLcp`, after the settle time:
 
-**Fix:** Add a line rule to the guard, like rule 20 for `concurrency`. `ci.yml` has no such key today, so it can be banned completely:
-
-```js
-/** Rule 21: a failure that is ignored never reaches CI OK. */
-const CONTINUE_ON_ERROR = /(^|[\s{,])['"]?continue-on-error['"]?\s*:/;
-ciLines.forEach((line, i) => {
-  if (CONTINUE_ON_ERROR.test(line)) fail(CI_FILE, `line ${i + 1} sets continue-on-error; the failure would not reach CI OK`);
+```ts
+const largeMs = await page.evaluate(() => {
+  const img = document.querySelector<HTMLImageElement>('[data-stage-layer="large"] img');
+  const entry = img && performance.getEntriesByName(img.currentSrc, 'resource')[0];
+  return entry ? (entry as PerformanceResourceTiming).responseEnd : Number.NaN;
 });
 ```
 
-Add `shell` to the forbidden keys at `selftest.mjs:2732`, and give the rule its selftest cases (GUARD-12).
-
-### WR-03: The stuck-release command doesn't show the SHA it says to look for
-
-**Classification:** WARNING
-**File:** `scripts/README.md:156`
-**Issue:** The first step reads `gh run list --workflow ci.yml --branch main --limit 5   # find the SHA of the merge commit`. The output has no SHA. The real output has status, title, workflow, branch, event, run id, elapsed time and date:
-
-```
-completed  success  Merge pull request #177 from ...  CI  main  push  52109078791  20m14s  2026-12-27T12:32:51Z
-```
-
-This matters most in the last row, "no run at all". There the list still shows five runs, all of older merges, and nothing tells the reader that the newest one belongs to another commit. The next command then takes a `RUN_ID`, so somebody under pressure reads or re-runs the wrong run.
-
-**Fix:** Print both SHAs, so the comparison is explicit:
-
-```bash
-git ls-remote origin refs/heads/main                    # the SHA of the merge commit
-gh run list --workflow ci.yml --branch main --limit 5 --json databaseId,headSha,conclusion,displayTitle
-                                                        # its run is the one with this headSha; none means no run
-gh run view RUN_ID --log-failed                         # why it failed
-```
+Record it per sample. Then either hold its median to a limit too, or log it only; that number is Tim's to set. At least change the header to: "a slower large picture never fails this gate, because the preview then wins".
 
 ## Info
 
-### IN-01: `check-visual-run.mjs` gives the wrong advice with `--workflow ci.yml`
-
-**File:** `scripts/ci/check-visual-run.mjs:200`
-**Issue:** The `MISSING` line always says to start `full-suite.yml` with `part=visual`. The header sends commits from before Phase 21 to `--workflow ci.yml`, and those commits don't contain `full-suite.yml`, so the suggested command can't work for them. With another `--job` it names the wrong part.
-**Fix:** Print the hint only when `args.workflow === 'full-suite.yml'` and the job is "Visual Regression".
-
-### IN-02: The audit gate accepts a report whose counts and entries disagree
-
-**File:** `scripts/ci/audit-gate.mjs:88-102`
-**Issue:** `readReport` only checks that `metadata.vulnerabilities.total` is a number. A report with `{ high: 3, total: 3 }` and an empty `vulnerabilities` object passes with 0 blocking and 0 problems (run locally). The script has a "report was misread" check (`unexplained`), but it only looks at entries that exist. Today's npm doesn't write such a report, so this is a cheap extra safeguard.
-**Fix:** Treat a `total` that differs from `Object.keys(report.vulnerabilities).length` as a problem.
-
-### IN-03: The source of the 30-day rule points at a path that will move
-
-**File:** `scripts/ci/audit-gate.mjs:61-66`
-**Issue:** The comment names `.planning/phases/21-slim-ci-ci-policy/21-02-SUMMARY.md` as the record of Tim's rule. Phase folders move to `.planning/milestones/<version>-phases/` when a milestone closes, so the pointer breaks then.
-**Fix:** Name the phase and the line ("21-02-SUMMARY, 'Advisory exceptions'") without the folder.
-
 ### IN-04: A unit test reads a `.planning/` file, which the fast path calls docs-only
 
-**File:** `data/__tests__/overview.test.ts:122-128`, `scripts/ci/classify-changes.mjs:30`
-**Issue:** The test reads `.planning/milestones/v2.1-phases/16-new-regions-alps-overview-data/16-OVERVIEW-SPIKE.md`. A pull request that moves or edits that file skips the unit tests and merges green. The next code change then fails for a reason that isn't its own, on its pull request or on `main`, where it holds the release. This predates the diff.
+**Status:** still open, carried over from the first pass
+**File:** `data/__tests__/overview.test.ts:122-128`, `scripts/ci/classify-changes.mjs:31`
+**Issue:** The test reads `16-OVERVIEW-SPIKE.md` below `.planning/milestones/`. A docs-only pull request that moves the file or edits its two licence sentences skips the unit tests and merges green. Since the CR-01 fix its push to `main` runs them, so `main` turns red and the release waits. It is the only test that reads a file under `.planning/`; the other matches are comments or a URL.
 **Fix:** Copy the two licence sentences to a fixture outside `.planning/`.
 
-### IN-05: The agent instructions still recommend the bare Playwright run
+### IN-06: Two commands in the agent instructions still start every project
 
-**File:** `.github/copilot-instructions.md:23`, `:41`, `:56`, `:180`
-**Issue:** `scripts/README.md` now says to name a project, because a bare run executes every project and runs the smoke tests twice. This file still gives `npm run test:e2e` as the way to run the tests, four times. That bare run also includes the visual and perf projects.
-**Fix:** Use `npm run test:e2e -- --project=chromium` there.
+**File:** `.github/copilot-instructions.md:24`, `:157`
+**Issue:** `npm run test:e2e:headed` runs all projects, visual and perf included, each in a visible browser. `npm run test:e2e:ui` names no project either. This is the rest of IN-05, and the fix report mentions it.
+**Fix:** Add `-- --project=chromium` to both.
+
+### IN-07: The new preview tests hold fixed file names, although the header says they come from the baseline
+
+**File:** `lib/__tests__/photo-lcp-gate.test.ts:6-8`, `:157-159`, `:161-166`
+**Issue:** The header says that page, files and run count come from `photo-baseline.json`, "so a changed baseline is tested as well". The new cases use `r004-011-1024...` and `r004-011-1600...` as fixed text. If the budget moves to another photo, the hash case and the case with the five real samples fail although the gate is right.
+**Fix:** Derive the hash case from `preview`, as the older cases do with `replace()`. Give the case with the five real samples its own fixed baseline object.
 
 ## Checked and found sound
 
-- **Verdict:** `ci-ok.jq` fails on an empty or malformed input, on a failed or missing `changes`, and on `cancelled`. The step's exit code is jq's, because jq is last in the pipe.
-- **Smoke step:** `PW_PREBUILT` counts only under `CI`, `reuseExistingServer` is false there, and a missing build or a second build fails. The `smoke` project lists 25 tests, the same ones as `smoke-tests.json`.
-- **Audit parsing:** on six historical lockfiles of this repo the gate and npm agree each time on whether high or critical advisories exist. There was no false "misread" problem. HEAD is clean.
-- **Exception dates:** UTC throughout, valid through the last day, 30 days pass and 31 fail, impossible dates are refused.
-- **Untrusted text:** the pull request title is never printed and reaches the shell as data. Advisory titles always follow a prefix, and `##[` and control characters are neutralised. File names go to the classifier on stdin.
-- **Guard and selftest:** `ci-gate: OK` on HEAD, and 441 of 441 selftest cases pass.
-- **`check-visual-run.mjs`:** partial, running, cancelled and re-run cases behave as the header says.
-- **Rewritten tests:** the photo LCP gate, the shared `isClientModule` expression, `withoutScripts`, the Wikipedia host check, the gradient expression and `stripTags` keep their strength.
-- **Dependabot:** the groups, exclusions and comments fit together. Only GitHub can validate the file itself.
+- **Resend update (#179):** I compared both published packages. For a string key the send path is unchanged; the new parts are an API key function and options for automations. The integrity hash in the lockfile matches the package, and the dependencies are the same. CI on `b66ad88` is green.
+- **Classify step:** `develop`, `ci/` branches and pull requests keep their old comparison. The comments and `scripts/README.md` match the code.
+- **Audit settings:** the two flags stand before the variable arguments and are stated in both calls.
+- **Preview match:** photo, width and file type must all match, so the large picture's own 1024 AVIF and other photos are refused. Without the new field in the baseline, only the large picture passes.
+- **Test-count baseline:** nine new cases, 2,941 to 2,950, and the recorded commit is on `main`.
 
 ## Not verified
 
-- **Two `CI OK` runs on one commit.** `a756013` has one from the push to `ci/21-final` and one from the pull request. The push run doesn't include the dependency review or the title check. If GitHub accepts the push run's green `CI OK` while the pull request's own run is still going, a merge is possible before those two checks finish. I could not test this without starting something on GitHub. Until it is known, wait for the pull request's own run before merging.
-- **Vercel's behaviour** (hold, release after a re-run, Force Promote) was not observed.
-- **The browser suites** were not run locally; the smoke suite's result comes from the green CI runs of this branch.
+- Jest, Playwright, the build and the whole selftest were not run, because another job was using this worktree. The statements about them come from reading the code, from single functions run in a temp folder and from the CI runs.
+- The WR-01 fix was not run again against the npm registry. `21-REVIEW-FIX.md` has the results.
+- No real email was sent.
 
 ---
 
-_Reviewed: 2026-12-27T20:25:00Z_
+_Reviewed: 2026-12-28T00:20:00Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
