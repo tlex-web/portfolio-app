@@ -9,14 +9,14 @@ Requirements for milestone v2.2 Survey Refinements. Each maps to exactly one roa
 
 ### CI Pipeline
 
-- [ ] **CI-01**: Every pull request and every push to `main` runs only lint, type-check, unit tests, one build with the Chromium smoke suite, the security audit and (on pull requests) the dependency review, all feeding one `CI OK`. A code pull request gets its `CI OK` within 7 minutes and with at most 12 job-minutes in each of three timed runs (62 job-minutes and about 21 minutes before), and a docs-only pull request stays on its fast path
-- [ ] **CI-02**: `CI OK` stays the only required check on `main` and the Vercel production gate: after a merge, production waits for the merge commit's own `CI OK` and is promoted when it turns green, observed on a real merge
+- [x] **CI-01**: Every pull request and every push to `main` runs only lint, type-check, unit tests, one build with the Chromium smoke suite, the security audit and (on pull requests) the dependency review, all feeding one `CI OK`. A code pull request gets its `CI OK` within 7 minutes and with at most 12 job-minutes in each of three timed runs (62 job-minutes and about 21 minutes before), and a docs-only pull request stays on its fast path
+- [x] **CI-02**: `CI OK` stays the only required check on `main` and the Vercel production gate: after a merge, production waits for the merge commit's own `CI OK` and is promoted when it turns green, observed on a real merge
 - [x] **CI-03**: The smoke suite is chosen from existing tests by a `@smoke` tag and covers every route including the 404 (no console errors, CSP violations or failed requests), axe on the key pages, the main journeys (overview to region, region to lightbox with a step and Escape returning focus, the contact error summary) and the Home poster under reduced motion. A failing smoke test fails `CI OK`, and a test pins the minimum smoke list so it can't shrink unnoticed
-- [ ] **CI-04**: The full suite (every Playwright test in Chromium, Firefox and WebKit, the visual regression and the budget specs) runs from its own workflow that is started by hand only and never reports `CI OK`. A written list says when to run it: before upgrades and Dependabot majors, after risky changes and once at every feature phase's close, recorded with run id and SHA. No test is deleted and the test-count ratchet still counts every test
+- [x] **CI-04**: The full suite (every Playwright test in Chromium, Firefox and WebKit, the visual regression and the budget specs) runs from its own workflow that is started by hand only and never reports `CI OK`. A written list says when to run it: before upgrades and Dependabot majors, after risky changes and once at every feature phase's close, recorded with run id and SHA. No test is deleted and the test-count ratchet still counts every test
 - [x] **CI-05**: The visual baseline workflow and the zero-diff tooling (`scripts/ci/check-visual-run.mjs`, `e2e/visual/README.md`) work against the full-suite workflow
 - [x] **CI-06**: The security audit fails `CI OK` on a high or critical advisory in production dependencies and when the audit call itself fails (after retrying call errors only); findings in development dependencies are warnings. Fixture selftests prove each case, and the phase decides what happens to an advisory with no fix
-- [ ] **CI-07**: Dependabot opens grouped version-update pull requests once a month for npm and GitHub Actions, security updates still arrive immediately, Playwright stays in its own pull request, and the deprecated `reviewers` key is gone
-- [ ] **CI-08**: The leftover `ci/*` branches on origin are deleted after Tim's explicit OK at that point (any tip not on `main` is tagged first), and the `ci/**` push trigger stays
+- [x] **CI-07**: Dependabot opens grouped version-update pull requests once a month for npm and GitHub Actions, security updates still arrive immediately, Playwright stays in its own pull request, and the deprecated `reviewers` key is gone
+- [x] **CI-08**: The leftover `ci/*` branches on origin are deleted after Tim's explicit OK at that point (any tip not on `main` is tagged first), and the `ci/**` push trigger stays
 
 ### Repo Safety
 
@@ -33,7 +33,7 @@ Requirements for milestone v2.2 Survey Refinements. Each maps to exactly one roa
 
 ### Cleanup
 
-- [ ] **CLEAN-02**: The 11 open CodeQL alerts are fixed, or dismissed in GitHub with a recorded reason
+- [x] **CLEAN-02**: The 11 open CodeQL alerts are fixed, or dismissed in GitHub with a recorded reason
 - [x] **CLEAN-03**: The production limit probe prints which request got the 429 and its `Retry-After` value
 - [ ] **CLEAN-04**: `e2e/photos-lightbox.spec.ts` is Prettier-clean
 - [x] **CLEAN-05**: The R3F `THREE.Clock` warning is re-checked upstream: gone after an upgrade, or kept with a recorded reason
@@ -110,14 +110,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| CI-01 | Phase 21 | Pending |
-| CI-02 | Phase 21 | Pending |
+| CI-01 | Phase 21 | Complete |
+| CI-02 | Phase 21 | Complete |
 | CI-03 | Phase 21 | Complete |
-| CI-04 | Phase 21 | Pending |
+| CI-04 | Phase 21 | Complete |
 | CI-05 | Phase 21 | Complete |
 | CI-06 | Phase 21 | Complete |
-| CI-07 | Phase 21 | Pending |
-| CI-08 | Phase 21 | Pending |
+| CI-07 | Phase 21 | Complete |
+| CI-08 | Phase 21 | Complete |
 | GUARD-11 | Phase 21 | Complete |
 | GUARD-12 | Phase 21 | Complete |
 | DEPS-07 | Phase 20 | Complete |
@@ -125,7 +125,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DEPS-09 | Phase 20 | Complete |
 | PERF-03 | Phase 20 | Complete |
 | PERF-04 | Phase 20 | Complete |
-| CLEAN-02 | Phase 21 | Pending |
+| CLEAN-02 | Phase 21 | Complete |
 | CLEAN-03 | Phase 21 | Complete |
 | CLEAN-04 | Phase 23 | Pending |
 | CLEAN-05 | Phase 20 | Complete |
