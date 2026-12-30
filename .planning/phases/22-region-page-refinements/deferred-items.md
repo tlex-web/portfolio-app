@@ -10,13 +10,13 @@
   **Reach:** no page shows it today. Saalfelden has 2 photos and no sheet, and Zermatt's longest label (`2,760 m approx.`) fits at 320 px. It would show once Saalfelden has 6 photos, or if Phase 23 puts such a tile into a column narrower than 168 px.
   **Found in:** 22-06 Task 3. The live-regions row of `lib/__tests__/region-layout.test.ts` turns red when Saalfelden gets a new photo. The likely fix is a break before `approx.`, which changes an approved line of the UI-SPEC.
 - Next's route announcer may read the region's name after a layout switch
-  status: open
+  status: accepted as a known limit (Tim, 2026-12-30: "yes accept the announcement")
   **What:** a soft navigation within one page takes the `<title>` out in one commit and puts it back about 2 to 4 ms later. Next's announcer (`role="alert"`, in a shadow root) runs between the two, finds no title and reads the h1 instead. On Zermatt the first switch gave "Zermatt, Switzerland" beside the count line; later switches gave that, the full title or nothing.
   **Reach:** every soft navigation within one page. The filters on `/roadmap` already do it on the live site ("Roadmap" on the first press). The count line itself changes once per switch, which `photos-region.spec.ts` checks.
   **Why not fixed:** metadata that is not streamed (what Next gives to `htmlLimitedBots`) behaves the same, so no setting helps. A cure needs client code, which 22-07 forbids for the switch, or a change in Next.
   **Found in:** 22-07 Task 2. Its check with a screen reader decides how much it disturbs. Also in `.planning/WINDOWS.md` as entry 9.
 - A camera name in the sequence is wider than a window under 360 px
-  status: open
+  status: to be fixed in this phase before 22-12 (Tim, 2026-12-30: "fix the camera name")
   **What:** `SequenceFigure` keeps every EXIF part on one line. "Samsung Galaxy S23 Ultra Rear Wide Camera" (Zermatt) ends at 360 px, so at 320 px the sequence scrolls 40 px sideways. 22-UI-SPEC "Accessibility" says that at 400 % zoom (320 px) nothing does.
   **Reach:** live since Phase 18, on Zermatt's sequence only. The contact sheet and the other two regions fit at 320 px.
   **Found in:** 22-07 Task 2, outside its files. The switch's row at 320 px names this one exception and fails on any other. The likely fix is to let a part wrap when it is wider than the line; check the region baselines with it.
