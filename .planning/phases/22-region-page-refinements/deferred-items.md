@@ -27,7 +27,7 @@
   **Why not fixed with the caption:** the strip (ExifStrip) is part of the client bundle and not among the client files this phase may change. The likely fix is a few bytes in ExifStrip.
   **Found in:** the camera name fix after 22-09.
 - "No view transition on a layout switch" has no counter-check in Firefox and WebKit
-  status: open
+  status: fixed before the code review; Firefox and WebKit prove it in the closing run of 22-13
   **What:** the two switch rows in `photos-region.spec.ts` compare the number of `startViewTransition` calls before and after a switch. The recorder in `e2e/helpers/view-transitions.ts` stays at 0 where a browser lacks the API, and the rows that show it counting (the morph rows) run in Chromium only. So the rows would also pass in an engine without the API.
   **Reach:** a gap in the test, not a defect on the site. The focus, history and scroll checks of the same rows don't depend on it. For WebKit, 22-RESEARCH Finding 1 observed a switch on a local build. For Firefox nothing else exists.
   **Found in:** 22-12, whose engine run was green. The likely fix is one line in `gotoSwitch`: expect `'startViewTransition' in document` to be true. If it goes in before 22-13, the closing run proves it without an extra run.

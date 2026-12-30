@@ -5,11 +5,11 @@ milestone_name: Survey Refinements
 current_phase: 22
 current_phase_name: Region Page Refinements
 status: executing
-stopped_at: Completed 22-12-PLAN.md; next /gsd-code-review 22, then 22-13
-last_updated: "2026-12-30T20:21:39.607Z"
+stopped_at: "22-12 done (12 of 13). Next: Tim's answer on the photo viewer at 320 px (deferred-items.md), then /gsd-code-review 22, then /gsd-execute-phase 22 for 22-13"
+last_updated: "2026-12-30T20:22:49.041Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 22 execution started
-state_head: cc4a613a8e30a814232ef37bcaaa2eb6e8f0f3fd
+state_head: e8df14ecf7f955cd5102a09b0f442c10cce96319
 progress:
   total_phases: 6
   completed_phases: 2
@@ -245,9 +245,9 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-30T20:21:39.035Z
-Stopped at: Completed 22-12-PLAN.md; next /gsd-code-review 22, then 22-13
-Resume file: None
+Last session: 2026-12-30T20:22:48.491Z
+Stopped at: 22-12 done (12 of 13). Next: Tim's answer on the photo viewer at 320 px (deferred-items.md), then /gsd-code-review 22, then /gsd-execute-phase 22 for 22-13
+Resume file: .planning/phases/22-region-page-refinements/22-13-PLAN.md
 
 ## Operator Next Steps
 
