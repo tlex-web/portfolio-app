@@ -5,11 +5,11 @@ milestone_name: Survey Refinements
 current_phase: 22
 current_phase_name: Region Page Refinements
 status: executing
-stopped_at: "22-12 done (12 of 13). Next: Tim's answer on the photo viewer at 320 px (deferred-items.md), then /gsd-code-review 22, then /gsd-execute-phase 22 for 22-13"
-last_updated: "2026-12-30T20:22:49.041Z"
+stopped_at: "22-12 done (12 of 13), photo viewer fixed (24f206c). Next: /gsd-code-review 22 in a fresh session, then /gsd-execute-phase 22 for 22-13"
+last_updated: "2026-12-30T20:34:15.080Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 22 execution started
-state_head: e8df14ecf7f955cd5102a09b0f442c10cce96319
+state_head: 24f206cfbe06e5b02acf85ba5299653c84ed5042
 progress:
   total_phases: 6
   completed_phases: 2
@@ -168,6 +168,7 @@ Recent decisions affecting current work:
 - [Phase 22]: 22-10: year and season filters exist for a contact sheet of at least 8 photos where at least two values have 2 or more photos each; no live page shows them and the HTML of 8 region URLs is byte-identical; client JS unchanged at 1,841,867 B
 - [Phase 22]: 22-11: the filter row works by keyboard, with axe and at 320 to 1440 px on nine made-up photos in a rewritten page answer (no fixture route), and 8 rows prove that no live region page shows a filter
 - [Phase 22]: 22-12: the engine run 52826949663 on 99493e8 is green in all three engines (chromium 915, firefox 815, webkit 813), with no finding; eight rows of the phase run in Chromium only
+- [Phase 22]: Tim, 2026-12-30: "yes, fix the photo viewer too": below 375 px the viewer's camera name and capture time wrap (24f206c); client JS 1,841,967 B, and `ExifStrip.tsx` joins the client files this phase changed
 
 ### Pending Todos
 
@@ -245,8 +246,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-30T20:22:48.491Z
-Stopped at: 22-12 done (12 of 13). Next: Tim's answer on the photo viewer at 320 px (deferred-items.md), then /gsd-code-review 22, then /gsd-execute-phase 22 for 22-13
+Last session: 2026-12-30T20:34:14.510Z
+Stopped at: 22-12 done (12 of 13), photo viewer fixed (24f206c). Next: /gsd-code-review 22 in a fresh session, then /gsd-execute-phase 22 for 22-13
 Resume file: .planning/phases/22-region-page-refinements/22-13-PLAN.md
 
 ## Operator Next Steps

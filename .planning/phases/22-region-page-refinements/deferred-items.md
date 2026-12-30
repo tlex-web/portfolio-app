@@ -21,7 +21,7 @@
   **Reach:** live since Phase 18, on Zermatt's sequence only. The contact sheet and the other two regions fit at 320 px.
   **Found in:** 22-07 Task 2, outside its files. The switch's row at 320 px names this one exception and fails on any other. The likely fix is to let a part wrap when it is wider than the line; check the region baselines with it.
 - The photo viewer also scrolls sideways in a window of 320 px
-  status: open, not decided by Tim
+  status: fixed in 24f206c (Tim, 2026-12-30: "yes, fix the photo viewer too"); 100 B of client JS; ExifStrip.tsx is a client file beyond the four the phase had named
   **What:** on the photo page the same camera name is 40 px too wide at 320 px (matterhorn-wrapped-in-cloud). On three more Zermatt photos the date in the strip (" · 6 September 2021, 10:48") runs 7 px over.
   **Reach:** live since Phase 10. At 360 px only the camera name still leaves the usable width, by 10 px of scrollbar gutter.
   **Why not fixed with the caption:** the strip (ExifStrip) is part of the client bundle and not among the client files this phase may change. The likely fix is a few bytes in ExifStrip.
