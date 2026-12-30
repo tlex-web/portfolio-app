@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import sharp from 'sharp';
 import { site } from '@/data/site';
 import {
   photoBack,
@@ -11,6 +12,7 @@ import {
   regionLoop,
   regionOfPhoto,
   regionPhotoViews,
+  regionPlateSheet,
   regions,
   regionTitle,
 } from '@/lib/regions';
@@ -181,6 +183,13 @@ import {
  * 1440 x 800, with each photo centred in turn, exactly one spot of the small
  * map above the rail is lit, it is the one that holds the photo named by
  * data-rail-current, and the rail's current tick carries that photo's altitude.
+ * At 640 px of window height Zermatt's plate still shows and the ticks stay
+ * 24 px apart; at 639 it is gone and the rail has the column. The column keeps
+ * 20 px from a focused figure's ring at 1440, 1366, 1024 and 768. The fade is
+ * opacity over 0.25 s, 0 s under reduced motion; the lit mark lies on top of a
+ * neighbour under 2 px away. With the contour file aborted the plate is a plain
+ * square that still lights photo 2. Without JavaScript photo 1 is lit, and at
+ * 375 the plate has no box.
  */
 
 /*
@@ -2467,6 +2476,204 @@ test.describe('Region mini plate (22-04; REGION-08, D-04 to D-09)', () => {
         expect(litFor[4]).toEqual([5, 6]);
         expect(litFor[5]).toEqual([5, 6]);
       }
+    });
+  }
+
+  /** The rail column in Zermatt at 1440 px: the boxes of its parts, viewport px. */
+  async function railParts(page: Page, height: number) {
+    await page.setViewportSize({ width: 1440, height });
+    await page.goto('/photos/regions/zermatt');
+    await centreFigure(page, 2);
+    await expect(page.locator(RAIL)).toHaveAttribute('data-rail-current', '2');
+    const plate = await page.locator(MINI).boundingBox();
+    return page.locator(RAIL).evaluate((rail, plate) => {
+      const top = (e: Element) => e.getBoundingClientRect().top;
+      const centres = [...rail.querySelectorAll('[data-rail-tick]')].map((e) => {
+        const r = e.getBoundingClientRect();
+        return (r.top + r.bottom) / 2;
+      });
+      return {
+        plate,
+        railTop: top(rail),
+        headTop: top(rail.querySelector('[data-rail-head]')!),
+        columnWidth: rail.parentElement!.getBoundingClientRect().width,
+        // Photo 1 is the lowest tick, so each step up is one spacing.
+        spacings: centres.slice(1).map((y, i) => centres[i] - y),
+      };
+    }, plate);
+  }
+
+  test('Zermatt at 1440 x 640: the plate shows on top of the rail and the ticks stay at least 24 px apart (D-04, D-08)', async ({
+    page,
+  }) => {
+    const g = await railParts(page, 640);
+    expect(g.plate).not.toBeNull();
+    expect(g.plate!.width).toBeCloseTo(160, 1);
+    expect(g.plate!.height).toBeCloseTo(160, 1);
+    expect(g.plate!.y - g.railTop, 'the plate is the first thing in the sticky box').toBeCloseTo(
+      0,
+      1
+    );
+    expect(g.headTop - g.railTop, 'the head label follows 24 px under it').toBeCloseTo(184, 1);
+    expect(g.spacings).toHaveLength(regionPhotoViews('zermatt').length - 1);
+    for (const s of g.spacings) expect(s).toBeGreaterThanOrEqual(24);
+  });
+
+  test('Zermatt at 1440 x 639: the plate is gone and the head label sits at the top of the column (D-08)', async ({
+    page,
+  }) => {
+    const g = await railParts(page, 639);
+    expect(g.plate).toBeNull();
+    expect(g.headTop - g.railTop).toBeCloseTo(0, 1);
+    expect(g.columnWidth, 'the column keeps its width').toBeCloseTo(160, 1);
+    for (const s of g.spacings) expect(s).toBeGreaterThanOrEqual(24);
+  });
+
+  for (const [width, height] of [
+    [1440, 900],
+    [1366, 768],
+    [1024, 768],
+    [768, 1024],
+  ] as const) {
+    test(`Zermatt at ${width}: at least 20 px between every focused figure's ring and the column`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/photos/regions/zermatt');
+      const links = page.locator('section[data-region-sequence] li a[data-photo-id]');
+      await expect(links).toHaveCount(regionPhotoViews('zermatt').length);
+      const gaps: number[] = [];
+      for (const link of await links.all()) {
+        await link.focus();
+        await expect(link).toBeFocused();
+        const g = await link.evaluate((a) => {
+          const style = getComputedStyle(a);
+          const column = document.querySelector('[data-region-rail-column]')!;
+          return {
+            ring: parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset),
+            right: a.getBoundingClientRect().right,
+            column: column.getBoundingClientRect().left,
+          };
+        });
+        expect(g.ring, 'the global focus ring reaches 4 px out').toBe(4);
+        gaps.push(g.column - (g.right + 4));
+      }
+      // A figure that fills its column leaves exactly the 24 px gap less the ring.
+      for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(20 - 0.05);
+      expect(Math.min(...gaps), 'one figure fills the photo column').toBeLessThan(21);
+    });
+  }
+
+  test('the current mark fades by opacity over 0.25s, and switches at once under reduced motion (D-07)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await page.goto('/photos/regions/zermatt');
+    const timings = () =>
+      page.locator(`${MINI} [data-mini-current]`).evaluateAll((marks) => [
+        ...new Set(
+          marks.map((m) => {
+            const s = getComputedStyle(m);
+            return `${s.transitionProperty} ${s.transitionDuration}`;
+          })
+        ),
+      ]);
+    expect(await timings()).toEqual(['opacity 0.25s']);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await timings()).toEqual(['none 0s']);
+    await centreFigure(page, 2);
+    await expect(page.locator(RAIL)).toHaveAttribute('data-rail-current', '2');
+    expect(await expectLit(page, 2)).toEqual([2]);
+  });
+
+  test('Saalfelden: where two spots nearly overlap, the lit mark lies on top of the resting one (REGION-08 adjacency)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await page.goto('/photos/regions/saalfelden');
+    const spots = page.locator(`${MINI} [data-mini-spot]`);
+    await expect(spots).toHaveCount(2);
+    // The rail takes no pointer events, so hit testing sees the plate only with them on.
+    await page.addStyleTag({ content: '[data-region-rail]{pointer-events:auto}' });
+    for (const n of [1, 2]) {
+      await centreFigure(page, n);
+      await expectLit(page, n);
+      const seen = await spots.evaluateAll((els) => {
+        const at = els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.left, y: r.top };
+        });
+        return {
+          apart: Math.hypot(at[0].x - at[1].x, at[0].y - at[1].y),
+          // At each spot's centre: the topmost thing a visitor sees, transparent marks left out.
+          top: at.map(({ x, y }) => {
+            const visible = document
+              .elementsFromPoint(x, y)
+              .find((e) => getComputedStyle(e.closest('[data-mini-current]') ?? e).opacity !== '0');
+            const current = visible?.closest('[data-mini-current]');
+            return current?.closest('[data-mini-spot]')?.getAttribute('data-mini-spot') ?? null;
+          }),
+        };
+      });
+      expect(seen.apart, 'the two spots nearly overlap').toBeLessThan(5);
+      expect(seen.top, `photo ${n}: its mark is on top at both spots`).toEqual([
+        String(n),
+        String(n),
+      ]);
+    }
+  });
+
+  test('Zermatt with its contour file aborted: a plain square that still lights photo 2 (UI E2 error)', async ({
+    page,
+  }) => {
+    const contours = regionPlateSheet('zermatt').contours.assets.contours.hero;
+    expect(contours).toContain('contours-hero');
+    /** How much the plate's top-left corner varies, where Zermatt has no spot (0 = one colour). */
+    const variation = async () => {
+      const box = (await page.locator(MINI).boundingBox())!;
+      const png = await page.screenshot({
+        clip: { x: box.x + 8, y: box.y + 8, width: 80, height: 24 },
+      });
+      const { channels } = await sharp(png).removeAlpha().stats();
+      return Math.max(...channels.map((c) => c.max - c.min));
+    };
+    let aborted = 0;
+    await page.route(`**${contours}`, (route) => {
+      aborted += 1;
+      return route.abort();
+    });
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await page.goto('/photos/regions/zermatt');
+    await centreFigure(page, 2);
+    await expect(page.locator(RAIL)).toHaveAttribute('data-rail-current', '2');
+    expect(await expectLit(page, 2)).toEqual([2]);
+    await expect.poll(() => aborted).toBeGreaterThan(0);
+    expect(await variation(), 'no contour line').toBe(0);
+
+    // The control: the same corner holds contour lines once the file loads.
+    await page.unroute(`**${contours}`);
+    await page.reload();
+    await centreFigure(page, 2);
+    await expect.poll(variation).toBeGreaterThan(0);
+  });
+
+  test('Zermatt at 375: the plate has no box', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/photos/regions/zermatt');
+    await expect(page.locator(MINI)).toHaveCount(1);
+    expect(await page.locator(MINI).boundingBox()).toBeNull();
+  });
+});
+
+test.describe('Region mini plate without JavaScript (22-04; REGION-08)', () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const r of regions) {
+    test(`/photos/regions/${r.id}: exactly the first photo's spot is lit`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 800 });
+      await page.goto(`/photos/regions/${r.id}`);
+      await expect(page.locator(MINI)).toBeVisible();
+      expect(await expectLit(page, 1)).toContain(1);
     });
   }
 });

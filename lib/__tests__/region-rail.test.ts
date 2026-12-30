@@ -14,9 +14,20 @@
  * last photo N; in the gap between figures k and k + 1 the mark stays where it
  * was when that is k or k + 1 (the side the visitor came from), else, after a
  * jump straight into the gap, it moves to k.
+ *
+ * miniPlateMinRem (22-04; REGION-08, D-08; 22-UI-SPEC Contract 2 "Low windows")
+ * is the window height from which the mini plate stands above the rail. The
+ * rows compute the tick spacing with the UI-SPEC's own numbers: with the plate
+ * the ticks have the window height less 352 px, and stay at least 24 px apart.
  */
 import { formatMetres } from '@/lib/photo-format';
-import { RAIL_MAX_PHOTOS, railCurrent, railHead, railTicks } from '@/lib/photos/region-rail';
+import {
+  RAIL_MAX_PHOTOS,
+  miniPlateMinRem,
+  railCurrent,
+  railHead,
+  railTicks,
+} from '@/lib/photos/region-rail';
 import { regionIds, regionPhotoViews } from '@/lib/regions';
 
 /** A placeholder view at `m` metres. */
@@ -134,4 +145,41 @@ describe('RAIL_MAX_PHOTOS', () => {
       expect(() => railTicks(regionPhotoViews(id))).not.toThrow();
     }
   );
+});
+
+describe('miniPlateMinRem (22-04; REGION-08, D-08)', () => {
+  /** What the plate, the head label and the insets take from the window height (22-UI-SPEC). */
+  const TAKEN_PX = 352;
+  /** The closest two ticks may come (22-UI-SPEC; UI E6). */
+  const MIN_TICK_PX = 24;
+  const spacing = (heightPx: number, n: number) => (heightPx - TAKEN_PX) / (n - 1);
+
+  it('is 40 rem (640 px) for 13 photos', () => {
+    expect(miniPlateMinRem(13)).toBe(40);
+    expect(spacing(640, 13)).toBe(MIN_TICK_PX);
+  });
+
+  it('is 45 rem (720 px) for 14 photos, whose ticks would crowd at 640 px', () => {
+    expect(miniPlateMinRem(14)).toBe(45);
+    expect(spacing(640, 14)).toBeLessThan(MIN_TICK_PX);
+  });
+
+  it('is 45 rem (720 px) for 16 photos', () => {
+    expect(miniPlateMinRem(16)).toBe(45);
+  });
+
+  it.each(Array.from({ length: 16 }, (_, i) => [i + 1] as const))(
+    '%i photos: at that height the ticks are at least 24 px apart',
+    (n) => {
+      const rem = miniPlateMinRem(n);
+      expect([40, 45]).toContain(rem);
+      // One photo has one tick, so there is no spacing to divide.
+      if (n > 1) expect(spacing(rem * 16, n)).toBeGreaterThanOrEqual(MIN_TICK_PX);
+    }
+  );
+
+  it.each([[0], [17], [1.5]])('throws a RangeError that names the count for %d photos', (n) => {
+    expect(() => miniPlateMinRem(n)).toThrow(RangeError);
+    expect(() => miniPlateMinRem(n)).toThrow(`${n} photos`);
+  });
 });
