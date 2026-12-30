@@ -292,7 +292,8 @@ test.describe('Audit: interactive states (D-21)', () => {
    * states that replace them: the Map view in 18-22 as 'Alps overview' (/photos, shown by its
    * region list), the Grid and Carousel views in 18-21 as 'Zermatt sequence' (the region page
    * with its middle figure centred) and 'lightbox end card' (the card after Zermatt's last
-   * photo).
+   * photo). 'Zermatt contact sheet' (22-08; REGION-09) is the same region page at ?layout=grid.
+   * A tile proves it, because the list of photos has the same name in both layouts.
    */
   type PhotoState = {
     /** The state's name in the test title and every finding. */
@@ -353,6 +354,11 @@ test.describe('Audit: interactive states (D-21)', () => {
       open: centreMiddleFigure,
       shown: (page) =>
         page.getByRole('list', { name: 'Zermatt photographs, lowest first', exact: true }),
+    },
+    {
+      label: 'Zermatt contact sheet',
+      path: '/photos/regions/zermatt?layout=grid',
+      shown: (page) => page.locator(`li[data-sheet-tile="${ZERMATT[0].slug}"]`),
     },
     {
       label: 'lightbox end card',

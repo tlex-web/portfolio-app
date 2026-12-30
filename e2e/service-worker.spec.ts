@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { projects } from '@/data/projects';
 import { site } from '@/data/site';
 import { terrain } from '@/data/generated/terrain';
+import { regionPhotoViews } from '@/lib/regions';
 
 /**
  * The real production service worker (EDGE-02, D-12; PITFALLS #17).
@@ -18,6 +19,9 @@ import { terrain } from '@/data/generated/terrain';
  * - D-12: offline, a page visited before comes from the cache; a page never
  *   visited gets the precached /offline, styled (Schibsted Grotesk loaded) and
  *   listing the saved pages.
+ * - The contact sheet of a region page (22-08; REGION-09, D-15) is a page of its own to the
+ *   worker, because it matches the full URL: an offline press on "Contact sheet" opens the
+ *   saved sheet, or /offline when only the plain page is saved, never one for the other.
  * - RSC payloads (`?_rsc=`) are never answered by the worker.
  * - C2 (D-12): install precaches the hero contour (EdgeArt's sheet on /offline),
  *   so the offline art never depends on a page having fetched it online.
@@ -163,6 +167,60 @@ test.describe('Production service worker (EDGE-02, D-12)', () => {
       saved.getByRole('link', { name: new RegExp(`^${roadmap.label}`) })
     ).toHaveAttribute('href', roadmap.href);
 
+    await context.setOffline(false);
+  });
+
+  test('offline: a press on Contact sheet opens the saved sheet, or /offline when only the plain page is saved @chromium-only @prod-only', async ({
+    page,
+    context,
+  }) => {
+    const plain = '/photos/regions/zermatt';
+    const sheet = `${plain}?layout=grid`;
+    const tiles = page.locator('li[data-sheet-tile]');
+
+    /**
+     * From the plain page, offline, one press on Contact sheet. The router's data request
+     * fails, so the browser loads the link's own URL and the worker answers it. The entries
+     * of the history are counted, because the press replaces the current one.
+     */
+    async function pressOffline() {
+      await page.goto(plain);
+      const choice = page
+        .getByRole('group', { name: 'Photograph layout', exact: true })
+        .getByRole('link', { name: 'Contact sheet', exact: true });
+      // A press before hydration would be a plain link, which adds an entry.
+      await expect
+        .poll(() =>
+          choice.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps')))
+        )
+        .toBe(true);
+      await expect(tiles).toHaveCount(0);
+      const entries = await page.evaluate(() => history.length);
+      await context.setOffline(true);
+      const [response] = await Promise.all([
+        page.waitForResponse((r) => r.request().isNavigationRequest() && r.url().endsWith(sheet)),
+        choice.click(),
+      ]);
+      expect(response.fromServiceWorker(), 'the worker answers the press').toBe(true);
+      await page.waitForLoadState();
+      await expect(page).toHaveURL(new RegExp(`${plain}\\?layout=grid$`));
+      expect(await page.evaluate(() => history.length), 'no new history entry').toBe(entries);
+    }
+
+    // Only the plain page is saved: the offline page, not the plain page under the sheet's URL.
+    await openControlled(page, plain);
+    await expect.poll(() => cachedTitle(page, plain)).not.toBeNull();
+    expect(await cachedTitle(page, sheet)).toBeNull();
+    await pressOffline();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(OFFLINE_H1);
+    await expect(tiles).toHaveCount(0);
+    await context.setOffline(false);
+
+    // The sheet was loaded as well: the same press shows it.
+    await openControlled(page, sheet);
+    await expect.poll(() => cachedTitle(page, sheet)).not.toBeNull();
+    await pressOffline();
+    await expect(tiles).toHaveCount(regionPhotoViews('zermatt').length);
     await context.setOffline(false);
   });
 
