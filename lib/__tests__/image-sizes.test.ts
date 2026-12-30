@@ -21,6 +21,10 @@
  * by the stage height times the ratio (120 px of nav and chrome on the page,
  * 56 px of chrome in the dialog, 70vh on the scroll tier). The strip below the
  * stage is ignored on purpose: an upper bound never under-fetches.
+ *
+ * The contact sheet's tiles (22-06; REGION-09, D-11) take tileSizes(): the
+ * content width less the column gaps, over two or three columns. The grid class
+ * in RegionSequence spells the same columns and gaps, and the scan pins them.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,10 +40,13 @@ import {
   WIDE_FROM_PX,
   RAIL_COLUMN_PX,
   RAIL_GAP_PX,
+  SHEET_COLUMNS,
+  SHEET_GAP_PX,
   STAGE_SCROLL_VH,
   figureSizes,
   headerSlotSizes,
   stageSizes,
+  tileSizes,
 } from '@/lib/photos/image-sizes';
 import {
   LB_CHROME_PX,
@@ -173,6 +180,31 @@ describe('headerSlotSizes(ar) (D-05, P3 default: 16:9 box, object-contain; 22-02
   });
 });
 
+describe('tileSizes() (22-06; D-11, 22-UI-SPEC Contract 3 "Tile")', () => {
+  it('spells the five terms of the UI-SPEC, from 347px down to half of a phone', () => {
+    expect(tileSizes()).toBe(
+      '(min-width: 1216px) 347px, ' +
+        '(min-width: 1024px) calc((100vw - 112px) / 3), ' +
+        '(min-width: 768px) calc((100vw - 96px) / 3), ' +
+        '(min-width: 640px) calc((100vw - 64px) / 2), ' +
+        'calc((100vw - 48px) / 2)'
+    );
+  });
+
+  it('derives every number from the gutters, the columns and the gaps', () => {
+    const { base, md } = SHEET_COLUMNS;
+    const wide = (CONTENT_MAX_PX - (md - 1) * SHEET_GAP_PX.md) / md;
+    const inset = (gutter: number, columns: number, gap: number) =>
+      `calc((100vw - ${2 * gutter + (columns - 1) * gap}px) / ${columns})`;
+    const s = tileSizes();
+    expect(s).toContain(`(min-width: ${WIDE_FROM_PX}px) ${Math.ceil(wide)}px, `);
+    expect(s).toContain(inset(GUTTER_PX.lg, md, SHEET_GAP_PX.md));
+    expect(s).toContain(inset(GUTTER_PX.sm, md, SHEET_GAP_PX.md));
+    expect(s).toContain(inset(GUTTER_PX.sm, base, SHEET_GAP_PX.base));
+    expect(s.endsWith(`, ${inset(GUTTER_PX.base, base, SHEET_GAP_PX.base)}`)).toBe(true);
+  });
+});
+
 describe('stageSizes(ar, variant) (13 #34, stage half; 18-19)', () => {
   it('spells the gutter, key and scroll tiers for a 3:2 photo on the page', () => {
     expect(stageSizes(1.5, 'page')).toBe(
@@ -242,6 +274,19 @@ describe('CSS parity with the layout constants (source scan)', () => {
     expect(Number(grid![1])).toBe(RAIL_COLUMN_PX / REM);
     // gap-6 is 24 px on Tailwind's 4 px base.
     expect(src).toContain(` md:gap-${RAIL_GAP_PX / 4}"`);
+  });
+
+  it("RegionSequence's sheet grid spells SHEET_COLUMNS and SHEET_GAP_PX, and PhotoTile takes tileSizes", () => {
+    const src = read('components/photos/region/RegionSequence.tsx');
+    const grid = /'([^']*\bgrid-cols-(\d+) [^']*\bmd:grid-cols-(\d+) [^']*)'/.exec(src);
+    expect(grid).not.toBeNull();
+    expect([Number(grid![2]), Number(grid![3])]).toEqual([SHEET_COLUMNS.base, SHEET_COLUMNS.md]);
+    // The column gaps on Tailwind's 4 px base; the row gaps are no part of a width.
+    const classes = grid![1].split(' ');
+    expect(classes).toContain(`gap-x-${SHEET_GAP_PX.base / 4}`);
+    expect(classes).toContain(`md:gap-x-${SHEET_GAP_PX.md / 4}`);
+    expect(classes).toContain('items-start');
+    expect(read('components/photos/region/PhotoTile.tsx')).toContain('tileSizes()');
   });
 
   it("HeaderSlot's width class spells the 24rem floor and the 17rem reserve, and its image takes headerSlotSizes", () => {
