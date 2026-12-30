@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 22
 current_phase_name: Region Page Refinements
 status: executing
-stopped_at: Completed 22-09-PLAN.md; next the camera name fix (Tim, 2026-12-30), then 22-10 (filters)
-last_updated: "2026-12-30T18:49:52.223Z"
+stopped_at: Completed 22-10-PLAN.md; next 22-11 (the filter row in a real browser)
+last_updated: "2026-12-30T19:19:01.089Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 22 execution started
-state_head: c435e68577842278ec0d6163b1e8f1a21683ccb8
+state_head: 46af8559a5e97de65282031ac966a509702167da
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 37
-  completed_plans: 33
-  percent: 45
+  completed_plans: 34
+  percent: 46
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-28)
 ## Current Position
 
 Phase: 22 (Region Page Refinements) — EXECUTING
-Plan: 10 of 13
+Plan: 11 of 13
 Status: In progress
 Last activity: 2026-12-30 — Phase 22 execution started
 
-Progress: [█████░░░░░] 45%
+Progress: [█████░░░░░] 46%
 
 ## Performance Metrics
 
@@ -78,6 +78,7 @@ Progress: [█████░░░░░] 45%
 | Phase 22 P07 | 22 min | 3 tasks | 9 files |
 | Phase 22 P08 | 20 min | 3 tasks | 8 files |
 | Phase 22 P09 | 18 min with the wait for Tim | 3 tasks | 5 files |
+| Phase 22 P10 | 21 min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -162,6 +163,7 @@ Recent decisions affecting current work:
 - [Phase 22]: 22-08: the lightbox, the focus return, the audits and the offline cache treat the contact sheet and the mini plate like the rest of the site (Chromium; 534 browser tests), with one new smoke test on every push and no defect found
 - [Phase 22]: 22-09: baseline set 3 (contact sheet, 3 new and 2 changed PNGs) is committed by Tim as 08a8d06 and proven by full-suite run 52815967056 (part=visual, 152 passed); 76 baselines per scheme
 - [Phase 22]: Tim, 2026-12-30: "yes accept the announcement and fix the camera name": Next's extra route announcement is a known limit (WINDOWS.md entry 9 waived), and the camera name in the sequence may wrap below 360 px
+- [Phase 22]: 22-10: year and season filters exist for a contact sheet of at least 8 photos where at least two values have 2 or more photos each; no live page shows them and the HTML of 8 region URLs is byte-identical; client JS unchanged at 1,841,867 B
 
 ### Pending Todos
 
@@ -239,8 +241,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-30T18:49:51.702Z
-Stopped at: Completed 22-09-PLAN.md; next the camera name fix (Tim, 2026-12-30), then 22-10 (filters)
+Last session: 2026-12-30T19:19:00.360Z
+Stopped at: Completed 22-10-PLAN.md; next 22-11 (the filter row in a real browser)
 Resume file: None
 
 ## Operator Next Steps
