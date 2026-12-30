@@ -5,7 +5,7 @@ milestone_name: Survey Refinements
 current_phase: 22
 current_phase_name: Region Page Refinements
 status: executing
-stopped_at: "22-12 done (12 of 13), photo viewer fixed (24f206c). Next: /gsd-code-review 22 in a fresh session, then /gsd-execute-phase 22 for 22-13"
+stopped_at: "22-12 done (12 of 13), code review done, WR-01 (8cdc67c) and WR-02 (5573f8a) fixed. Next: /gsd-execute-phase 22 for 22-13"
 last_updated: "2026-12-30T20:34:15.080Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 22 execution started
@@ -247,7 +247,7 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 ## Session Continuity
 
 Last session: 2026-12-30T20:34:14.510Z
-Stopped at: 22-12 done (12 of 13), photo viewer fixed (24f206c). Next: /gsd-code-review 22 in a fresh session, then /gsd-execute-phase 22 for 22-13
+Stopped at: 22-12 done (12 of 13), code review done, WR-01 (8cdc67c) and WR-02 (5573f8a) fixed. Next: /gsd-execute-phase 22 for 22-13
 Resume file: .planning/phases/22-region-page-refinements/22-13-PLAN.md
 
 ## Operator Next Steps
