@@ -214,6 +214,11 @@ import {
  * one status element that stays mounted: its visible text never changes, its ending for
  * screen readers changes once per switch, and no other live region of the page speaks.
  * Ortler and Saalfelden keep the heading row without a switch and a live region.
+ * While the server's answer is held back, the old layout stays whole and usable; when
+ * the data request fails, the browser loads the link's own URL once. Without JavaScript
+ * the two links load the two pages. Tab goes Sequence, Contact sheet, Skip to next
+ * region, first photo. Back after two switches leaves the region page, and the next
+ * region opens as a sequence.
  */
 
 /*
@@ -3235,6 +3240,146 @@ test.describe('Region layout switch (22-07; REGION-09, D-13, D-15)', () => {
       await expect(row.locator(':scope > a')).toHaveText('Skip to next region');
     });
   }
+
+  /** The router's data requests carry `_rsc`; a document request never does. */
+  const isDataRequest = (url: URL) =>
+    url.pathname === LAYOUTS.Sequence.path && url.searchParams.has('_rsc');
+
+  test("while the server's answer is held back, the sequence stays on screen and usable, then the sheet replaces it at once", async ({
+    page,
+  }) => {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held = 0;
+    await gotoSwitch(page);
+    const before = await placeOf(page);
+    const { count } = await waitForViewTransitionsSettled(page);
+    await page.route(isDataRequest, async (route) => {
+      const response = await route.fetch();
+      held += 1;
+      await released;
+      await route.fulfill({ response });
+    });
+
+    await layoutChoice(page, 'Contact sheet').press('Enter');
+    await expect.poll(() => held, { message: 'the answer is held back' }).toBe(1);
+    await nextFrames(page, 2);
+    await expectLayout(page, 'Sequence');
+    const figureLink = page.locator(`${FIGURES} [data-photo-id]`).first();
+    await figureLink.focus();
+    await expect(figureLink).toBeFocused();
+    await layoutChoice(page, 'Contact sheet').focus();
+
+    release();
+    await expectLayout(page, 'Contact sheet');
+    await expect(layoutChoice(page, 'Contact sheet')).toBeFocused();
+    expect(await placeOf(page)).toEqual(before);
+    expect((await waitForViewTransitionsSettled(page)).count).toBe(count);
+  });
+
+  test("when the data request fails, the browser loads the link's own URL once, as the same history entry", async ({
+    page,
+  }) => {
+    await gotoSwitch(page);
+    const { entries } = await placeOf(page);
+    let aborted = 0;
+    await page.route(isDataRequest, (route) => {
+      aborted += 1;
+      return route.abort();
+    });
+    const documents: string[] = [];
+    page.on('request', (request) => {
+      if (request.resourceType() === 'document') {
+        const url = new URL(request.url());
+        documents.push(url.pathname + url.search);
+      }
+    });
+
+    await setMark(page);
+    await layoutChoice(page, 'Contact sheet').press('Enter');
+    await expectLayout(page, 'Contact sheet');
+    expect(await readMark(page), 'a document load, not a soft navigation').toBeUndefined();
+    expect(aborted).toBeGreaterThan(0);
+    expect(documents).toEqual([LAYOUTS['Contact sheet'].path]);
+    expect((await placeOf(page)).entries).toBe(entries);
+  });
+
+  // @needs-tab-to-links: WebKit off Linux skips links on Tab (Safari's default).
+  test('Tab goes Sequence, Contact sheet, Skip to next region, first tile @needs-tab-to-links', async ({
+    page,
+  }) => {
+    await page.goto(LAYOUTS['Contact sheet'].path);
+    await expectLayout(page, 'Contact sheet');
+    // The last link before the switch in the document, wherever that is.
+    const previous = await page.evaluateHandle(() => {
+      const group = document.querySelector('[role="group"][aria-label="Photograph layout"]')!;
+      return [...document.querySelectorAll<HTMLElement>('a[href]:not([tabindex="-1"])')]
+        .filter((a) => group.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_PRECEDING)
+        .at(-1)!;
+    });
+    await previous.evaluate((a) => a.focus());
+    for (const target of [
+      layoutChoice(page, 'Sequence'),
+      layoutChoice(page, 'Contact sheet'),
+      page.getByRole('link', { name: 'Skip to next region', exact: true }),
+      page.locator(`${TILES} [data-photo-id]`).first(),
+    ]) {
+      await page.keyboard.press('Tab');
+      await expect(target).toBeFocused();
+    }
+  });
+
+  test('after switching to the sheet and back, browser Back leaves the region page', async ({
+    page,
+  }) => {
+    await page.goto('/photos');
+    await gotoSwitch(page);
+    for (const name of ['Contact sheet', 'Sequence'] as const) {
+      await layoutChoice(page, name).press('Enter');
+      await expectLayout(page, name);
+    }
+    await page.goBack();
+    await expect(page).toHaveURL(/\/photos$/);
+    await expect(h1(page)).toHaveText('Photographs');
+  });
+
+  test('the next region, opened from a contact-sheet URL, shows its sequence under its plain URL', async ({
+    page,
+  }) => {
+    // From Saalfelden the next region is Zermatt, which has a sheet that could come up.
+    for (const [from, to] of [
+      ['zermatt', 'ortler'],
+      ['saalfelden', 'zermatt'],
+    ] as const) {
+      await page.goto(`/photos/regions/${from}?layout=grid`);
+      const sign = page
+        .locator('section#next-region')
+        .getByRole('link', { name: /, next region$/ });
+      await waitForHydration(sign);
+      await sign.click();
+      await expect(page).toHaveURL(new RegExp(`/photos/regions/${to}$`));
+      await expect(h1(page)).toHaveText(regionHeading(region(to)));
+      await expect(page.locator(FIGURES)).toHaveCount(regionPhotoViews(to).length);
+      await expect(page.locator(TILES)).toHaveCount(0);
+    }
+  });
+});
+
+test.describe('Region layout switch without JavaScript (22-07; REGION-09, D-13)', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('?layout=grid shows the tiles, Sequence loads the plain page and Contact sheet goes back', async ({
+    page,
+  }) => {
+    await page.goto(LAYOUTS['Contact sheet'].path);
+    await expectLayout(page, 'Contact sheet');
+    for (const name of ['Sequence', 'Contact sheet'] as const) {
+      await layoutChoice(page, name).click();
+      await expectLayout(page, name);
+    }
+  });
 });
 
 test.describe('Next-region chain (18-06; REGION-02, D-01, D-11)', () => {
