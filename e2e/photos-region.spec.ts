@@ -108,6 +108,9 @@ import {
  * title and description are there, the video is labelled and described by those
  * two elements and has no src, and the slot holds no button; at 320 and 375 px
  * the title takes at most two lines (UI E3 backstop).
+ * The first screen (22-02; VIDEO-04, D-01 to D-03): at 1440 x 800 on every
+ * region page the header's caption row, which holds the loop's button, ends at
+ * least 4 px above the window's bottom edge before any scroll.
  * The loop's gates and failures (19-06; VIDEO-01, D-07, UI E1/error, E2/error):
  * under reduced motion or Save-Data the poster and Play stand, the video has no
  * src and no MP4 is requested; a refused play() is silent and scrolling does not
@@ -965,6 +968,41 @@ test.describe('Region header slot on small screens (19-04; UI E3 backstop)', () 
       await expect(title).toHaveText(regionLoop('saalfelden')!.title);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       expectCaptionFits(await captionFit(page.locator('[data-header-caption]')));
+    });
+  }
+});
+
+/** The header slot as laid out now, in window coordinates. */
+async function headerSlotGeometry(page: Page) {
+  return page.evaluate(() => {
+    const rect = (selector: string) => {
+      const r = document.querySelector(selector)!.getBoundingClientRect();
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    };
+    return {
+      scrollY: window.scrollY,
+      windowHeight: window.innerHeight,
+      box: rect('[data-region-header-slot]'),
+      row: rect('[data-header-caption]'),
+    };
+  });
+}
+
+test.describe('Region header on the first screen (22-02; VIDEO-04, D-01 to D-03)', () => {
+  for (const r of regions) {
+    test(`/photos/regions/${r.id} at 1440 x 800: the picture and its caption row are complete before any scroll`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 800 });
+      await page.goto(`/photos/regions/${r.id}`);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      const g = await headerSlotGeometry(page);
+      expect(g.scrollY).toBe(0);
+      expect(g.row.bottom + 4, 'the caption row ends 4 px inside the window').toBeLessThanOrEqual(
+        g.windowHeight
+      );
+      expect(Math.abs(g.box.right - g.box.left - 825), 'box width').toBeLessThanOrEqual(1);
+      expect(Math.abs(g.box.bottom - g.box.top - 464), 'box height').toBeLessThanOrEqual(1);
     });
   }
 });

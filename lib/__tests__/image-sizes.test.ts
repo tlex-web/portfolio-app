@@ -7,9 +7,13 @@
  *
  * The header slot (D-05; P3 default: the cover pillarboxed in a 16:9 box)
  * contains the cover, so its `sizes` is the box width times the contain factor
- * min(1, 9/16 * ar). A source scan pins the CSS that spells the same values
- * (the figure's 16rem floor and 12rem chrome, the rail column's 6rem), so CSS
- * and TypeScript cannot drift (the lightbox-tiers precedent).
+ * min(1, 9/16 * ar). From 640 px the box is also capped by the window height, so
+ * the slot fits the first screen (22-02; VIDEO-04, D-01 to D-03): each of those
+ * terms sits in min() with the cap, 100vh less the nav and the 17rem reserve
+ * times the drawn ratio, never under the 24rem floor. A source scan pins the CSS
+ * that spells the same values (the figure's 16rem floor and 12rem chrome, the
+ * header slot's 24rem and 17rem, the rail column's 6rem), so CSS and TypeScript
+ * cannot drift (the lightbox-tiers precedent).
  *
  * The viewer stage (13 #34, stage half; 18-19) takes stageSizes(ar, variant):
  * the gutter, key and scroll tiers of lib/photos/lightbox-tiers.ts, each capped
@@ -25,6 +29,8 @@ import {
   FIGURE_CHROME_PX,
   FIGURE_MIN_PX,
   GUTTER_PX,
+  HEADER_SLOT_MIN_PX,
+  HEADER_SLOT_RESERVE_PX,
   NAV_PX,
   WIDE_FROM_PX,
   RAIL_COLUMN_PX,
@@ -50,6 +56,8 @@ describe('layout constants (18-UI-SPEC Contract 2 "Sequence")', () => {
     expect(NAV_PX).toBe(64);
     expect(FIGURE_CHROME_PX).toBe(192);
     expect(FIGURE_MIN_PX).toBe(256);
+    expect(HEADER_SLOT_RESERVE_PX).toBe(272);
+    expect(HEADER_SLOT_MIN_PX).toBe(384);
     expect(GUTTER_PX).toEqual({ base: 16, sm: 24, lg: 32 });
     expect(WIDE_FROM_PX).toBe(1216);
   });
@@ -109,24 +117,27 @@ describe('figureSizes(ar)', () => {
   });
 });
 
-describe('headerSlotSizes(ar) (D-05, P3 default: 16:9 box, object-contain)', () => {
-  it('applies the contain factor to every box width for a 3:2 cover', () => {
-    // min(1, 0.5625 * 1.5) = 0.84375; 1088 * 0.84375 = 918.
+describe('headerSlotSizes(ar) (D-05, P3 default: 16:9 box, object-contain; 22-02: capped by the window height)', () => {
+  it('applies the contain factor to every box width and to the floor for a 3:2 cover', () => {
+    // min(1, 0.5625 * 1.5) = 0.84375; 1088 * 0.84375 = 918; 384 * 0.84375 = 324.
+    const cap = 'max(324px, calc((100vh - 336px) * 1.5000))';
     expect(headerSlotSizes(1.5)).toBe(
-      '(min-width: 1216px) 918px, ' +
-        '(min-width: 1024px) calc((100vw - 64px) * 0.8438), ' +
-        '(min-width: 640px) calc((100vw - 48px) * 0.8438), ' +
+      `(min-width: 1216px) min(918px, ${cap}), ` +
+        `(min-width: 1024px) min(calc((100vw - 64px) * 0.8438), ${cap}), ` +
+        `(min-width: 640px) min(calc((100vw - 48px) * 0.8438), ${cap}), ` +
         'calc(100vw * 0.8438)'
     );
   });
 
   it('uses factor 1 for a 16:9 cover (it fills the box)', () => {
-    expect(headerSlotSizes(1.7778)).toBe(
-      '(min-width: 1216px) 1088px, ' +
-        '(min-width: 1024px) calc(100vw - 64px), ' +
-        '(min-width: 640px) calc(100vw - 48px), ' +
+    const cap = 'max(384px, calc((100vh - 336px) * 1.7778))';
+    expect(headerSlotSizes(16 / 9)).toBe(
+      `(min-width: 1216px) min(1088px, ${cap}), ` +
+        `(min-width: 1024px) min(calc(100vw - 64px), ${cap}), ` +
+        `(min-width: 640px) min(calc(100vw - 48px), ${cap}), ` +
         '100vw'
     );
+    expect(headerSlotSizes(1.7778)).toBe(headerSlotSizes(16 / 9));
   });
 
   it('uses factor 1 for a cover wider than 16:9 (letterboxed, full width)', () => {
@@ -134,19 +145,24 @@ describe('headerSlotSizes(ar) (D-05, P3 default: 16:9 box, object-contain)', () 
   });
 
   it('pillarboxes a 3:4 portrait cover (factor 0.4219, 459 px at full width)', () => {
+    const cap = 'max(162px, calc((100vh - 336px) * 0.7500))';
     expect(headerSlotSizes(0.75)).toBe(
-      '(min-width: 1216px) 459px, ' +
-        '(min-width: 1024px) calc((100vw - 64px) * 0.4219), ' +
-        '(min-width: 640px) calc((100vw - 48px) * 0.4219), ' +
+      `(min-width: 1216px) min(459px, ${cap}), ` +
+        `(min-width: 1024px) min(calc((100vw - 64px) * 0.4219), ${cap}), ` +
+        `(min-width: 640px) min(calc((100vw - 48px) * 0.4219), ${cap}), ` +
         'calc(100vw * 0.4219)'
     );
   });
 
-  it('derives the box widths from the constants', () => {
+  it('derives the box widths and the cap from the constants', () => {
     const s = headerSlotSizes(16 / 9);
-    expect(s).toContain(`(min-width: ${WIDE_FROM_PX}px) ${CONTENT_MAX_PX}px`);
-    expect(s).toContain(`calc(100vw - ${2 * GUTTER_PX.lg}px)`);
-    expect(s).toContain(`calc(100vw - ${2 * GUTTER_PX.sm}px)`);
+    expect(s).toContain(`(min-width: ${WIDE_FROM_PX}px) min(${CONTENT_MAX_PX}px, `);
+    expect(s).toContain(`min(calc(100vw - ${2 * GUTTER_PX.lg}px), `);
+    expect(s).toContain(`min(calc(100vw - ${2 * GUTTER_PX.sm}px), `);
+    const cap = `max(${HEADER_SLOT_MIN_PX}px, calc((100vh - ${NAV_PX + HEADER_SLOT_RESERVE_PX}px) * 1.7778))`;
+    // The three terms from 640 px carry the cap; the full-bleed one below never does (D-03).
+    expect(s.split(cap)).toHaveLength(4);
+    expect(s.endsWith(', 100vw')).toBe(true);
   });
 
   it('rejects a ratio that is not a positive finite number', () => {
@@ -227,8 +243,15 @@ describe('CSS parity with the layout constants (source scan)', () => {
     expect(src).toContain(` md:gap-${RAIL_GAP_PX / 4}"`);
   });
 
-  it("HeaderSlot's image takes headerSlotSizes", () => {
+  it("HeaderSlot's width class spells the 24rem floor and the 17rem reserve, and its image takes headerSlotSizes", () => {
     const src = read('components/photos/region/HeaderSlot.tsx');
+    const width =
+      /sm:w-\[min\(100%,max\((\d+)rem,calc\(\(100svh-var\(--nav-h\)-(\d+)rem\)\*16\/9\)\)\)\]/.exec(
+        src
+      );
+    expect(width).not.toBeNull();
+    expect(Number(width![1])).toBe(HEADER_SLOT_MIN_PX / REM);
+    expect(Number(width![2])).toBe(HEADER_SLOT_RESERVE_PX / REM);
     expect(src).toContain('sizes={headerSlotSizes(ar)}');
   });
 

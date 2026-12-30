@@ -3,13 +3,30 @@ import { headerSlotSizes } from '@/lib/photos/image-sizes';
 import { regionCover, regionLoop } from '@/lib/regions';
 
 /**
+ * The slot's wrapper (22-UI-SPEC Contract 1): from 640 px centred, 24rem floor,
+ * nav and 17rem reserve left free; image-sizes.test.ts pins both rem values.
+ */
+const SLOT_WIDTH =
+  'mt-6 sm:mx-auto sm:w-[min(100%,max(24rem,calc((100svh-var(--nav-h)-17rem)*16/9)))]';
+
+/**
  * The region page's header slot (18 D-05, 19 D-01, D-05; 18-UI-SPEC Contract 2
  * "Header slot", 19-UI-SPEC Contracts 2 and 3). A Server Component.
  *
  * The box is 16:9 on gallery-black, full-bleed below 640 px (negative margins
  * over the container's 16 px gutters; a block box with auto width takes them)
- * and the container's width above, with a fixed h-11 caption row under it. Both
- * kinds of header have the same two boxes, so the media never moves the page.
+ * and at most the container's width above, with a fixed h-11 caption row under
+ * it. Both kinds of header have the same two boxes, so the media never moves the
+ * page.
+ *
+ * From 640 px a low window makes the picture smaller, never cropped, so that it
+ * and its caption row are complete on the first screen (22-02; VIDEO-04;
+ * 22-UI-SPEC Contract 1). The width sits on the wrapper around both header
+ * kinds, so it holds on every region page (D-01), and the box and the row inside
+ * it always share one width, centred in the page column: the Pause button stays
+ * at the picture's corner (D-02). Below 640 px, and in a window tall enough for
+ * the full 1088 px box, nothing changes (D-03). The width is CSS alone, so the
+ * box has its final size before any image byte.
  *
  * A region with a drone loop (regionLoop, read from the registry, never an id
  * tested here) shows the flight: the loop's poster, its title and its
@@ -43,7 +60,7 @@ export default function HeaderSlot({ id }: { id: string }) {
     const { poster } = loop;
     const sizes = headerSlotSizes(loop.width / loop.height);
     return (
-      <div className="mt-6">
+      <div className={SLOT_WIDTH}>
         <DroneLoop
           src={loop.src}
           width={loop.width}
@@ -77,7 +94,7 @@ export default function HeaderSlot({ id }: { id: string }) {
   const ar = aspect.w / aspect.h;
 
   return (
-    <div className="mt-6">
+    <div className={SLOT_WIDTH}>
       <div data-region-header-slot="" className="relative -mx-4 aspect-video bg-gallery sm:mx-0">
         <picture className="absolute inset-0 block">
           <source type="image/avif" srcSet={stage.srcSetAvif} sizes={headerSlotSizes(ar)} />

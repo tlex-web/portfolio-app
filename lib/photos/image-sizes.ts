@@ -5,9 +5,10 @@
  * and its one import is lightbox-tiers.ts, itself import-free: every number in
  * a `sizes` string derives from the layout constants below or the lightbox
  * tiers, so a layout change moves the string, and lib/__tests__/image-sizes.test.ts
- * scans the components whose CSS spells the same values (the 16rem floor, the
- * 12rem chrome, the 6rem rail column, the stage's 70svh scroll cap), so CSS and
- * TypeScript cannot drift apart.
+ * scans the components whose CSS spells the same values (the figure's 16rem
+ * floor and 12rem chrome, the header slot's 24rem floor and 17rem reserve, the
+ * 6rem rail column, the stage's 70svh scroll cap), so CSS and TypeScript cannot
+ * drift apart.
  *
  * Each term is an upper bound of the rendered width, so the browser never
  * under-fetches: `vh` is the largest of the viewport units the CSS uses (`svh`),
@@ -23,6 +24,12 @@ import {
 
 /** The container's content width at its max: max-w-6xl (1152) minus the lg gutters (2 x 32). */
 export const CONTENT_MAX_PX = 1088;
+
+/** The header slot's reserve (17rem): band 181 px, mt-6 24, mt-2 8, caption row 44 and 15 px of air. */
+export const HEADER_SLOT_RESERVE_PX = 272;
+
+/** The header slot's width floor (24rem; the box is then 216 px high), for very low windows. */
+export const HEADER_SLOT_MIN_PX = 384;
 
 /** The container's inline padding per side: px-4, sm:px-6, lg:px-8. */
 export const GUTTER_PX = { base: 16, sm: 24, lg: 32 } as const;
@@ -94,11 +101,17 @@ const LG_PX = 1024;
  * The `sizes` of the region header slot's cover (D-05; 18-UI-SPEC Contract 2
  * "Header slot"; P3 default). The slot is a 16:9 box, full-bleed below 640 px
  * (100vw), the container's content width above (100vw - 48px from 640 px,
- * 100vw - 64px from 1024 px, 1088 px from 1216 px). The cover is contained in
- * it, never cropped, so its rendered width is the box width times
- * min(1, 9/16 * ar): a 16:9 or wider cover spans the box, a 3:2 one
- * pillarboxes slightly, a portrait one pillarboxes a lot. The px term is
- * rounded up and the factor printed to four decimals.
+ * 100vw - 64px from 1024 px, 1088 px from 1216 px). From 640 px the wrapper in
+ * HeaderSlot.tsx also caps the box by the window height, so picture and caption
+ * row fit the first screen (22-UI-SPEC Contract 1; VIDEO-04):
+ * `min(100%, max(24rem, calc((100svh - var(--nav-h) - 17rem) * 16 / 9)))`.
+ *
+ * The cover is contained in the box, never cropped, so its rendered width is the
+ * box width times min(1, 9/16 * ar): a 16:9 or wider cover spans the box, a 3:2
+ * one pillarboxes slightly, a portrait one pillarboxes a lot. The cap follows:
+ * the floor times that factor, and the capped height times the cover's own ratio
+ * (at most 16:9). The px terms are rounded up, the factor and the ratio printed
+ * to four decimals. `vh` against the CSS's `svh` keeps the term an upper bound.
  *
  * @throws RangeError for a ratio that is not a positive finite number.
  */
@@ -107,12 +120,15 @@ export function headerSlotSizes(ar: number): string {
   const factor = Math.min(1, ar / SLOT_RATIO);
   const full = factor >= 0.99995;
   const f = factor.toFixed(4);
+  const px = (boxWidth: number) => `${full ? boxWidth : Math.ceil(boxWidth * factor)}px`;
   const box = (inset: number) =>
     full ? `calc(100vw - ${inset}px)` : `calc((100vw - ${inset}px) * ${f})`;
+  const drawn = ratio(Math.min(ar, SLOT_RATIO));
+  const cap = `max(${px(HEADER_SLOT_MIN_PX)}, calc((100vh - ${NAV_PX + HEADER_SLOT_RESERVE_PX}px) * ${drawn}))`;
   return [
-    `(min-width: ${WIDE_FROM_PX}px) ${full ? CONTENT_MAX_PX : Math.ceil(CONTENT_MAX_PX * factor)}px`,
-    `(min-width: ${LG_PX}px) ${box(2 * GUTTER_PX.lg)}`,
-    `(min-width: ${SM_PX}px) ${box(2 * GUTTER_PX.sm)}`,
+    `(min-width: ${WIDE_FROM_PX}px) min(${px(CONTENT_MAX_PX)}, ${cap})`,
+    `(min-width: ${LG_PX}px) min(${box(2 * GUTTER_PX.lg)}, ${cap})`,
+    `(min-width: ${SM_PX}px) min(${box(2 * GUTTER_PX.sm)}, ${cap})`,
     full ? '100vw' : `calc(100vw * ${f})`,
   ].join(', ');
 }
