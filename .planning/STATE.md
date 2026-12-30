@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 22
 current_phase_name: Region Page Refinements
 status: executing
-stopped_at: Completed 22-11-PLAN.md; next 22-12 (Firefox and Linux WebKit)
-last_updated: "2026-12-30T19:43:15.186Z"
+stopped_at: Completed 22-12-PLAN.md; next /gsd-code-review 22, then 22-13
+last_updated: "2026-12-30T20:21:39.607Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 22 execution started
-state_head: 84d72cfbf139db40c982343444527cc71df99f67
+state_head: cc4a613a8e30a814232ef37bcaaa2eb6e8f0f3fd
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 37
-  completed_plans: 35
-  percent: 47
+  completed_plans: 36
+  percent: 49
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-28)
 ## Current Position
 
 Phase: 22 (Region Page Refinements) — EXECUTING
-Plan: 12 of 13
+Plan: 13 of 13
 Status: In progress
 Last activity: 2026-12-30 — Phase 22 execution started
 
-Progress: [█████░░░░░] 47%
+Progress: [█████░░░░░] 49%
 
 ## Performance Metrics
 
@@ -80,6 +80,7 @@ Progress: [█████░░░░░] 47%
 | Phase 22 P09 | 18 min with the wait for Tim | 3 tasks | 5 files |
 | Phase 22 P10 | 21 min | 3 tasks | 11 files |
 | Phase 22 P11 | 22 min | 3 tasks | 2 files |
+| Phase 22 P12 | 36 min, mostly CI | 2 tasks | 0 files |
 
 ## Accumulated Context
 
@@ -166,6 +167,7 @@ Recent decisions affecting current work:
 - [Phase 22]: Tim, 2026-12-30: "yes accept the announcement and fix the camera name": Next's extra route announcement is a known limit (WINDOWS.md entry 9 waived), and the camera name in the sequence may wrap below 360 px
 - [Phase 22]: 22-10: year and season filters exist for a contact sheet of at least 8 photos where at least two values have 2 or more photos each; no live page shows them and the HTML of 8 region URLs is byte-identical; client JS unchanged at 1,841,867 B
 - [Phase 22]: 22-11: the filter row works by keyboard, with axe and at 320 to 1440 px on nine made-up photos in a rewritten page answer (no fixture route), and 8 rows prove that no live region page shows a filter
+- [Phase 22]: 22-12: the engine run 52826949663 on 99493e8 is green in all three engines (chromium 915, firefox 815, webkit 813), with no finding; eight rows of the phase run in Chromium only
 
 ### Pending Todos
 
@@ -243,8 +245,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-30T19:43:14.594Z
-Stopped at: Completed 22-11-PLAN.md; next 22-12 (Firefox and Linux WebKit)
+Last session: 2026-12-30T20:21:39.035Z
+Stopped at: Completed 22-12-PLAN.md; next /gsd-code-review 22, then 22-13
 Resume file: None
 
 ## Operator Next Steps
