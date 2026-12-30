@@ -2,7 +2,7 @@
 
 **Audited:** 2026-12-31
 **Baseline:** 22-UI-SPEC.md (approved, defaults P1 to P7), with ui-ux-pro-max where the spec is silent
-**Screenshots:** captured (Playwright Chromium against the production server on :3222; 1440x900, 1440x800, 1024x768, 768x1024, 375x667, 320x568; kept outside the repository in `C:/Users/tim/.claude/jobs/3b1200d1/tmp/ui-review`)
+**Screenshots:** captured (Playwright Chromium against the production server on :3222; 1440x900, 1440x800, 1024x768, 768x1024, 375x667, 320x568; kept outside the repository)
 **Interaction captures:** off. Separately from that feature, scripted Playwright probes checked the switch by keyboard, tile hover and focus, lightbox open, step and close, low windows and browser text size.
 
 ---

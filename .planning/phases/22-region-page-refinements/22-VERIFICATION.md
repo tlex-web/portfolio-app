@@ -112,7 +112,7 @@ No gap was found. One item is left for a person: nobody has listened to the layo
 
 ## Goal Achievement
 
-The code was checked at HEAD `b6ca3d5`. `git diff dec7c41 HEAD` shows no difference outside `.planning`, so the closing run judged the same code. The browser probes of this report ran against the production build on `localhost:3222` in Edge (Playwright, scripts in `C:/Users/tim/.claude/jobs/3b1200d1/tmp/verify22`).
+The code was checked at HEAD `b6ca3d5`. `git diff dec7c41 HEAD` shows no difference outside `.planning`, so the closing run judged the same code. The browser probes of this report ran against the production build on `localhost:3222` in Edge (Playwright).
 
 ### Observable Truths
 
