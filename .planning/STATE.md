@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 22
 current_phase_name: Region Page Refinements
 status: executing
-stopped_at: "22-05 Task 2: Tim compares baseline set 2 and commits the PNGs (run 52796816140, pictures in %TEMP%/gsd-22-05)"
-last_updated: "2026-12-30T17:01:03.790Z"
+stopped_at: Completed 22-05-PLAN.md; next 22-06 (contact sheet)
+last_updated: "2026-12-30T17:17:15.970Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 22 execution started
-state_head: 932ba5c104e32bdf0d4254795e03f26e8e2d99c8
+state_head: d99423a1ae14a37e45e4442ec70c142a46443738
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 37
-  completed_plans: 28
-  percent: 38
+  completed_plans: 29
+  percent: 40
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-28)
 ## Current Position
 
 Phase: 22 (Region Page Refinements) — EXECUTING
-Plan: 5 of 13
+Plan: 6 of 13
 Status: In progress
 Last activity: 2026-12-30 — Phase 22 execution started
 
-Progress: [████░░░░░░] 38%
+Progress: [████░░░░░░] 40%
 
 ## Performance Metrics
 
@@ -73,6 +73,7 @@ Progress: [████░░░░░░] 38%
 | Phase 22 P02 | 13 min | 3 tasks | 7 files |
 | Phase 22 P03 | 27 min with the wait for Tim | 3 tasks | 10 files |
 | Phase 22 P04 | 18 min | 3 tasks | 10 files |
+| Phase 22 P05 | 25 min with the wait for Tim | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -150,6 +151,7 @@ Recent decisions affecting current work:
 - [Phase 22]: 22-02: the region header's picture is capped by the window height from 640 px (24rem floor, 17rem reserve) on the server-side wrapper, so it costs no client JS; at 1440 x 800 the caption row ends at y = 785 instead of 933 on all three regions
 - [Phase 22]: 22-03: baseline set 1 (header slot, 7 changed and 3 new PNGs) is committed by Tim as 41a6e9b and proven by full-suite run 52791210092 (part=visual, 146 passed); CI's client-JS figure equals the local one, 1,841,779 B
 - [Phase 22]: 22-04: a 160 px mini plate (server HTML, lit by CSS from `data-rail-current`) stands on the rail from 768 px of width and 40rem of window height (45rem for 14 to 16 photos); the rail column is 160 px; client JS 1,841,792 B (+13 B)
+- [Phase 22]: 22-05: baseline set 2 (mini plate, 4 changed PNGs) is committed by Tim as af68515 and proven by full-suite run 52799606384 (part=visual); CI's client-JS figure is 1,841,792 B
 
 ### Pending Todos
 
@@ -227,9 +229,9 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-30T17:01:03.119Z
-Stopped at: 22-05 Task 2: Tim compares baseline set 2 and commits the PNGs (run 52796816140, pictures in %TEMP%/gsd-22-05)
-Resume file: .planning/phases/22-region-page-refinements/22-05-PLAN.md
+Last session: 2026-12-30T17:17:15.272Z
+Stopped at: Completed 22-05-PLAN.md; next 22-06 (contact sheet)
+Resume file: None
 
 ## Operator Next Steps
 
