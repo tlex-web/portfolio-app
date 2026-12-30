@@ -1,197 +1,96 @@
 ---
 phase: 22-region-page-refinements
-reviewed: 2026-12-30T22:02:02Z
+reviewed: 2026-12-30T22:34:00Z
 depth: standard
-files_reviewed: 46
+files_reviewed: 15
 files_reviewed_list:
   - app/(site)/photos/regions/[region]/page.tsx
+  - app/globals.css
   - components/photos/ExifStrip.tsx
-  - components/photos/LightboxDialog.tsx
-  - components/photos/PhotoViewer.tsx
-  - components/photos/__tests__/lightbox-dialog.test.tsx
-  - components/photos/__tests__/sequence-figure.test.tsx
-  - components/photos/region/FigureTransition.tsx
-  - components/photos/region/HeaderSlot.tsx
-  - components/photos/region/LayoutSwitch.tsx
-  - components/photos/region/MiniPlate.tsx
-  - components/photos/region/PhotoTile.tsx
-  - components/photos/region/RegionRail.tsx
+  - components/photos/__tests__/plate-sheet.test.tsx
+  - components/photos/__tests__/strip.test.tsx
+  - components/photos/region/PlateKey.tsx
+  - components/photos/region/PlateSheet.tsx
   - components/photos/region/RegionSequence.tsx
-  - components/photos/region/SegmentLink.tsx
   - components/photos/region/SequenceFigure.tsx
-  - components/photos/region/SheetFilters.tsx
-  - components/photos/region/__tests__/HeaderSlot.test.tsx
-  - components/photos/region/__tests__/LayoutSwitch.test.tsx
-  - components/photos/region/__tests__/MiniPlate.test.tsx
-  - components/photos/region/__tests__/PhotoTile.test.tsx
-  - components/photos/region/__tests__/SequenceFigure.test.tsx
-  - components/photos/region/__tests__/SheetFilters.test.tsx
-  - e2e/audit.spec.ts
-  - e2e/helpers/region-injection.ts
-  - e2e/photos-filters.spec.ts
-  - e2e/photos-lightbox.spec.ts
+  - components/photos/region/__tests__/map-jumps.test.tsx
   - e2e/photos-region.spec.ts
   - e2e/photos-sweep.spec.ts
-  - e2e/service-worker.spec.ts
-  - e2e/visual/README.md
-  - e2e/visual/routes.spec.ts
-  - lib/__tests__/client-graph.test.ts
-  - lib/__tests__/image-sizes.test.ts
-  - lib/__tests__/proxy.test.ts
   - lib/__tests__/region-layout.test.ts
-  - lib/__tests__/region-rail.test.ts
-  - lib/__tests__/regions.test.ts
-  - lib/__tests__/saved-pages.test.ts
-  - lib/__tests__/view-transition-names.test.tsx
-  - lib/photos/image-sizes.ts
   - lib/photos/region-layout.ts
-  - lib/photos/region-rail.ts
   - lib/regions.ts
-  - lib/view-transition-names.ts
-  - scripts/ci/client-js-budget.json
-  - scripts/guards/smoke-tests.json
 findings:
   critical: 0
-  warning: 2
-  info: 2
-  total: 4
+  warning: 0
+  info: 1
+  total: 1
   necessity: 0
 status: issues_found
 ---
 
-# Phase 22: Code Review Report
+# Phase 22: Code Review Report (second pass)
 
-**Reviewed:** 2026-12-30T22:02:02Z
+**Reviewed:** 2026-12-30T22:34:00Z
 **Depth:** standard
-**Files Reviewed:** 46, for what `git diff 231d9fc HEAD` changes (HEAD is `2cd263d`)
+**Files Reviewed:** 15, for what 8cdc67c and 5573f8a change since `d935239` (HEAD is `c691cc0`)
 **Status:** issues_found
 
 ## Summary
 
-No blocker. One finding shows on real pages as soon as this phase is merged (neither commit is on `main` yet): the two fixes for the 320 px overflow (6d8cbfd, 24f206c) stop the sideways scroll, but below 375 px they also break dates and lens names that fit on a line of their own (WR-01). The other three only show once a region is large enough for the year and season filters, which no live region is. They should be settled before that happens.
+No blocker and no warning. Both fixes do what they claim: WR-01 and WR-02 of the first pass (`22-REVIEW.pass-1.md`) are closed. One info finding is new. It is a side effect of the WR-01 fix that no photo of today reaches (IN-03).
 
-**What was run.** The 27 Jest suites for the changed code pass (804 tests), and `tsc --noEmit` reports nothing. ESLint on the changed source and on the region, filter and lightbox specs gives one warning, the known one in `LightboxDialog.tsx:283` (`deferred-items.md`). The findings were checked with throwaway Jest and browser scripts outside the repository, since removed. No server was started and no build made, so the e2e specs were read, not run.
+IN-01 and IN-02 of the first pass stay open on Tim's word (`deferred-items.md`) and are not counted here.
 
-**Deferred items.** The three entries marked fixed hold for what they claim. WR-01 is a side effect of two of those fixes, not a claim that the overflow is back.
+**WR-01, measured in a browser.** The production build already in `.next` was served on a spare port. All 11 photo pages and the three region pages were read in Chromium at every width from 320 to 380 px. No page scrolled sideways and no line of the date, EXIF or position lists started with a separator. In the lines printed at 320, 360 and 374 px, every date was whole and only `Samsung Galaxy S23 Ultra Rear Wide Camera` broke inside. At 375 px the date breaks before the last word of the place, as the first pass recorded for the markup before the phase.
 
-**Traced without a finding:** the query whitelist and the links built from it (nothing typed reaches a link), focus return by slug, the transition type and its `share` map, the generated mini plate stylesheet, the `sizes` strings against the CSS, the service worker and saved-pages handling of `?layout=grid`, the name registry test, the client-JS budget line and the pinned smoke test title. The necessity rubric was read; no finding of that kind could be proven.
+**WR-02, followed in a browser.** On Zermatt's contact sheet, with the link that a hidden photo gets put on a key row, Enter and a click both landed 16 px under the nav, at 390 and 1440 px, with the script chunks loaded and blocked. The next Tab reached the photo's link, and Back returned to the filtered URL. No live region has a filter, so the link itself was injected. That the page prints it is proven in Jest only (`map-jumps.test.tsx`).
 
-## Warnings
+**Also run.** The seven related Jest suites pass (314 tests), `tsc --noEmit` reports nothing, and ESLint gives only the known warning in `LightboxDialog.tsx:283`.
 
-### WR-01: Below 375 px, dates and lens names break inside although they fit on their own line
+**Not run.** The e2e specs were read, not run. Nothing was checked in Firefox or WebKit.
 
-**Classification:** WARNING
-**File:** `components/photos/ExifStrip.tsx:79-80`, `components/photos/ExifStrip.tsx:150-153`; also `components/photos/region/SequenceFigure.tsx:154`, which uses `EXIF_LINES`
-**Issue:** Below 375 px, `whitespace-normal` applies to the whole ` · {date}` tail and to every camera and lens value. The comment at lines 41-43 gives as the reason that these values "are wider than the column". That is true of one value only: `Samsung Galaxy S23 Ultra Rear Wide Camera` (344 px). A date is at most about 210 px and the column at 320 px is 288 px. What was too wide was the last word of the place glued to the date (`Switzerland · 6 September 2021, 10:48`).
-
-The result on the site's real photo pages with this branch, for windows of 320 and 360 px:
-
-| Line | Before the phase | Now |
-|---|---|---|
-| matterhorn-from-zermatt, 360 px | `Zermatt,` / `Switzerland · 6 September 2021, 10:48` | `Zermatt, Switzerland · 6 September` / `2021, 10:48` |
-| matterhorn-glacier-trail, 360 px | `Matterhorn Glacier Trail,` / `Zermatt · 7 September 2021, 10:58` | `Matterhorn Glacier Trail, Zermatt · 7` / `September 2021, 10:58` |
-| matterhorn-glacier-trail, 320 px | `Matterhorn Glacier Trail,` / `Zermatt · 7 September 2021, 10:58` | `Matterhorn Glacier Trail, Zermatt` / `· 7 September 2021, 10:58` |
-| Canon lens, 360 px | `Canon EOS 6D Mark II ·` / `EF24-105mm f/4L IS II USM` | `Canon EOS 6D Mark II · EF24-105mm f/4L` / `IS II USM` |
-
-At 360 px the date is split on 10 of the 11 photo pages (all but the film scan), and none of those date lines overflowed there before. The third row also starts a line with a separator, which the same comment rules out. 10-UI-SPEC sets the rule: a line's parts are `whitespace-nowrap` spans joined at ` · `.
-
-No test notices. `strip.test.tsx:117-122` ("the date in one nowrap tail") only looks for the class `whitespace-nowrap`, which is still there beside the override. The sequence row in `photos-region.spec.ts` protects exposure values only.
-
-**Confirmed by:** executed. The place and date of all 11 photos, and the three camera and lens pairs, were laid out in a blank Edge page at the column widths of 320 and 360 px windows. The font was a monospace with JetBrains Mono's advance (0.6 em, 8.4 px at 14 px), so the breaks are the same, but the page itself was not loaded.
-
-**Fix:** let the line break at the separator and keep the date whole. This removes the overflow too, and from 375 px the outer span is `nowrap` as before, so no baseline should change:
-
-```tsx
-<span data-strip-date="" className="whitespace-nowrap max-[375px]:whitespace-normal">
-  <span className="whitespace-nowrap">{' ·'}</span>{' '}
-  <span className="whitespace-nowrap">{strip.placeDate.date}</span>
-</span>
-```
-
-For the names, wrap only what is wider than the column. An inline block moves to the next line whole and breaks inside only when it has to:
-
-```ts
-export const EXIF_LINES =
-  'font-mono text-sm text-ink tabular-nums max-[375px]:[&>div:first-child_dd>span:first-child]:inline-block max-[375px]:[&>div:first-child_dd>span:first-child]:max-w-full max-[375px]:[&>div:first-child_dd>span:first-child]:align-top max-[375px]:[&>div:first-child_dd>span:first-child]:whitespace-normal';
-```
-
-In the same blank page, at 320 and 360 px, neither form overflowed. The dates stayed whole (tried with the places Zermatt and Matterhorn Glacier Trail) and only the S23 lens broke. Two things to watch:
-
-- The row "a camera line wraps inside the column on a narrow window" counts lines with `getClientRects()` on the span. An inline block has one rect, so the row must measure with a `Range` over the text.
-- The class string costs some client bytes. A selector in `app/globals.css` would cost none.
-
-Add a check that no date wraps at 320 and 360 px, and correct the comments at lines 41-43 and 73-78.
-
-### WR-02: In a filtered contact sheet, the map's badges and key rows lead nowhere for hidden photos
-
-**Classification:** WARNING
-**File:** `components/photos/region/RegionSequence.tsx:174-187`, `app/(site)/photos/regions/[region]/page.tsx:127-134`, `app/(site)/photos/regions/[region]/page.tsx:168-171`
-**Issue:** Not reachable on a live page today, because no region has filters. A filter leaves tiles out, and with them their `id="photo-{slug}"`. The page passes every pin to `PlateSheet` and `PlateKey` whatever the query says, so the links `#photo-{slug}` of the hidden photos stay without a target. A press changes the hash and nothing else: no scroll and no focus move. The key rows are the keyboard and screen-reader way to a photo, so this affects those visitors most.
-
-It contradicts D-14 ("The big map's badges and key rows jump to the tiles"), and neither the UI-SPEC nor `deferred-items.md` mentions the case.
-
-State and result, with the nine made-up photos of `region-injection.ts`:
-
-| Query | Key rows | Without a target |
-|---|---|---|
-| `?layout=grid` | 9 | 0 |
-| `?layout=grid&year=2021` | 9 | 5 |
-| `?layout=grid&year=2019&season=summer` | 9 | 9 |
-
-The tests cannot show it. `serveInjectedRegion` replaces only the photograph section, so the map beside the made-up tiles is Zermatt's real one, and no row follows a badge or key row there.
-
-**Confirmed by:** executed for the key rows (`PlateKey` with all pins beside `RegionPhotographs` in Jest, counting anchors without an element of that id). The badges are traced: `PlateSheet.tsx:125` builds the same link from the same pins.
-
-**Fix:** work out the state once in the page and give a hidden photo a link that clears the filter first. A shown photo keeps its plain anchor:
-
-```tsx
-// page.tsx: one state for the map and the photographs
-const state = regionLayoutView({
-  base: regionHref(region.id),
-  photos: regionPhotoTags(region.id),
-  params: await searchParams,
-});
-const jumpHref = (slug: string) =>
-  state.shown.includes(slug)
-    ? `#photo-${slug}`
-    : `${regionLayoutHref(state.sequenceHref, { layout: 'grid' })}#photo-${slug}`;
-```
-
-`PlateKey` and `PlateSheet` then take the href per pin. Marking those rows as unavailable would work as well. That is a design choice for Tim, so if the fix waits, record it in `deferred-items.md` with the other conditions for the first live filter.
+**Traced without a finding:** the map and the photographs get the same query, so their states cannot differ; the link of a hidden photo is built from checked values only; the functions passed as `jumpHref` stay between Server Components; `max-[375px]` and `width < 375px` switch at the same width. The necessity rubric was read; no finding of that kind could be proven.
 
 ## Info
 
-### IN-01: "Show all photographs" drops the keyboard focus to the body
+### IN-03: After a camera name of 33 characters or more, the separator would start the next line
 
-**Classification:** INFO, because no live page reaches it and 22-10-SUMMARY names it as an untested limit
-**File:** `components/photos/region/SheetFilters.tsx:77-86`
-**Issue:** The link sits in the box that its own press removes. At `?layout=grid&year=2019&season=summer`, with the focus on the link, the next state unmounts `EmptySheet` and `document.activeElement` becomes `body`. A keyboard visitor starts again at the top of the page. 22-10-SUMMARY says the focus cannot stay and that where it goes was not tested; this is the answer. The e2e row for the link does not see it, because scripts are blocked there and the press is a full page load.
+**Classification:** INFO, because no photo reaches it: the longest camera name today is `Canon EOS 6D Mark II` (20 characters)
+**File:** `app/globals.css:265-273`, with the separator from `components/photos/ExifStrip.tsx:63-69`
+**Issue:** Below 375 px each name on line 1 is an inline block. At 320 px the column holds 34 characters, so after a name of 33 or more the ` ·` no longer fits. The browser may break between a box and the text after it, so the next line starts with the `·`. The same happens after any name that breaks inside, because its box then fills the column. The comment in `ExifStrip.tsx:38-41` rules that out ("a line wraps only after a separator, never inside a value or before a '·'"; its one exception is a break inside a name wider than the column).
 
-Confirmed by executing: Jest, focus on the link, re-render with the next state. The soft navigation itself was not run in a browser.
+`Samsung Galaxy S23 Ultra Rear Wide Camera`, the only name that breaks today, is a lens. It stands last on the line and has no separator, so nothing shows. A camera name of that length, followed by a lens, would show it.
 
-**Fix:** keep an element mounted that can take the focus. Without client code, the `All` segments can already do this job, so the box could drop its link and point to the filter row. Otherwise a small client handler moves the focus to the `h2`. Record the choice in `deferred-items.md`, because the SUMMARY is easy to miss when the first region gets filters.
+No test would notice. The new sweep row says in its title that no photo page "starts a line with a separator", but it checks only the place and date line (`e2e/photos-sweep.spec.ts:263-281`).
 
-### IN-02: A filter change that leaves the same number of photos is not announced
+**Confirmed by:** executed in a blank Chromium page with a 288 px column and characters 8.4 px wide, as on the site:
 
-**Classification:** INFO, because no live page reaches it and the pressed link still states its new `aria-current`
-**File:** `components/photos/region/RegionSequence.tsx:91-111`
-**Issue:** The count line is the only thing that announces a choice, and its text holds the number but not the filter. With the made-up photos, going from `year=2019&season=autumn` to `year=2021&season=autumn` shows two other photos, while the line reads `2 of 9 photographs, lowest first, shown as a contact sheet` before and after. The status element gets no change at all, so a live region has nothing to say. 22-UI-SPEC Contract 4 says that after a choice "the count line announces the new number".
+| Camera name, followed by the Canon lens | Now | With the fix below |
+|---|---|---|
+| 20 to 32 characters | `… Mark II ·` / lens | the same |
+| 33 and 34 characters (made up) | `… Mark II` / `· EF24-105mm …` | `… Mark` / `II · EF24-105mm …` |
+| the S23 name, 41 characters | `… Rear Wide` / `Camera` / `· EF24-105mm …` | `… Rear Wide` / `Camera · EF24-105mm …` |
 
-Confirmed by executing: Jest with a `MutationObserver` on the status element counted 0 mutations. No screen reader was used.
+**Fix:** make only the last name of the line a box. The first name starts its line anyway, so it does not need one:
 
-**Fix:** put the chosen labels, which `state.chosen` already holds, into the part for screen readers:
-
-```tsx
-<span className="sr-only">
-  {state.layout === 'grid' ? ', shown as a contact sheet' : ', shown as a sequence'}
-  {state.chosen.length > 0 && `, ${state.chosen.join(' and ')}`}
-</span>
+```css
+@utility exif-names {
+  @media (width < 375px) {
+    & > div:first-child dd > span:first-child {
+      white-space: normal;
+    }
+    & > div:first-child dd:last-child > span:first-child {
+      display: inline-block;
+      max-width: 100%;
+    }
+  }
+}
 ```
 
-This adds words to approved copy, so it needs Tim's yes.
+The cost is in the second row of the table: a camera name of 33 or 34 characters fits the column by itself, but breaks before its last word to keep the `·` with it. The rule was tried in the blank page only, not on the site. If it is not worth a change now, a line in `deferred-items.md` is enough.
 
 ---
 
-_Reviewed: 2026-12-30T22:02:02Z_
+_Reviewed: 2026-12-30T22:34:00Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_

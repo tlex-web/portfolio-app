@@ -41,3 +41,8 @@
   **What:** the count line is the status element, and its text holds the number but not the filter. From one choice with 2 photos to another with 2, the text stays the same, so a screen reader hears nothing (`CountLine` in `RegionSequence.tsx`). Seen in Jest: the element does not change.
   **Reach:** no live page. The pressed link still states its new `aria-current`.
   **Found in:** the code review. The likely fix adds the chosen labels to the part for screen readers. That adds words to approved copy, so it needs Tim's yes.
+- After a camera name of 33 characters or more, the separator would start the next line at 320 px
+  status: open (22-REVIEW IN-03, second pass; recorded by the orchestrator, Tim has not been asked)
+  **What:** below 375 px the `exif-names` rule in `app/globals.css` makes each name a box. After a camera name that fills the line, the ` ·` before the lens wraps to the next line, which the comment in `ExifStrip.tsx` rules out. No test checks this line.
+  **Reach:** no photo today. The longest camera name has 20 characters, and the one name that breaks (the S23's) is a lens and stands last. It came with 8cdc67c.
+  **Found in:** the second review pass, before 22-13. The likely fix is in 22-REVIEW: only the last name of the line becomes a box. It was tried in a blank Chromium page only.
