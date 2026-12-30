@@ -5,11 +5,11 @@ milestone_name: Survey Refinements
 current_phase: 22
 current_phase_name: Region Page Refinements
 status: planning
-stopped_at: Phase 21 complete, ready to plan Phase 22
-last_updated: "2026-12-28T01:00:58.235Z"
+stopped_at: Phase 22 context gathered
+last_updated: "2026-12-30T13:12:13.994Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 21 complete, transitioned to Phase 22
-state_head: 3885e9ace22c167bc0144d72f8945fe3170fef3f
+state_head: 83e560129ffd87039605a5beae28bba2a5c91149
 progress:
   total_phases: 6
   completed_phases: 2
@@ -138,6 +138,8 @@ Recent decisions affecting current work:
 - [Phase 21]: 21-14: full suite run 52188086895 on 8fa447e is green (chromium 804, firefox 712, webkit 710, Visual Regression PASS, photo 4,156 ms, Home 3,080 ms); the first one (52182001518) was red only through the photo gate, fixed in #180 with Tim's OK to accept the page's own preview
 - [Phase 21]: 21-14: all 36 `ci/*` branches are deleted with Tim's OK, two throwaway tips are kept as `archive/ci/21-full-suite` and `archive/ci/21-red-smoke`, and every SHA is in `21-MAIN-RECORD.md`
 - [Phase 21]: #181 and #179 were merged one minute apart on 2026-12-28: their CI runs on `main` overlapped, neither cancelled the other, and each release waited for its own `CI OK`. The push of #181, planning files only, ran all checks
+- [Phase 22]: Discussion (Tim, 2026-12-30): header limit on every region page, centred; mini plate about 160 px on top of the rail, display only; contact sheet from 6 photos on; year and season filters from 8 photos on, only in the contact sheet, so nothing shows today; the lightbox always steps the whole region
+- [Phase 22]: Push permission (Tim, 2026-12-30): `ci/22-*` branches, the phase branch with one draft pull request and re-runs of its CI, and each baseline or full-suite run a plan names in advance (22 D-24)
 
 ### Pending Todos
 
@@ -215,12 +217,12 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-28T00:50:39Z
-Stopped at: Phase 21 complete, ready to plan Phase 22
-Resume file: None
+Last session: 2026-12-30T13:12:13.668Z
+Stopped at: Phase 22 context gathered
+Resume file: .planning/phases/22-region-page-refinements/22-CONTEXT.md
 
 ## Operator Next Steps
 
-- `/gsd-discuss-phase 22`, on a branch cut from the tip of `gsd/phase-21-slim-ci-ci-policy` (`main` `3fd6686` plus the commits that closed Phase 21)
+- `/gsd-ui-phase 22` with the ui-ux-pro-max skill, then `/gsd-plan-phase 22`. The work is on `gsd/phase-22-discuss`, cut from `231d9fc`; `gsd/phase-22-region-page-refinements` in the main checkout still has to be fast-forwarded to it
 - Send one real test message through the contact form now that #182 is on `main`
 - On 2027-01-01 look at the first monthly Dependabot pull requests
