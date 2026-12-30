@@ -16,6 +16,11 @@ import { LAYOUT_SWITCH } from '@/lib/view-transition-names';
  * - `prefetch={false}`: the press makes its own request anyway, so a prefetch
  *   would only cost one server render per link and view.
  *
+ * A choice that would show nothing (`disabled`, 22-10) is not an anchor but a span
+ * with the role of a link: announced as an unavailable link, and no tab stop. An
+ * anchor without `href` would say the same, but the lint rule anchor-is-valid
+ * forbids it. It leads nowhere, so none of the props above apply.
+ *
  * The look is the route log's segmented control (RouteLogFilters). Its classes are
  * repeated here, because that file is a client island and must not be imported.
  * The current choice is stated by fill, bar and aria-current, never by colour alone.
@@ -34,16 +39,29 @@ const UNSELECTED = 'cursor-pointer text-ink-muted hover:bg-surface-overlay hover
 const SELECTED =
   'cursor-pointer bg-surface-overlay text-ink after:absolute after:inset-x-2 after:bottom-1 after:h-0.5 after:bg-accent';
 
+/** A choice with nothing behind it: dimmed, no hover change. Used instead of the other looks, never on top. */
+export const SEGMENT_DISABLED = 'cursor-not-allowed text-ink-muted opacity-50';
+
 export default function SegmentLink({
   href,
   current,
+  disabled = false,
   children,
 }: {
   /** A finished link from the checked state; the current choice links to the current URL. */
   href: string;
   current: boolean;
+  /** Nothing to show behind this choice. Never true for the current one. */
+  disabled?: boolean;
   children: ReactNode;
 }) {
+  if (disabled) {
+    return (
+      <span role="link" aria-disabled="true" className={`${SEGMENT} ${SEGMENT_DISABLED}`}>
+        {children}
+      </span>
+    );
+  }
   return (
     <Link
       href={href}

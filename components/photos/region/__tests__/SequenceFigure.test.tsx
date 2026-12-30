@@ -6,7 +6,7 @@
  * use placeholder values.
  */
 import { render, within } from '@testing-library/react';
-import RegionSequence, { sequenceCountLabel } from '../RegionSequence';
+import RegionSequence, { sequenceCountLabel, shownCountLabel } from '../RegionSequence';
 import SequenceFigure, { collarParts } from '../SequenceFigure';
 import { figureSizes } from '@/lib/photos/image-sizes';
 import type { PhotoView } from '@/lib/photos/view-model';
@@ -74,6 +74,16 @@ describe('sequenceCountLabel (UI E5/zero-one-many)', () => {
     [7, '7 photographs, lowest first'],
   ])('%i -> %s', (n, label) => {
     expect(sequenceCountLabel(n)).toBe(label);
+  });
+});
+
+describe('shownCountLabel (22-10, a filtered contact sheet)', () => {
+  it.each([
+    [3, 9, '3 of 9 photographs, lowest first'],
+    [1, 9, '1 of 9 photographs, lowest first'],
+    [0, 9, '0 of 9 photographs, lowest first'],
+  ])('%i of %i -> %s', (shown, total, label) => {
+    expect(shownCountLabel(shown, total)).toBe(label);
   });
 });
 

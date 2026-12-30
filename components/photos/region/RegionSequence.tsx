@@ -3,9 +3,10 @@ import MiniPlate from '@/components/photos/region/MiniPlate';
 import PhotoTile from '@/components/photos/region/PhotoTile';
 import RegionRail from '@/components/photos/region/RegionRail';
 import SequenceFigure from '@/components/photos/region/SequenceFigure';
-import SheetFilters from '@/components/photos/region/SheetFilters';
+import SheetFilters, { EmptySheet } from '@/components/photos/region/SheetFilters';
 import { countLabel } from '@/lib/home-format';
 import {
+  regionLayoutHref,
   regionLayoutView,
   type RegionLayoutView,
   type RegionParams,
@@ -60,7 +61,8 @@ import {
  * The filters (22-10; PHOTO-09, D-16 to D-18): a region large enough for them has
  * SheetFilters between the heading row and the tiles, in the sheet only. A filtered
  * sheet leaves tiles out, but each keeps its number from the whole region, and the
- * count line says '3 of 9 photographs, lowest first'. No live region has them (D-20).
+ * count line says '3 of 9 photographs, lowest first'. Filters that leave nothing give
+ * EmptySheet in place of the list. No live region has filters (D-20).
  *
  * Two components: the default export reads the registry and turns the page's raw
  * query into a checked state; RegionPhotographs only draws plain props, so tests
@@ -161,7 +163,12 @@ export function RegionPhotographs({
           )}
         </div>
         {state.filters.length > 0 && <SheetFilters filters={state.filters} />}
-        {state.layout === 'grid' ? (
+        {state.shown.length === 0 ? (
+          <EmptySheet
+            chosen={state.chosen}
+            href={regionLayoutHref(state.sequenceHref, { layout: 'grid' })}
+          />
+        ) : state.layout === 'grid' ? (
           <ol aria-label={listName} className={SHEET_GRID}>
             {/* Over the whole list, so a tile that a filter leaves keeps its number. */}
             {views.map(({ slug, title, alt, altitudeLabel, aspect, tile }, i) =>
