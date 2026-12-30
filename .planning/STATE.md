@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 22
 current_phase_name: Region Page Refinements
 status: executing
-stopped_at: "22-03 Task 2: Tim compares baseline set 1 and commits the PNGs (run 52788130243, pictures in %TEMP%/gsd-22-03)"
-last_updated: "2026-12-30T16:13:37.099Z"
+stopped_at: Completed 22-03-PLAN.md; next 22-04 (mini plate)
+last_updated: "2026-12-30T16:31:39.394Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 22 execution started
-state_head: 77e33d75b4838f2a967628791d9cf55a9d0f14f8
+state_head: 1dbe68cf7a86eaa7d0a62e8a8f1907cc302b4a9c
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 37
-  completed_plans: 26
-  percent: 36
+  completed_plans: 27
+  percent: 37
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-28)
 ## Current Position
 
 Phase: 22 (Region Page Refinements) — EXECUTING
-Plan: 3 of 13
+Plan: 4 of 13
 Status: In progress
 Last activity: 2026-12-30 — Phase 22 execution started
 
-Progress: [████░░░░░░] 36%
+Progress: [████░░░░░░] 37%
 
 ## Performance Metrics
 
@@ -71,6 +71,7 @@ Progress: [████░░░░░░] 36%
 | Phase 21 P14 | 4 runs with waits | 3 tasks | 1 files |
 | Phase 22 P01 | 12 min | 3 tasks | 7 files |
 | Phase 22 P02 | 13 min | 3 tasks | 7 files |
+| Phase 22 P03 | 27 min with the wait for Tim | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -146,6 +147,7 @@ Recent decisions affecting current work:
 - [Phase 22]: 22-01: view-transition names come only from `lib/view-transition-names.ts`; a component that mounts a name needs its row in `TRANSITION_SURFACES` in the same commit
 - [Phase 22]: 22-01: the lightbox returns focus by slug: the photo shown, else the photo opened, else the main h1
 - [Phase 22]: 22-02: the region header's picture is capped by the window height from 640 px (24rem floor, 17rem reserve) on the server-side wrapper, so it costs no client JS; at 1440 x 800 the caption row ends at y = 785 instead of 933 on all three regions
+- [Phase 22]: 22-03: baseline set 1 (header slot, 7 changed and 3 new PNGs) is committed by Tim as 41a6e9b and proven by full-suite run 52791210092 (part=visual, 146 passed); CI's client-JS figure equals the local one, 1,841,779 B
 
 ### Pending Todos
 
@@ -223,9 +225,9 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-30T16:13:36.473Z
-Stopped at: 22-03 Task 2: Tim compares baseline set 1 and commits the PNGs (run 52788130243, pictures in %TEMP%/gsd-22-03)
-Resume file: .planning/phases/22-region-page-refinements/22-03-PLAN.md
+Last session: 2026-12-30T16:31:38.879Z
+Stopped at: Completed 22-03-PLAN.md; next 22-04 (mini plate)
+Resume file: None
 
 ## Operator Next Steps
 
