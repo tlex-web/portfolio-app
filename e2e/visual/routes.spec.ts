@@ -108,6 +108,12 @@ const ASCENT_SHOTS = [
  * flight title and the Play button in its header, because these shots run under
  * reduced motion. The button appears only after hydration, so every shot of
  * such a region waits for it at every width.
+ *
+ * TOP_800 shoots every region's top once more at 1440 x 800 (22-02; VIDEO-04,
+ * 22 D-23). The shots above are 900 px high, so none of them can show what
+ * VIDEO-04 is about: on a low window the header picture and its caption row with
+ * the loop's button are complete on the first screen. A list of its own, because
+ * REGION_SHOTS runs at three widths and one height.
  */
 type RegionShot = {
   id: string;
@@ -139,6 +145,9 @@ const REGION_SHOTS: readonly RegionShot[] = [
   { id: 'saalfelden', pos: 'top', selector: null, railCurrent: 1 },
   { id: 'saalfelden', pos: 'plate', selector: PLATE_FIGURE, railCurrent: 1 },
 ];
+
+/** The region tops on a low laptop window (see the comment above RegionShot). */
+const TOP_800 = { ids: ['zermatt', 'ortler', 'saalfelden'], width: 1440, height: 800 } as const;
 
 /** The width from which the region rail renders (md). */
 const RAIL_MIN_WIDTH = 768;
@@ -371,6 +380,30 @@ for (const { id, pos, selector, railCurrent } of REGION_SHOTS) {
       await expect(page).toHaveScreenshot(['region', `${id}-${pos}-${w}.png`], { stylePath });
     });
   }
+}
+
+// The region tops at 1440 x 800 (VIDEO-04, 22 D-23; see TOP_800): the picture or the
+// loop's poster, its caption row and the loop's button, whole on the first screen.
+// New in 22-02; the three PNGs come from a visual-baselines.yml run and Tim commits them.
+for (const id of TOP_800.ids) {
+  const { width, height } = TOP_800;
+  test(`region ${id}-top @${width}x${height} reduced`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width, height });
+    await page.goto(regionHref(id));
+    await settle(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await nextFrames(page);
+    await expect(page.locator('[data-region-rail]')).toHaveAttribute('data-rail-current', '1');
+    if (regionLoop(id)) {
+      // The control slot is empty until hydration, as in the loop above.
+      await expect(page.locator('[data-header-control] button')).toBeVisible();
+    }
+    await nextFrames(page);
+    await expect(page).toHaveScreenshot(['region', `${id}-top-${width}x${height}.png`], {
+      stylePath,
+    });
+  });
 }
 
 // The lightbox (LBOX-01): a viewport shot, not full page, since the dialog

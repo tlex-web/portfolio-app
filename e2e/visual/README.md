@@ -7,10 +7,12 @@ static poster path: the top (p = 0), waypoint 2's block centred and the summit
 centred (`home/<width>-ascent-{start,waypoint-2,summit}.png`), plus the
 region page viewport shots (`region/<id>-<position>-<width>.png`, 900 px
 high, reduced motion, since 18-14: Zermatt `top`, `plate`, `mid` and `end`,
-Ortler and Saalfelden `top` and `plate`; 24 PNGs), plus the lightbox opened
+Ortler and Saalfelden `top` and `plate`; since 22-02 also the top of all three
+at 1440 x 800, `region/<id>-top-1440x800.png`, which shows the header picture
+and its caption row whole on a low window; 27 PNGs), plus the lightbox opened
 from the Matterhorn-from-Zermatt figure in the Zermatt sequence
 (`lightbox/<width>.png`, viewport only), plus the menu shot at 375
-(`menu/375-current-focus.png`): 76 tests per scheme.
+(`menu/375-current-focus.png`): 73 tests per scheme.
 Every later plan is judged against these files.
 
 The region positions come from the data: `mid` centres the figure at index
