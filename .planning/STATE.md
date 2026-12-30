@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 22
 current_phase_name: Region Page Refinements
 status: executing
-stopped_at: Phase 22 planned (13 plans), ready to execute
-last_updated: "2026-12-30T15:32:12.982Z"
+stopped_at: Completed 22-01-PLAN.md; next 22-02
+last_updated: "2026-12-30T15:46:51.708Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 22 execution started
-state_head: 102a3446ac5b198644146447b5d1f0519afcc4df
+state_head: 23fc9e11b99a3f3491711d658fef657f628d7e5e
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 37
-  completed_plans: 24
-  percent: 33
+  completed_plans: 25
+  percent: 35
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-28)
 ## Current Position
 
 Phase: 22 (Region Page Refinements) — EXECUTING
-Plan: 1 of 13
-Status: Executing Phase 22
+Plan: 2 of 13
+Status: In progress
 Last activity: 2026-12-30 — Phase 22 execution started
 
-Progress: [███░░░░░░░] 33%
+Progress: [████░░░░░░] 35%
 
 ## Performance Metrics
 
@@ -69,6 +69,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 21 P12 | 4 min | 1 tasks | 3 files |
 | Phase 21 P13 | 18 min | 3 tasks | 1 files |
 | Phase 21 P14 | 4 runs with waits | 3 tasks | 1 files |
+| Phase 22 P01 | 12 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -140,6 +141,9 @@ Recent decisions affecting current work:
 - [Phase 21]: #181 and #179 were merged one minute apart on 2026-12-28: their CI runs on `main` overlapped, neither cancelled the other, and each release waited for its own `CI OK`. The push of #181, planning files only, ran all checks
 - [Phase 22]: Discussion (Tim, 2026-12-30): header limit on every region page, centred; mini plate about 160 px on top of the rail, display only; contact sheet from 6 photos on; year and season filters from 8 photos on, only in the contact sheet, so nothing shows today; the lightbox always steps the whole region
 - [Phase 22]: Push permission (Tim, 2026-12-30): `ci/22-*` branches, the phase branch with one draft pull request and re-runs of its CI, and each baseline or full-suite run a plan names in advance (22 D-24)
+- [Phase 22]: 22-01: the client-JS cap has 4,096 B of room for Phase 22 in its own commit (a70a46b); a local Windows build stands at 1,841,779 B, 7 B over the old cap, and CI's figure is read in 22-03
+- [Phase 22]: 22-01: view-transition names come only from `lib/view-transition-names.ts`; a component that mounts a name needs its row in `TRANSITION_SURFACES` in the same commit
+- [Phase 22]: 22-01: the lightbox returns focus by slug: the photo shown, else the photo opened, else the main h1
 
 ### Pending Todos
 
@@ -217,9 +221,9 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-30T15:27:19.365Z
-Stopped at: Phase 22 planned (13 plans), ready to execute
-Resume file: .planning/phases/22-region-page-refinements/22-01-PLAN.md
+Last session: 2026-12-30T15:46:51.026Z
+Stopped at: Completed 22-01-PLAN.md; next 22-02
+Resume file: None
 
 ## Operator Next Steps
 
