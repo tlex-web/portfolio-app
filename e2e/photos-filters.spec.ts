@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { regionPhotoViews } from '@/lib/regions';
+import { site } from '@/data/site';
+import { regionIds, regionPhotoViews } from '@/lib/regions';
+import { installAuditProbes, readProbes, settle } from './helpers/audit';
 import {
   injectedPhotos,
   injectedProps,
@@ -31,6 +33,9 @@ import {
  * tags. One row names the numbers of the table literally, so a wrong rule can't agree with
  * itself. Three states are audited: the full sheet, a filtered one with choices that lead
  * nowhere, and the empty result that only a typed URL reaches.
+ *
+ * The second describe uses no helper. It opens the live region pages as visitors get them
+ * and finds no filter there, whatever the URL says (D-20).
  */
 
 const ZERMATT = '/photos/regions/zermatt';
@@ -351,4 +356,83 @@ test.describe('Tag filters on injected photos (22-11; PHOTO-09, D-16 to D-20)', 
       });
     }
   }
+});
+
+/**
+ * A red row here means that a region has crossed Tim's rule (D-16): it has eight photos or
+ * more, and two years or two seasons with two photos each. That is good news and not a
+ * defect, but nobody has seen the filters on a live page yet. Before the photo goes out
+ * they need a look on that page, a baseline picture of it and a new line in the UI-SPEC;
+ * then this describe is rewritten for the regions that are left.
+ */
+test.describe('Live region pages show no filter (22-11; D-20)', () => {
+  async function expectNoFilter(page: Page) {
+    await expect(filterRow(page)).toHaveCount(0);
+    for (const name of ['Year', 'Season'] as const) await expect(group(page, name)).toHaveCount(0);
+  }
+
+  for (const id of regionIds) {
+    for (const query of ['', '?layout=grid']) {
+      test(`/photos/regions/${id}${query} has no filter row`, async ({ page }) => {
+        const response = await page.goto(`/photos/regions/${id}${query}`);
+        expect(response?.status()).toBe(200);
+        await expect(photoLinks(page)).toHaveCount(regionPhotoViews(id).length);
+        await expectNoFilter(page);
+      });
+    }
+  }
+
+  const live = regionPhotoViews('zermatt');
+
+  /** Zermatt's whole contact sheet, with nothing filtered and the plain page as its canonical URL. */
+  async function expectWholeSheet(page: Page) {
+    await expect(tiles(page)).toHaveCount(live.length);
+    expect(await slugsOf(page)).toEqual(live.map((view) => view.slug));
+    await expect(page.locator('[data-count-text]')).toHaveText(
+      `${live.length} photographs, lowest first`
+    );
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      `${site.url}${ZERMATT}`
+    );
+    await expectNoFilter(page);
+  }
+
+  test('Zermatt with a year and a season in the URL shows its whole contact sheet', async ({
+    page,
+  }) => {
+    const response = await page.goto(`${SHEET}&year=2021&season=autumn`);
+    expect(response?.status()).toBe(200);
+    await expectWholeSheet(page);
+  });
+
+  test('an image element with an error handler as the year is not run and not printed (T-22-31)', async ({
+    page,
+  }) => {
+    const crafted = '<img src=x onerror="window.__yearRan = true">';
+    await installAuditProbes(page);
+    const response = await page.goto(`${SHEET}&year=${encodeURIComponent(crafted)}`);
+    expect(response?.status()).toBe(200);
+    const html = (await response?.text()) ?? '';
+    // Two yes-or-no checks, so a red row does not print the whole document.
+    expect(html.includes('data-region-sequence=""'), 'the document was read').toBe(true);
+    expect(html.includes('<img src=x'), 'the value stands in the HTML as markup').toBe(false);
+    await settle(page);
+
+    await expectWholeSheet(page);
+    expect(await page.evaluate(() => '__yearRan' in window)).toBe(false);
+    // A handler that the policy stopped would show up here.
+    expect((await readProbes(page)).csp).toEqual([]);
+    await expect(page.locator('img[src="x"]')).toHaveCount(0);
+    const main = page.getByRole('main');
+    expect(await main.innerText()).not.toContain('onerror');
+    // Neither does a link carry it on.
+    expect(
+      await main
+        .getByRole('link')
+        .evaluateAll((links) =>
+          links.map((a) => a.getAttribute('href')).filter((href) => href?.includes('year='))
+        )
+    ).toEqual([]);
+  });
 });
