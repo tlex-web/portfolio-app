@@ -47,3 +47,18 @@
   **What:** below 375 px the `exif-names` rule in `app/globals.css` makes each name a box. After a camera name that fills the line, the ` ·` before the lens wraps to the next line, which the comment in `ExifStrip.tsx` rules out. No test checks this line.
   **Reach:** no photo today. The longest camera name has 20 characters, and the one name that breaks (the S23's) is a lens and stands last. It came with 8cdc67c.
   **Found in:** the second review pass, before 22-13. The likely fix is in 22-REVIEW: only the last name of the line becomes a box. It was tried in a blank Chromium page only.
+- Two security assertions of this phase have no test
+  status: open, for Phase 23 (22-VALIDATION "Gaps of the Validation"; Tim has not been asked)
+  **What:** nothing fails if `markOf` in `components/photos/LightboxDialog.tsx` stops escaping the slug (22-01-03, T-22-01), or if production code starts to import the made-up photos from `e2e/helpers/region-injection.ts` (22-10-01, T-22-29).
+  **Reach:** none today, both hold in the code.
+  **Why not added:** a changed test makes the closing run 52855993003 stale, and another one needs Tim. Phase 23 works on the lightbox and has its own closing run.
+  **Found in:** the validation audit after 22-13.
+- With a larger browser text size the header row leaves the first screen
+  status: open, for Phase 23 or an earlier fix (22-UI-REVIEW, Spacing; Tim has not been asked)
+  **What:** `--nav-h` is `64px` (`app/globals.css:53`), but the nav is `h-16`, which is rem (`components/site/SiteNav.tsx:187`) and grows with the visitor's text size. The reserve for the header picture then comes out too small. Measured on Saalfelden, bottom edge of the Pause button: at 20 px text it ends 3 px inside the window (less than the 4 px focus ring); at 24 px it ends 9 px below a window of 1440 x 900 or 1440 x 800 and 37 px below one of 1024 x 768.
+  **Reach:** visitors who raised the browser's default text size to 24 px or more. At 16 px, the size every criterion of this phase is measured at, all windows have 15 px of air. Before Phase 22 the row ended at 933 px in a window of 1440 x 800 already at 16 px. The mismatch of the two units is older than this phase.
+  **Likely fix:** `--nav-h: 4rem`, tried by injecting the rule into the finished build. Nothing moves at 16 px. At 20 px the row has 19 px of air again. At 24 px it fits at 1440 x 900 (877), but still not at 1440 x 800 (805) or 1024 x 768 (805), where the 24rem floor decides. The token is site-wide (rail, scroll margin, mobile menu), so all browser rows have to run after it.
+  **Found in:** the UI audit after 22-13, measured again by the orchestrator.
+- Two opinions of the UI audit on approved drawing rules
+  status: open, a matter of taste for Tim (22-UI-REVIEW, Visuals and Typography)
+  **What:** the resting mark of an approximate position on the small map is very faint (Zermatt, photo 4), and a tile caption that wraps ends its first line on a "·". Both follow the approved UI-SPEC exactly, so a change needs his yes and new pictures.
