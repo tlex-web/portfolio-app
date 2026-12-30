@@ -37,7 +37,7 @@ import type { PhotoView } from '@/lib/photos/view-model';
  *   ' · ', starting with 'n / N' below 768 px only (aria-hidden: the list gives
  *   the position); then the EXIF lines as the viewer strip prints them, or the
  *   film line. Always visible: no overlay, no hover reveal. Below 375 px a camera or
- *   lens name may wrap (EXIF_LINES): the longest is 344 px wide, more than the column.
+ *   lens name wider than the column wraps (EXIF_LINES); the longest is 344 px wide.
  */
 
 /** The figure box (Contract 2 "Figure box"): 16rem floor, 12rem chrome; image-sizes.test.ts pins both. */

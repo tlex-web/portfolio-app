@@ -115,10 +115,12 @@ describe('ExifStrip fields for every photo (D-05, D-07)', () => {
     expect(key.previousElementSibling).toHaveTextContent(viewOf('img-0605').story);
   });
 
-  it('prints place and date with the date in one nowrap tail', () => {
-    const date = renderStrip(viewOf('img-0605')).querySelector('[data-strip-date]')!;
-    expect(date).toHaveClass('whitespace-nowrap');
-    expect(date.parentElement!.textContent).toBe('Zermatt, Switzerland · 6 September 2021, 10:48');
+  it('prints place and date with the date in one nowrap tail, which below 375 px may break after its separator only', () => {
+    const tail = renderStrip(viewOf('img-0605')).querySelector('[data-strip-date]')!;
+    expect(tail).toHaveClass('whitespace-nowrap', 'max-[375px]:whitespace-normal');
+    // One plain space, after the separator: the '·' stays with the place, the date whole.
+    expect(tail.textContent!.replaceAll(NBSP, '_')).toBe('_· 6_September_2021,_10:48');
+    expect(tail.parentElement!.textContent).toMatch(/^Zermatt, Switzerland\u00a0· 6/);
   });
 });
 
@@ -371,8 +373,10 @@ describe('capture label (rewritten from the ImageDetailModal tests, D-03)', () =
   const MONTHS =
     /January|February|March|April|May|June|July|August|September|October|November|December/;
   const LOCALE_DATE = /\d{1,2}\/\d{1,2}\/\d{4}/;
+  /** The printed text with its no-break spaces as plain ones, which is how it reads. */
+  const read = (el: Element) => (el.textContent ?? '').replaceAll(NBSP, ' ');
   const dateOf = (container: Element) =>
-    (container.querySelector('[data-strip-date]')!.textContent ?? '').replace(/^ · /, '');
+    read(container.querySelector('[data-strip-date]')!).replace(/^ · /, '');
 
   it("shows the film scan's year-only capture as '2019', never as a locale date", () => {
     const container = renderStrip(viewOf('r004-011'));
@@ -393,7 +397,7 @@ describe('capture label (rewritten from the ImageDetailModal tests, D-03)', () =
   it("joins place and date with exactly one ' · ' for every photo", () => {
     for (const view of v20Views) {
       const line = renderStrip(view).querySelector('[data-strip-date]')!.parentElement!;
-      const text = line.textContent ?? '';
+      const text = read(line);
       expect(text.split(' · ')).toHaveLength(2);
       expect(text).toBe(`${view.strip.placeDate.place} · ${view.strip.placeDate.date}`);
     }

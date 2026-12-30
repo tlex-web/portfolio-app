@@ -17,6 +17,9 @@ import { recordViewTransitions, waitForViewTransitionsSettled } from './helpers/
  *   data-rail-current from 768 px and on its sequence images complete below,
  *   the overview on its region list's thumbnails complete (positive signals,
  *   13 #38).
+ * - At 320 and 360 px the viewer strip breaks its lines at the separators: a date stays
+ *   whole, and a camera or lens name breaks inside only when it is wider than the column
+ *   (22 WR-01).
  * - Every loaded image is a content-hashed terrain asset, photo derivative or
  *   drone loop poster, and no element offers a download (LBOX-07; privacy
  *   prohibition).
@@ -218,6 +221,76 @@ test.describe('320 overflow (22-UI-SPEC "Accessibility", 400 % zoom)', () => {
       page,
     }) => {
       await expectNoSidewaysScroll(page, surface, 320);
+    });
+  }
+});
+
+// Without this, a rule that lets every value wrap would pass the overflow rows above: it did
+// until the phase's review (22 WR-01).
+test.describe('Line breaks of the viewer strip on a narrow window (22 WR-01)', () => {
+  for (const width of [320, 360]) {
+    test(`at ${width} no photo page breaks a date, starts a line with a separator or breaks a name that fits`, async ({
+      page,
+    }) => {
+      test.slow();
+      await page.setViewportSize({ width, height: 800 });
+      let names = 0;
+      for (const view of PUBLISHED) {
+        await page.goto(`/photos/${view.slug}`);
+        await expect(page.locator('[data-strip-date]')).toContainText(view.strip.placeDate.date);
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        const strip = await page.evaluate(() => {
+          /**
+           * The line of every printed character inside `el`, as [character, top]; a space that
+           * a line break swallows has no line. Read from the text, not from the elements, so
+           * the row doesn't depend on how the line is marked up.
+           */
+          const printed = (el: Element) => {
+            const chars: [string, number][] = [];
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              for (let i = 0; i < node.textContent!.length; i++) {
+                const range = document.createRange();
+                range.setStart(node, i);
+                range.setEnd(node, i + 1);
+                const rect = range.getBoundingClientRect();
+                if (rect.width > 0) chars.push([node.textContent![i], Math.round(rect.top)]);
+              }
+            }
+            return chars.filter(([char]) => char.trim() !== '');
+          };
+          const linesOf = (chars: [string, number][]) => new Set(chars.map(([, top]) => top)).size;
+          const line = printed(document.querySelector('[data-strip-date]')!.parentElement!);
+          const at = line.findIndex(([char]) => char === '·');
+          const column = document.querySelector('[data-strip-identity]')!.clientWidth;
+          const values = [
+            ...document.querySelectorAll<HTMLElement>('[data-strip-exif] dd > span:first-child'),
+          ].map((el) => {
+            const lines = linesOf(printed(el));
+            // Its width on one line, read from a copy so the page keeps its layout.
+            const copy = el.cloneNode(true) as HTMLElement;
+            copy.style.cssText =
+              'position:absolute;display:inline;white-space:nowrap;max-width:none';
+            el.parentElement!.append(copy);
+            const own = copy.getBoundingClientRect().width;
+            copy.remove();
+            return { text: el.textContent, wraps: lines > 1, fits: own <= column };
+          });
+          return {
+            dateLines: linesOf(line.slice(at + 1)),
+            separatorWithPlace: line[at][1] === line[at - 1][1],
+            brokenThoughItFits: values.filter((v) => v.wraps && v.fits).map((v) => v.text),
+            values: values.length,
+          };
+        });
+        expect(strip.dateLines, `${view.slug}: lines of the date`).toBe(1);
+        expect(strip.separatorWithPlace, `${view.slug}: the separator follows the place`).toBe(
+          true
+        );
+        expect(strip.brokenThoughItFits, `${view.slug}: broken values`).toEqual([]);
+        names += strip.values;
+      }
+      expect(names, 'EXIF values looked at').toBeGreaterThan(PUBLISHED.length);
     });
   }
 });

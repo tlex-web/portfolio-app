@@ -257,6 +257,21 @@ html {
   }
 }
 
+/* The camera and lens names of an EXIF list (EXIF_LINES in components/photos/ExifStrip.tsx;
+   22 WR-01). Below 375 px each name is a box no wider than the column: it moves to the
+   next line whole, and breaks inside only when it is wider than a line of its own. The
+   longest is 344 px, the column of a 320 px window 288 px. Here and not in the class
+   string, because the viewer strip ships in the client JS. */
+@utility exif-names {
+  @media (width < 375px) {
+    & > div:first-child dd > span:first-child {
+      display: inline-block;
+      max-width: 100%;
+      white-space: normal;
+    }
+  }
+}
+
 /* Summit layouts (G-09-2, 09-18; 09-UI-SPEC "Summit Section"). The numbers come
    from SUMMIT_FULL_MEDIA in lib/ascent/summit-layout.ts, and a Jest guard fails
    if these two media conditions drift from it. summit-full: landscape from

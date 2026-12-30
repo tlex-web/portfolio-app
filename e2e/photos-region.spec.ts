@@ -3190,10 +3190,12 @@ test.describe('Region layout switch (22-07; REGION-09, D-13, D-15)', () => {
     });
   }
 
-  test('a camera line wraps inside the column on a narrow window, its exposure values stay whole, and from 375 px every value is on one line', async ({
+  test('a camera line wraps inside the column on a narrow window, a value breaks only when it is wider than the column, and from 375 px every value is on one line', async ({
     page,
   }) => {
-    // Per window: the values that take more than one line, and those that leave their figure.
+    // Per window: the values that take more than one line, those that would fit on one, and
+    // those that leave their figure. The lines are the text's own: below 375 px a name is a
+    // box, and a box has one rect however many lines it holds (22 WR-01).
     const linesAt = async (width: number) => {
       await page.setViewportSize({ width, height: 700 });
       await page.goto(LAYOUTS.Sequence.path);
@@ -3201,17 +3203,30 @@ test.describe('Region layout switch (22-07; REGION-09, D-13, D-15)', () => {
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       return page.evaluate(() => {
         const values = [...document.querySelectorAll('[data-figure-exif] > div')].flatMap((line) =>
-          [...line.querySelectorAll('dd > span:first-child')].map((el) => ({
-            text: el.textContent ?? '',
-            exposure: /^(\d|f\/|ISO)/.test(el.textContent ?? ''),
-            lines: new Set([...el.getClientRects()].map((r) => Math.round(r.top))).size,
-            outside: el.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5,
-          }))
+          [...line.querySelectorAll<HTMLElement>('dd > span:first-child')].map((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+            // Its width on one line, read from a copy so the page keeps its layout.
+            const copy = el.cloneNode(true) as HTMLElement;
+            copy.style.cssText =
+              'position:absolute;display:inline;white-space:nowrap;max-width:none';
+            el.parentElement!.append(copy);
+            const own = copy.getBoundingClientRect().width;
+            copy.remove();
+            return {
+              text: el.textContent ?? '',
+              lines,
+              fits: own <= line.clientWidth,
+              outside:
+                range.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5,
+            };
+          })
         );
         return {
           count: values.length,
           wrapped: values.filter((v) => v.lines > 1).map((v) => v.text),
-          wrappedExposure: values.filter((v) => v.exposure && v.lines > 1).map((v) => v.text),
+          brokenThoughItFits: values.filter((v) => v.fits && v.lines > 1).map((v) => v.text),
           outside: values.filter((v) => v.outside).map((v) => v.text),
           scrolls: document.documentElement.scrollWidth > document.documentElement.clientWidth,
         };
@@ -3223,7 +3238,7 @@ test.describe('Region layout switch (22-07; REGION-09, D-13, D-15)', () => {
       expect(narrow.count, `${width}: the sequence prints EXIF values`).toBeGreaterThan(6);
       expect(narrow.outside, `${width}: values past the window`).toEqual([]);
       expect(narrow.wrapped.length, `${width}: a long name wraps`).toBeGreaterThan(0);
-      expect(narrow.wrappedExposure, `${width}: broken exposure values`).toEqual([]);
+      expect(narrow.brokenThoughItFits, `${width}: broken values that would fit`).toEqual([]);
       expect(narrow.scrolls, `${width}: the page scrolls sideways`).toBe(false);
     }
     const phone = await linesAt(375);
