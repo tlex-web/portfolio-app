@@ -208,7 +208,12 @@ import {
  * the scroll position and starts no view transition at all: the rows compare the
  * number of startViewTransition calls, because a page that only fades has no photo-*
  * pseudo-element either (22-RESEARCH Pitfall 1). Pressing the current choice changes
- * nothing.
+ * nothing. At six widths from 320 to 1440 px heading, count, track and skip link have
+ * equal boxes in both layouts, and nothing reaches past the window's right edge except a
+ * figure's camera name below 360 px, which is older than the switch. The count line is
+ * one status element that stays mounted: its visible text never changes, its ending for
+ * screen readers changes once per switch, and no other live region of the page speaks.
+ * Ortler and Saalfelden keep the heading row without a switch and a live region.
  */
 
 /*
@@ -744,7 +749,10 @@ test.describe('Region sequence at 375, 768 and 1440 (18-08; REGION-03, REGION-04
         expect(
           await items.evaluateAll((els) => els.map((e) => e.getAttribute('data-sequence-item')))
         ).toEqual(views.map((v) => v.slug));
-        await expect(page.locator('[data-sequence-count]')).toHaveText(
+        // With a layout switch the line also has an ending for screen readers (22-07).
+        const count = page.locator('[data-sequence-count]');
+        const visible = count.locator('[data-count-text]');
+        await expect((await visible.count()) > 0 ? visible : count).toHaveText(
           `${views.length} ${views.length === 1 ? 'photograph' : 'photographs'}, lowest first`
         );
 
@@ -3123,6 +3131,110 @@ test.describe('Region layout switch (22-07; REGION-09, D-13, D-15)', () => {
       expect((await waitForViewTransitionsSettled(page)).count, `${name}: transitions`).toBe(count);
     }
   });
+
+  for (const [width, height] of [
+    [320, 700],
+    [375, 812],
+    [640, 900],
+    [768, 1024],
+    [1024, 768],
+    [1440, 900],
+  ] as const) {
+    test(`Zermatt at ${width}: heading, count, track and skip link have the same boxes in both layouts, and nothing reaches past the window`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const boxesOf = async (name: LayoutName) => {
+        await page.goto(LAYOUTS[name].path);
+        await expectLayout(page, name);
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        // One known exception, from Phase 18: below 360 px a figure's camera name, which never
+        // wraps, is wider than the window (22 deferred-items.md).
+        const outside = await page.evaluate(() =>
+          [...document.querySelectorAll('body *')]
+            .filter((el) => {
+              const box = el.getBoundingClientRect();
+              return box.width > 0 && box.right > document.documentElement.clientWidth + 0.5;
+            })
+            .filter((el) => el.closest('[data-figure-exif]') === null)
+            .map((el) => `${el.tagName} ${(el.textContent ?? '').slice(0, 40)}`)
+        );
+        expect(outside, `${name}: nothing reaches past the window's right edge`).toEqual([]);
+        return {
+          heading: await rectOf(page.locator('#region-photos')),
+          count: await rectOf(page.locator('[data-count-text]')),
+          track: await rectOf(layoutSwitch(page)),
+          skip: await rectOf(page.getByRole('link', { name: 'Skip to next region', exact: true })),
+        };
+      };
+      const boxes = await boxesOf('Sequence');
+      expect(await boxesOf('Contact sheet')).toEqual(boxes);
+
+      // One line from 1024 px, two from 640 px, four rows below (22-UI-SPEC "Heading row").
+      const { heading, count, track, skip } = boxes;
+      const shareLine = (a: Rect, b: Rect) => a.top < b.bottom && b.top < a.bottom;
+      expect(shareLine(heading, track), 'heading and switch share a line').toBe(width >= 1024);
+      expect(shareLine(track, skip), 'switch and skip link share a line').toBe(width >= 640);
+      expect(shareLine(heading, count), 'heading and count share a line').toBe(width >= 640);
+      expect(track.right, 'the track fits the window').toBeLessThanOrEqual(width);
+      for (const choice of await layoutSwitch(page).getByRole('link').all()) {
+        expect(heightOf(await rectOf(choice))).toBeGreaterThanOrEqual(44);
+      }
+    });
+  }
+
+  test('the count line is one status element whose text changes once per switch, and no other live region of the page speaks', async ({
+    page,
+  }) => {
+    await gotoSwitch(page);
+    const status = page.locator('[data-sequence-count]');
+    await expect(status).toHaveAttribute('role', 'status');
+    await expect(status).toHaveAttribute('aria-atomic', 'true');
+    await expect(status).toHaveText('7 photographs, lowest first, shown as a sequence');
+
+    // Every text change inside a live region from here on. An element mounted anew by a switch
+    // would leave the list short. Next's own route announcer sits in a shadow root and is not
+    // part of this: on a soft navigation within one page it may read the h1 (22 deferred-items.md).
+    await page.evaluate(() => {
+      const spoken: string[] = [];
+      (window as unknown as { __spoken: string[] }).__spoken = spoken;
+      for (const el of document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')) {
+        new MutationObserver(() => spoken.push(el.textContent ?? '')).observe(el, {
+          subtree: true,
+          childList: true,
+          characterData: true,
+        });
+      }
+    });
+    for (const name of ['Contact sheet', 'Sequence'] as const) {
+      await layoutChoice(page, name).press('Enter');
+      await expectLayout(page, name);
+      await expect(status.locator('[data-count-text]')).toHaveText('7 photographs, lowest first');
+    }
+    await nextFrames(page, 2);
+    expect(
+      await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken)
+    ).toEqual([
+      '7 photographs, lowest first, shown as a contact sheet',
+      '7 photographs, lowest first, shown as a sequence',
+    ]);
+  });
+
+  for (const r of regions.filter((region) => region.id !== 'zermatt')) {
+    test(`/photos/regions/${r.id}: too few photos, so the heading row has no switch and no live region`, async ({
+      page,
+    }) => {
+      await page.goto(`/photos/regions/${r.id}`);
+      const count = page.locator('[data-sequence-count]');
+      await expect(count).toHaveText('2 photographs, lowest first');
+      await expect(count).not.toHaveAttribute('role');
+      await expect(count).not.toHaveAttribute('aria-atomic');
+      await expect(layoutSwitch(page)).toHaveCount(0);
+      const row = page.locator('div:has(> div > h2#region-photos)');
+      await expect(row.locator(':scope > *')).toHaveCount(2);
+      await expect(row.locator(':scope > a')).toHaveText('Skip to next region');
+    });
+  }
 });
 
 test.describe('Next-region chain (18-06; REGION-02, D-01, D-11)', () => {

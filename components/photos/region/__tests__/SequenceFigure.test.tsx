@@ -164,7 +164,9 @@ describe('RegionSequence', () => {
       const band = container.querySelector('section[data-region-sequence]') as HTMLElement;
       expect(band.className).toContain('bg-gallery');
       expect(within(band).getByRole('heading', { level: 2, name: 'Photographs' })).toBeVisible();
-      expect(band.querySelector('[data-sequence-count]')?.textContent).toBe(
+      // With a layout switch the line has an ending for screen readers (LayoutSwitch.test.tsx).
+      const count = band.querySelector('[data-sequence-count]');
+      expect((count?.querySelector('[data-count-text]') ?? count)?.textContent).toBe(
         sequenceCountLabel(views.length)
       );
       expect(within(band).getByRole('link', { name: 'Skip to next region' })).toHaveAttribute(

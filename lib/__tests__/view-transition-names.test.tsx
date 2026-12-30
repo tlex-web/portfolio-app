@@ -13,15 +13,16 @@
  *   FigureTransition. FigureTransition.tsx has no row, because its caller owns the slug.
  * - No two rows can be mounted together with the same family, and the names built from
  *   every photo slug and every region id differ across all families.
- * - Zermatt's sequence, rendered with ViewTransition mocked, carries each photo's name
- *   once and in order, and no name at all while a photo is open: the two states of the
- *   region page in the table.
+ * - Zermatt's sequence and its contact sheet, rendered with ViewTransition mocked, each
+ *   carry every photo's name once and in order, and no name at all while a photo is
+ *   open: the three states of the region page in the table.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ReactNode } from 'react';
 import { render } from '@testing-library/react';
 import RegionSequence from '@/components/photos/region/RegionSequence';
+import type { RegionParams } from '@/lib/photos/region-layout';
 import { photoHref, regionHref } from '@/lib/photos/routes';
 import { publishedViews } from '@/lib/photos/view-model';
 import { regionIds, regionPhotoViews } from '@/lib/regions';
@@ -242,19 +243,23 @@ describe('the table of surfaces (D-22)', () => {
   });
 });
 
-describe('the rendered sequence (D-22)', () => {
+describe.each([
+  ['sequence', {}, 'li[data-sequence-item]'],
+  ['contact sheet', { layout: 'grid' }, 'li[data-sheet-tile]'],
+] as const)('the rendered %s (D-22)', (_layout, params: RegionParams, items) => {
   const views = regionPhotoViews('zermatt');
 
-  /** The names mounted by Zermatt's sequence at a pathname, in DOM order. */
+  /** The names mounted by Zermatt's photographs at a pathname, in DOM order. */
   function mountedNames(pathname: string): (string | null)[] {
     mockPathname = pathname;
-    const { container } = render(<RegionSequence id="zermatt" />);
+    const { container } = render(<RegionSequence id="zermatt" params={params} />);
+    expect(container.querySelectorAll(items)).toHaveLength(views.length);
     return [...container.querySelectorAll('[data-vt-name]')].map((el) =>
       el.getAttribute('data-vt-name')
     );
   }
 
-  it("carries each photo's name once, in the order of the sequence", () => {
+  it("carries each photo's name once, in the order of the photographs", () => {
     const names = mountedNames(regionHref('zermatt'));
     expect(names).toEqual(views.map((v) => photoTransitionName(v.slug)));
     expect(new Set(names).size).toBe(views.length);

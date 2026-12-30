@@ -50,8 +50,10 @@ import {
  *
  * The switch (22-07; REGION-09, D-13): where the region offers the sheet, the
  * heading row ends with one group of LayoutSwitch and the skip link, the same in
- * both layouts, so nothing above the photos moves. A region without the sheet keeps
- * the row it had.
+ * both layouts, so nothing above the photos moves. The count is then a status line
+ * whose ending, for screen readers only, names the layout: the server's answer changes
+ * that text, so a switch is announced once and without a script. A region without the
+ * sheet keeps the row it had, with a plain paragraph.
  *
  * Two components: the default export reads the registry and turns the page's raw
  * query into a checked state; RegionPhotographs only draws plain props, so tests
@@ -70,6 +72,27 @@ export function sequenceCountLabel(n: number): string {
 /** The sheet's grid: equal columns, tiles hung from a common top edge (UI-SPEC "Grid"); image-sizes.test.ts pins it. */
 const SHEET_GRID =
   'mt-8 grid grid-cols-2 items-start gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-6 md:gap-y-12';
+
+/** The count line; where the region offers the sheet it also says how the photos are shown. */
+function CountLine({ n, state }: { n: number; state: RegionLayoutView }) {
+  const className = 'font-mono text-sm text-ink-muted';
+  const text = sequenceCountLabel(n);
+  if (!state.offersSheet) {
+    return (
+      <p data-sequence-count="" className={className}>
+        {text}
+      </p>
+    );
+  }
+  return (
+    <p data-sequence-count="" role="status" aria-atomic="true" className={className}>
+      <span data-count-text="">{text}</span>
+      <span className="sr-only">
+        {state.layout === 'grid' ? ', shown as a contact sheet' : ', shown as a sequence'}
+      </span>
+    </p>
+  );
+}
 
 /** The band itself, from plain props: `state` decides which of the two layouts it draws. */
 export function RegionPhotographs({
@@ -108,9 +131,7 @@ export function RegionPhotographs({
         <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <h2 id="region-photos">Photographs</h2>
-            <p data-sequence-count="" className="font-mono text-sm text-ink-muted">
-              {sequenceCountLabel(views.length)}
-            </p>
+            <CountLine n={views.length} state={state} />
           </div>
           {state.offersSheet ? (
             <div className="mt-2 flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-2 lg:mt-0 lg:w-auto">
