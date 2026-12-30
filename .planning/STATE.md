@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 22
 current_phase_name: Region Page Refinements
 status: executing
-stopped_at: Completed 22-03-PLAN.md; next 22-04 (mini plate)
-last_updated: "2026-12-30T16:31:39.394Z"
+stopped_at: Completed 22-04-PLAN.md; next 22-05 (baseline set 2, Tim commits the PNGs)
+last_updated: "2026-12-30T16:51:46.044Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 22 execution started
-state_head: 1dbe68cf7a86eaa7d0a62e8a8f1907cc302b4a9c
+state_head: b48283f85a3657a57ff55ee5da90aa1224094641
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 37
-  completed_plans: 27
-  percent: 37
+  completed_plans: 28
+  percent: 38
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-28)
 ## Current Position
 
 Phase: 22 (Region Page Refinements) — EXECUTING
-Plan: 4 of 13
+Plan: 5 of 13
 Status: In progress
 Last activity: 2026-12-30 — Phase 22 execution started
 
-Progress: [████░░░░░░] 37%
+Progress: [████░░░░░░] 38%
 
 ## Performance Metrics
 
@@ -72,6 +72,7 @@ Progress: [████░░░░░░] 37%
 | Phase 22 P01 | 12 min | 3 tasks | 7 files |
 | Phase 22 P02 | 13 min | 3 tasks | 7 files |
 | Phase 22 P03 | 27 min with the wait for Tim | 3 tasks | 10 files |
+| Phase 22 P04 | 18 min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -148,6 +149,7 @@ Recent decisions affecting current work:
 - [Phase 22]: 22-01: the lightbox returns focus by slug: the photo shown, else the photo opened, else the main h1
 - [Phase 22]: 22-02: the region header's picture is capped by the window height from 640 px (24rem floor, 17rem reserve) on the server-side wrapper, so it costs no client JS; at 1440 x 800 the caption row ends at y = 785 instead of 933 on all three regions
 - [Phase 22]: 22-03: baseline set 1 (header slot, 7 changed and 3 new PNGs) is committed by Tim as 41a6e9b and proven by full-suite run 52791210092 (part=visual, 146 passed); CI's client-JS figure equals the local one, 1,841,779 B
+- [Phase 22]: 22-04: a 160 px mini plate (server HTML, lit by CSS from `data-rail-current`) stands on the rail from 768 px of width and 40rem of window height (45rem for 14 to 16 photos); the rail column is 160 px; client JS 1,841,792 B (+13 B)
 
 ### Pending Todos
 
@@ -225,8 +227,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-30T16:31:38.879Z
-Stopped at: Completed 22-03-PLAN.md; next 22-04 (mini plate)
+Last session: 2026-12-30T16:51:45.498Z
+Stopped at: Completed 22-04-PLAN.md; next 22-05 (baseline set 2, Tim commits the PNGs)
 Resume file: None
 
 ## Operator Next Steps
