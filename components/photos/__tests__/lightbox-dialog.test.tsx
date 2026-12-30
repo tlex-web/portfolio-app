@@ -14,7 +14,8 @@ import { SLUGS, viewBySlug } from '../../../e2e/helpers/photo-fixtures';
  * Escape and the trap are proven in Playwright (e2e/photos-lightbox.spec.ts).
  * The one exception is a browser Back close right after a step (10-REVIEW
  * WR-01): usePathname is mocked to stay on the opened photo, which is the lag
- * the dialog must not depend on, deterministically.
+ * the dialog must not depend on, deterministically. The Gallery harness of that row also
+ * serves the close on a photo without a tile, where focus goes to the opened one (22 D-19).
  */
 
 // One router for the whole suite, as Next's useRouter is stable across renders, so a
@@ -39,6 +40,45 @@ function Probe() {
     <>
       <h2 id="photo-title">Test photo</h2>
       <p data-testid="lightbox-api">{shape}</p>
+    </>
+  );
+}
+
+/** The viewer's part: a step reports the photo now shown. */
+function Step() {
+  const api = useLightbox();
+  return (
+    <button type="button" onClick={() => api?.setShown('second')}>
+      Next photo
+    </button>
+  );
+}
+
+/**
+ * The gallery behind and the lightbox while the route names a photo. A filtered contact
+ * sheet has no tile for a photo it hides (`secondTile` false; 22 D-19).
+ */
+function Gallery({ open, secondTile = true }: { open: boolean; secondTile?: boolean }) {
+  return (
+    <>
+      <ul>
+        <li tabIndex={-1} data-testid="first-item">
+          <button type="button" data-photo-id="test">
+            First tile
+          </button>
+        </li>
+      </ul>
+      {secondTile && (
+        <button type="button" data-photo-id="second">
+          Second tile
+        </button>
+      )}
+      {open && (
+        <LightboxDialog labelledBy="photo-title">
+          <h2 id="photo-title">Test photo</h2>
+          <Step />
+        </LightboxDialog>
+      )}
     </>
   );
 }
@@ -71,34 +111,6 @@ describe('LightboxDialog', () => {
   });
 
   it('a close by browser Back right after a step returns focus to the photo shown (10-REVIEW WR-01)', async () => {
-    /** The viewer's part: a step reports the photo now shown. */
-    function Step() {
-      const api = useLightbox();
-      return (
-        <button type="button" onClick={() => api?.setShown('second')}>
-          Next photo
-        </button>
-      );
-    }
-    /** The gallery behind (two tiles) and the lightbox while the route names a photo. */
-    function Gallery({ open }: { open: boolean }) {
-      return (
-        <>
-          <button type="button" data-photo-id="test">
-            First tile
-          </button>
-          <button type="button" data-photo-id="second">
-            Second tile
-          </button>
-          {open && (
-            <LightboxDialog labelledBy="photo-title">
-              <h2 id="photo-title">Test photo</h2>
-              <Step />
-            </LightboxDialog>
-          )}
-        </>
-      );
-    }
     // jsdom does not implement window scrolling; the reveal (LBOX-08) scrolls the window only.
     const scrollBy = window.scrollBy;
     window.scrollBy = jest.fn();
@@ -112,6 +124,30 @@ describe('LightboxDialog', () => {
         await Promise.resolve();
       });
       expect(screen.getByRole('button', { name: 'Second tile' })).toHaveFocus();
+      // The re-reveal runs in the next frame; let it run while scrollBy is still stubbed.
+      await act(async () => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      });
+    } finally {
+      window.scrollBy = scrollBy;
+    }
+  });
+
+  it('returns focus to the tile that was opened when the photo shown has no tile (22 D-19)', async () => {
+    const scrollBy = window.scrollBy;
+    window.scrollBy = jest.fn();
+    try {
+      const { rerender } = render(<Gallery open={false} secondTile={false} />);
+      // Safari does not focus a clicked link: focus lands on the focusable item around it, so
+      // the element that has focus when the lightbox opens is not the tile.
+      screen.getByTestId('first-item').focus();
+      rerender(<Gallery open secondTile={false} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Next photo' }));
+      rerender(<Gallery open={false} secondTile={false} />);
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(screen.getByRole('button', { name: 'First tile' })).toHaveFocus();
       // The re-reveal runs in the next frame; let it run while scrollBy is still stubbed.
       await act(async () => {
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -430,9 +466,11 @@ describe('revealTrigger (LBOX-08)', () => {
   });
 
   it('restoreFocus (LBOX-08) focuses the mark without a scroll and reveals it again in the next frame', async () => {
+    // The opened photo's link is there too: the shown photo comes first.
+    trigger(200, 68, 'opened');
     const el = trigger(500, 68);
     const focus = jest.spyOn(el, 'focus');
-    restoreFocus('shown', null);
+    restoreFocus('shown', 'opened');
     expect(el).toHaveFocus();
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     expect(scrollSpy).toHaveBeenCalledTimes(1);
@@ -449,29 +487,37 @@ describe('revealTrigger (LBOX-08)', () => {
     trigger(500, 68);
     const elsewhere = document.createElement('button');
     document.body.appendChild(elsewhere);
-    restoreFocus('shown', null);
+    restoreFocus('shown', 'opened');
     elsewhere.focus();
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     expect(scrollSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('restoreFocus (LBOX-08) falls back to a connected opener when no mark carries the slug', () => {
-    const opener = document.createElement('button');
-    opener.textContent = 'Opener';
-    document.body.appendChild(opener);
-    restoreFocus('missing', opener);
-    expect(opener).toHaveFocus();
-    expect(scrollSpy).not.toHaveBeenCalled();
+  it('restoreFocus (22 D-19) falls back to the photo that was opened, with the same two reveals', async () => {
+    const el = trigger(500, 68, 'opened');
+    const focus = jest.spyOn(el, 'focus');
+    restoreFocus('missing', 'opened');
+    expect(el).toHaveFocus();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const reveal = { top: 500 + 68 + RING - INNER_HEIGHT, behavior: 'instant' };
+    expect(scrollSpy.mock.calls).toEqual([[reveal], [reveal]]);
   });
 
-  it('restoreFocus (LBOX-08) falls back to the main h1, made focusable, when the opener is gone', () => {
+  it('restoreFocus (LBOX-08) falls back to the main h1, made focusable, when neither photo has a mark', () => {
     document.body.innerHTML = '<main><h1>Photographs</h1></main>';
     const heading = document.querySelector('h1')!;
-    const opener = document.createElement('button');
-    restoreFocus('missing', opener);
-    expect(opener.isConnected).toBe(false);
+    restoreFocus('missing', 'gone');
     expect(heading).toHaveAttribute('tabindex', '-1');
     expect(heading).toHaveFocus();
     expect(document.activeElement).not.toBe(document.body);
+    expect(scrollSpy).not.toHaveBeenCalled();
+  });
+
+  it('restoreFocus (22 D-19) focuses the main h1 without any photo, never the element in focus', () => {
+    document.body.innerHTML = '<main tabindex="-1"><h1>Photographs</h1></main>';
+    document.querySelector('main')!.focus();
+    restoreFocus(null, null);
+    expect(document.querySelector('h1')).toHaveFocus();
   });
 });
