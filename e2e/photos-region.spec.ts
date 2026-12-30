@@ -1,5 +1,4 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import sharp from 'sharp';
 import { site } from '@/data/site';
 import {
   photoBack,
@@ -2634,8 +2633,28 @@ test.describe('Region mini plate (22-04; REGION-08, D-04 to D-09)', () => {
       const png = await page.screenshot({
         clip: { x: box.x + 8, y: box.y + 8, width: 80, height: 24 },
       });
-      const { channels } = await sharp(png).removeAlpha().stats();
-      return Math.max(...channels.map((c) => c.max - c.min));
+      // Decoded in the page: the generator libraries stay in scripts/** (DATA-01).
+      return page.evaluate(async (base64) => {
+        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const context = canvas.getContext('2d')!;
+        context.drawImage(bitmap, 0, 0);
+        const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+        let widest = 0;
+        for (const channel of [0, 1, 2]) {
+          let low = 255;
+          let high = 0;
+          for (let i = channel; i < data.length; i += 4) {
+            low = Math.min(low, data[i]);
+            high = Math.max(high, data[i]);
+          }
+          widest = Math.max(widest, high - low);
+        }
+        return widest;
+      }, png.toString('base64'));
     };
     let aborted = 0;
     await page.route(`**${contours}`, (route) => {
