@@ -16,6 +16,7 @@ import {
 } from '@/lib/regions';
 import { publishedViews } from '@/lib/photos/view-model';
 import { railTicks } from '@/lib/photos/region-rail';
+import { installAuditProbes, readProbes } from './helpers/audit';
 import { SLUGS } from './helpers/photo-fixtures';
 import { nextFrames, spoofSaveData } from './helpers/webgl';
 import {
@@ -108,9 +109,14 @@ import {
  * title and description are there, the video is labelled and described by those
  * two elements and has no src, and the slot holds no button; at 320 and 375 px
  * the title takes at most two lines (UI E3 backstop).
- * The first screen (22-02; VIDEO-04, D-01 to D-03): at 1440 x 800 on every
- * region page the header's caption row, which holds the loop's button, ends at
- * least 4 px above the window's bottom edge before any scroll.
+ * The first screen (22-02; VIDEO-04, D-01 to D-03): in five windows between 552
+ * and 800 px high, on every region page, the header's caption row ends at least
+ * 4 px above the window's bottom edge before any scroll, box and row share one
+ * width centred in the page column, and the loop's button with its focus ring is
+ * inside the window; the image's `sizes` resolves to the drawn width. In lower
+ * windows the box stops at 384 x 216 px and one short scroll shows it with its
+ * row. A window 948 px high keeps the 1088 x 612 px box, and the page loads with
+ * a layout shift of 0 (Chromium).
  * The loop's gates and failures (19-06; VIDEO-01, D-07, UI E1/error, E2/error):
  * under reduced motion or Save-Data the poster and Play stand, the video has no
  * src and no MP4 is requested; a refused play() is silent and scrolling does not
@@ -972,39 +978,195 @@ test.describe('Region header slot on small screens (19-04; UI E3 backstop)', () 
   }
 });
 
-/** The header slot as laid out now, in window coordinates. */
+/** Windows from the lowest one the header slot fits (552 px) to the common laptop sizes. */
+const LOW_WINDOWS = [
+  [1440, 800],
+  [1440, 720],
+  [1280, 720],
+  [1024, 768],
+  [1440, 552],
+] as const;
+
+/** Windows too low for the row: 200 % zoom on a laptop, and a phone held sideways. */
+const FLOOR_WINDOWS = [
+  [720, 450],
+  [844, 390],
+] as const;
+
+/** The focus ring's reach around the loop's button: 2 px of outline at an offset of 2 px. */
+const RING = 4;
+
+const widthOf = (r: Rect) => r.right - r.left;
+const heightOf = (r: Rect) => r.bottom - r.top;
+
+/**
+ * The header slot as laid out now, in window coordinates. The band above it has
+ * no inline padding, so its box gives the page column.
+ */
 async function headerSlotGeometry(page: Page) {
-  return page.evaluate(() => {
-    const rect = (selector: string) => {
-      const r = document.querySelector(selector)!.getBoundingClientRect();
+  return page.getByRole('banner').evaluate((nav) => {
+    const rect = (el: Element) => {
+      const r = el.getBoundingClientRect();
       return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
     };
+    const find = (selector: string) => rect(document.querySelector(selector)!);
     return {
       scrollY: window.scrollY,
+      windowWidth: window.innerWidth,
       windowHeight: window.innerHeight,
-      box: rect('[data-region-header-slot]'),
-      row: rect('[data-header-caption]'),
+      navBottom: rect(nav).bottom,
+      column: find('[data-region-header]'),
+      box: find('[data-region-header-slot]'),
+      row: find('[data-header-caption]'),
     };
   });
 }
 
+/** The width in px that an image's `sizes` gives in this window: its first matching term. */
+async function sizesWidth(img: Locator) {
+  return img.evaluate((el: HTMLImageElement) => {
+    // Commas between terms only: the ones inside min() and max() have an open bracket.
+    const terms: string[] = [''];
+    let depth = 0;
+    for (const c of el.sizes) {
+      if (c === '(') depth += 1;
+      if (c === ')') depth -= 1;
+      if (c === ',' && depth === 0) terms.push('');
+      else terms[terms.length - 1] += c;
+    }
+    const parsed = terms.map((term) => /^(\(min-width: \d+px\))? ?(.+)$/.exec(term.trim())!);
+    const match = parsed.find(([, media]) => !media || window.matchMedia(media).matches)!;
+    const probe = document.createElement('div');
+    probe.style.position = 'fixed';
+    probe.style.width = match[2];
+    document.body.append(probe);
+    const { width } = probe.getBoundingClientRect();
+    probe.remove();
+    return width;
+  });
+}
+
+/** Loads a region page at a window size and waits for the web fonts, which set the band's height. */
+async function gotoRegionAt(page: Page, id: string, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.goto(`/photos/regions/${id}`);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+}
+
+/**
+ * The expected widths are computed here with their own numbers (64 px of nav,
+ * the 272 px reserve, the 384 px floor), so a wrong constant in the source
+ * cannot confirm itself.
+ *
+ * The LOW_WINDOWS rows also guard the one assumption behind the 17rem reserve:
+ * the band above the picture is 181 px high. A region heading that needs a
+ * second line there would push the caption row out and turn them red.
+ */
 test.describe('Region header on the first screen (22-02; VIDEO-04, D-01 to D-03)', () => {
   for (const r of regions) {
-    test(`/photos/regions/${r.id} at 1440 x 800: the picture and its caption row are complete before any scroll`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 1440, height: 800 });
-      await page.goto(`/photos/regions/${r.id}`);
-      await page.evaluate(() => document.fonts.ready.then(() => undefined));
-      const g = await headerSlotGeometry(page);
-      expect(g.scrollY).toBe(0);
-      expect(g.row.bottom + 4, 'the caption row ends 4 px inside the window').toBeLessThanOrEqual(
-        g.windowHeight
-      );
-      expect(Math.abs(g.box.right - g.box.left - 825), 'box width').toBeLessThanOrEqual(1);
-      expect(Math.abs(g.box.bottom - g.box.top - 464), 'box height').toBeLessThanOrEqual(1);
-    });
+    const loop = regionLoop(r.id);
+
+    for (const [width, height] of LOW_WINDOWS) {
+      test(`/photos/regions/${r.id} at ${width} x ${height}: the picture and its caption row are complete before any scroll`, async ({
+        page,
+      }) => {
+        await gotoRegionAt(page, r.id, width, height);
+        const g = await headerSlotGeometry(page);
+        expect(g.scrollY).toBe(0);
+        expect(g.windowHeight).toBe(height);
+        expect(g.box.top, 'the picture starts below the nav').toBeGreaterThanOrEqual(g.navBottom);
+        expect(g.row.bottom + 4, 'the caption row ends 4 px inside the window').toBeLessThanOrEqual(
+          height
+        );
+
+        // One width for both (D-02), centred, the smaller of the column and the cap.
+        expect(Math.abs(g.row.left - g.box.left), 'left edges').toBeLessThanOrEqual(0.5);
+        expect(Math.abs(g.row.right - g.box.right), 'right edges').toBeLessThanOrEqual(0.5);
+        const offCentre = (g.box.left + g.box.right - g.column.left - g.column.right) / 2;
+        expect(Math.abs(offCentre), 'centred in the page column').toBeLessThanOrEqual(1);
+        const cap = Math.max(384, ((height - 64 - 272) * 16) / 9);
+        const expected = Math.min(widthOf(g.column), cap);
+        expect(Math.abs(widthOf(g.box) - expected), `${expected} px wide`).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(heightOf(g.box) - (expected * 9) / 16),
+          'the 16:9 height'
+        ).toBeLessThanOrEqual(1);
+
+        // sizes follows the new width, and the chosen candidate covers it.
+        const img = page.locator('[data-region-header-slot] img');
+        await expectPosterLoaded(img);
+        const fit = await srcsetFit(img);
+        expect(
+          Math.abs((await sizesWidth(img)) - fit.rendered),
+          `sizes gives the drawn ${fit.rendered} px`
+        ).toBeLessThanOrEqual(1);
+        expectFit(fit, `${r.id} header image at ${width} x ${height}`, {
+          largestMayFallShort: !!loop,
+        });
+
+        if (loop) {
+          const button = page.locator('[data-header-control] button');
+          await expect(button).toHaveCount(1);
+          const b = (await button.boundingBox())!;
+          expect([b.width, b.height]).toEqual([44, 44]);
+          expect(b.y - RING, 'the ring is below the nav').toBeGreaterThanOrEqual(g.navBottom);
+          expect(b.y + b.height + RING, 'the ring ends in the window').toBeLessThanOrEqual(height);
+          expect(b.x - RING).toBeGreaterThanOrEqual(0);
+          expect(b.x + b.width + RING).toBeLessThanOrEqual(g.windowWidth);
+        }
+      });
+    }
+
+    for (const [width, height] of FLOOR_WINDOWS) {
+      test(`/photos/regions/${r.id} at ${width} x ${height}: the box stops at 384 x 216 px and one scroll shows it with its row`, async ({
+        page,
+      }) => {
+        await gotoRegionAt(page, r.id, width, height);
+        const g = await headerSlotGeometry(page);
+        expect(Math.abs(widthOf(g.box) - 384), 'box width').toBeLessThanOrEqual(1);
+        expect(Math.abs(heightOf(g.box) - 216), 'box height').toBeLessThanOrEqual(1);
+        expectCaptionFits(await captionFit(page.locator('[data-header-caption]')));
+
+        await page.evaluate(
+          (top) => window.scrollTo({ top, behavior: 'instant' }),
+          g.box.top - g.navBottom
+        );
+        await nextFrames(page);
+        const after = await headerSlotGeometry(page);
+        expect(after.scrollY, 'the page scrolled').toBeGreaterThan(0);
+        expect(
+          Math.abs(after.box.top - after.navBottom),
+          "the box starts at the nav's lower edge"
+        ).toBeLessThanOrEqual(1);
+        expect(after.row.bottom, 'the whole row is in the window').toBeLessThanOrEqual(height);
+      });
+    }
+
+    if (loop) {
+      // Only Chromium reports layout shifts. The probe runs before the page's own code.
+      test(`/photos/regions/${r.id} at 1440 x 800: the first screen loads without a layout shift @chromium-only`, async ({
+        page,
+      }) => {
+        await installAuditProbes(page);
+        await gotoRegionAt(page, r.id, 1440, 800);
+        const img = page.locator('[data-region-header-slot] img');
+        await expectPosterLoaded(img);
+        await img.evaluate((el: HTMLImageElement) => el.decode());
+        await expect(page.locator('[data-header-control] button')).toBeVisible();
+        await nextFrames(page);
+        expect((await readProbes(page)).cls).toBe(0);
+      });
+    }
   }
+
+  test('at 1440 x 948 every region page keeps the full 1088 x 612 px box', async ({ page }) => {
+    for (const r of regions) {
+      await gotoRegionAt(page, r.id, 1440, 948);
+      const g = await headerSlotGeometry(page);
+      expect(Math.abs(widthOf(g.box) - 1088), `${r.id}: box width`).toBeLessThanOrEqual(1);
+      expect(Math.abs(heightOf(g.box) - 612), `${r.id}: box height`).toBeLessThanOrEqual(1);
+    }
+  });
 });
 
 test.describe('Region header slot without JavaScript (19-04; VIDEO-03, UI S0)', () => {
