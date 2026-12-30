@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 22
 current_phase_name: Region Page Refinements
 status: executing
-stopped_at: Completed 22-07-PLAN.md; next 22-08 (lightbox, focus, offline and audits on the sheet)
-last_updated: "2026-12-30T18:09:31.993Z"
+stopped_at: Completed 22-08-PLAN.md; next 22-09 (baseline set 3, Tim commits the PNGs)
+last_updated: "2026-12-30T18:31:52.674Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 22 execution started
-state_head: 63978e703f01af4184bf4385c2c723e86b48c2f9
+state_head: a244d366f06b4056565f43ff39a88a07e5018629
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 37
-  completed_plans: 31
-  percent: 42
+  completed_plans: 32
+  percent: 44
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-28)
 ## Current Position
 
 Phase: 22 (Region Page Refinements) — EXECUTING
-Plan: 8 of 13
+Plan: 9 of 13
 Status: In progress
 Last activity: 2026-12-30 — Phase 22 execution started
 
-Progress: [████░░░░░░] 42%
+Progress: [████░░░░░░] 44%
 
 ## Performance Metrics
 
@@ -76,6 +76,7 @@ Progress: [████░░░░░░] 42%
 | Phase 22 P05 | 25 min with the wait for Tim | 3 tasks | 4 files |
 | Phase 22 P06 | 24 min | 3 tasks | 11 files |
 | Phase 22 P07 | 22 min | 3 tasks | 9 files |
+| Phase 22 P08 | 20 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -157,6 +158,7 @@ Recent decisions affecting current work:
 - [Phase 22]: 22-06: `?layout=grid` shows a contact sheet for a region with at least 6 photos (Zermatt today), rendered on the server with 0 B of client JS; every other value and every smaller region shows the sequence, and the plain pages' markup is unchanged
 - [Phase 22]: 22-07: two server-rendered links (`SegmentLink`) switch the layout with `replace`, `scroll={false}` and the transition type `LAYOUT_SWITCH`, so nothing morphs; client JS 1,841,867 B (+75 B)
 - [Phase 22]: 22-07: open, not decided by Tim: Next's route announcer may also read the h1 after a switch (WINDOWS.md entry 9), and Zermatt's sequence scrolls 40 px sideways at 320 px since Phase 18 (deferred-items.md)
+- [Phase 22]: 22-08: the lightbox, the focus return, the audits and the offline cache treat the contact sheet and the mini plate like the rest of the site (Chromium; 534 browser tests), with one new smoke test on every push and no defect found
 
 ### Pending Todos
 
@@ -234,8 +236,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-30T18:09:31.601Z
-Stopped at: Completed 22-07-PLAN.md; next 22-08 (lightbox, focus, offline and audits on the sheet)
+Last session: 2026-12-30T18:31:52.292Z
+Stopped at: Completed 22-08-PLAN.md; next 22-09 (baseline set 3, Tim commits the PNGs)
 Resume file: None
 
 ## Operator Next Steps
