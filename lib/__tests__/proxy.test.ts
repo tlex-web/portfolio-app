@@ -656,4 +656,12 @@ describe('proxy(): legacy ?view= redirect (18 D-03, PHOTO-06; T-18-44, T-18-45)'
       expect(legacyViewRedirect(new URL(`https://${PROD_HOST}${path}?view=grid`))).toBeNull();
     }
   );
+
+  // The contact sheet's parameter (22-08; REGION-09, D-15) has the same value as the old view.
+  it.each(['/photos', '/photos/regions/zermatt'])(
+    '%s?layout=grid is not a legacy view URL',
+    (path) => {
+      expect(legacyViewRedirect(new URL(`https://${PROD_HOST}${path}?layout=grid`))).toBeNull();
+    }
+  );
 });

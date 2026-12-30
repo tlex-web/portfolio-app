@@ -18,6 +18,7 @@
   "not-found.spec.ts::not-found.spec.ts > Unknown detail slugs: server-rendered 404 (EDGE-01) > /photos/<token>: HTTP 404 with h1 and one main in the server HTML, no slug echo",
   "not-found.spec.ts::not-found.spec.ts > Unknown detail slugs: server-rendered 404 (EDGE-01) > /photos/regions/<token>: HTTP 404 with h1 and one main in the server HTML, no slug echo",
   "not-found.spec.ts::not-found.spec.ts > Unknown detail slugs: server-rendered 404 (EDGE-01) > /projects/<token>: HTTP 404 with h1 and one main in the server HTML, no slug echo",
+  "photos-lightbox.spec.ts::photos-lightbox.spec.ts > Contact sheet and lightbox (22-08; REGION-09, D-14, D-15) > a visitor switches to the contact sheet, opens its first photo, closes it with Escape and is back on that photo @no-win-webkit",
   "photos-lightbox.spec.ts::photos-lightbox.spec.ts > Focus and Escape (LBOX-03) > Escape closes through the router and focus returns to the photo figure link @no-win-webkit",
   "photos-lightbox.spec.ts::photos-lightbox.spec.ts > Focus on close stays in view (LBOX-08) > Zermatt at 1366x650: step to the last photo, Escape, the trigger is fully in view @chromium-only @no-win-webkit",
   "photos-lightbox.spec.ts::photos-lightbox.spec.ts > Moving between photos (LBOX-02) > closing after two steps returns focus to the figure link of the photo shown @no-win-webkit",

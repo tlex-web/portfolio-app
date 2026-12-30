@@ -196,6 +196,12 @@ describe('savedPageRows over region pages (D-22, EDGE-03)', () => {
     expect(savedPageRows([url(`${regionPath}?x=1`)], catalog)).toEqual([]);
   });
 
+  it('a saved contact sheet (?layout=grid) makes no row of its own (22-08, REGION-09)', () => {
+    const sheet = url(`${regionPath}?layout=grid`);
+    expect(savedPageRows([sheet], catalog)).toEqual([]);
+    expect(savedPageRows([sheet, url(regionPath)], catalog)).toEqual([regionRow]);
+  });
+
   it('the bare segment and an unknown region make no row', () => {
     expect(regions.some((region) => region.id === 'nowhere')).toBe(false);
     expect(

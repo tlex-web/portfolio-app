@@ -12,6 +12,7 @@ import {
 } from './helpers/view-transitions';
 import { pressButton, tabReachesLinks } from './helpers/engine';
 import { SLUGS, viewBySlug } from './helpers/photo-fixtures';
+import { nextFrames } from './helpers/webgl';
 
 /**
  * The photo viewer in a browser (LBOX-01, LBOX-04, LBOX-07; D-05, D-08;
@@ -25,6 +26,12 @@ import { SLUGS, viewBySlug } from './helpers/photo-fixtures';
  * (regionPhotoViews) for positions, counters and neighbours, since every viewer
  * steps through its photo's region (LBOX-09, 18 D-12), and the SLUGS fixtures
  * for the v2.0 four's identity rows.
+ *
+ * "Contact sheet and lightbox" (22-08; REGION-09, D-14, D-15) opens photos from
+ * the tiles of /photos/regions/zermatt?layout=grid: a tile morphs like a figure,
+ * and every close returns to the sheet, under its own URL, with the focus on the
+ * tile of the photo shown. The rows on focus staying in view are in the LBOX-08
+ * matrix, where the sheet is one more surface.
  */
 
 /*
@@ -837,6 +844,10 @@ test.describe('Stage states (UI-SPEC E5)', () => {
  */
 const ZERMATT_PATH = '/photos/regions/zermatt';
 
+/** The same page as a contact sheet (22-06), and the URL a close returns to from there. */
+const SHEET_PATH = `${ZERMATT_PATH}?layout=grid`;
+const SHEET_URL = /\/photos\/regions\/zermatt\?layout=grid$/;
+
 /**
  * Wait until React has hydrated a link. A click on a server-rendered
  * next/link before hydration is a plain document navigation, which is never
@@ -1629,14 +1640,28 @@ test.describe('Focus on close stays in view (LBOX-08)', () => {
   }
 });
 
+/** The morph pair's pseudo-elements for a slug. */
+const morphPseudos = (slug: string) => [
+  `::view-transition-group(photo-${slug})`,
+  `::view-transition-old(photo-${slug})`,
+  `::view-transition-new(photo-${slug})`,
+];
+
+/** Every console message about a view-transition name mounted twice, from here on. */
+function collectNameMessages(page: Page): string[] {
+  const messages: string[] = [];
+  page.on('console', (message) => {
+    // The browser's duplicate-name error, and React's dev warning for two
+    // mounted <ViewTransition> boundaries with one name.
+    if (/view-transition-name|ViewTransition name=/.test(message.text())) {
+      messages.push(message.text());
+    }
+  });
+  return messages;
+}
+
 test.describe('Morph and motion (LBOX-06)', () => {
   const first = series[0];
-  /** The morph pair's pseudo-elements for a slug. */
-  const morphPseudos = (slug: string) => [
-    `::view-transition-group(photo-${slug})`,
-    `::view-transition-old(photo-${slug})`,
-    `::view-transition-new(photo-${slug})`,
-  ];
 
   // P4 (18-01, the defaults): the sequence figure carries the photo-{slug} name while no
   // photo is open (FigureTransition, 18-08), so it morphs into the lightbox stage.
@@ -1694,14 +1719,7 @@ test.describe('Morph and motion (LBOX-06)', () => {
   test('no duplicate view-transition-name across open, three steps and close @no-win-webkit', async ({
     page,
   }) => {
-    const messages: string[] = [];
-    page.on('console', (message) => {
-      // The browser's duplicate-name error, and React's dev warning for two
-      // mounted <ViewTransition> boundaries with one name.
-      if (/view-transition-name|ViewTransition name=/.test(message.text())) {
-        messages.push(message.text());
-      }
-    });
+    const messages = collectNameMessages(page);
     const dialog = await openFigure(page);
     const next = dialog.getByRole('button', { name: 'Next photo', exact: true });
     for (let i = 1; i <= 3; i++) {
@@ -1738,6 +1756,144 @@ test.describe('Morph and motion (LBOX-06)', () => {
     const dialog = await clickFigure(page, first.slug);
     await expect(page).toHaveURL(new RegExp(`/photos/${first.slug}$`));
     await expect(dialog.getByRole('button', { name: 'Close photo', exact: true })).toBeFocused();
+  });
+});
+
+/**
+ * The contact sheet under the lightbox (22-08; REGION-09, D-14, D-15). Its tiles carry the
+ * figures' `data-photo-id`, so clickFigure() opens them too. The query needs no code of its
+ * own: the sheet stays mounted behind the dialog, and a close is a step back in the history.
+ */
+test.describe('Contact sheet and lightbox (22-08; REGION-09, D-14, D-15)', () => {
+  const TILES = 'li[data-sheet-tile]';
+  const first = series[0];
+
+  /** The contact sheet alone: its URL and its seven tiles. */
+  async function expectSheet(page: Page) {
+    await expect(page).toHaveURL(SHEET_URL);
+    await expect(page.locator(TILES)).toHaveCount(series.length);
+    await expect(page.locator('li[data-sequence-item]')).toHaveCount(0);
+  }
+
+  /** Focus is on the link of this photo's tile. */
+  async function expectTileFocused(page: Page, slug: string) {
+    await expect(page.locator(`${TILES} [data-photo-id="${slug}"]`)).toBeFocused();
+  }
+
+  test('opening from the contact sheet morphs the tile into the lightbox photo @chromium-only', async ({
+    page,
+  }) => {
+    await recordViewTransitions(page);
+    await page.goto(SHEET_PATH);
+    await expectSheet(page);
+    const before = await readViewTransitions(page);
+    await clickFigure(page, first.slug);
+
+    // One transition, and it holds this photo's name and no other photo's.
+    await expect
+      .poll(async () => (await readViewTransitions(page)).count)
+      .toBeGreaterThan(before.count);
+    const opened = (await waitForViewTransitionsSettled(page)).transitions.slice(before.count);
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toEqual(expect.arrayContaining(morphPseudos(first.slug)));
+    expect(
+      opened[0].filter((p) => p.includes('(photo-') && !p.includes(`(photo-${first.slug})`))
+    ).toEqual([]);
+  });
+
+  // @no-win-webkit: history Back while the open's View Transition commit settles crashes
+  // Playwright's Windows WebKit (WinCairo, not a Safari engine); Linux WebKit passes this kind
+  // of test in CI (12-23 triage, run 41565046890), so only the Windows webkit project drops it.
+  test('open the second tile, step twice, Escape: the sheet, its URL and the scroll position are back, also after Forward and Back @no-win-webkit', async ({
+    page,
+  }) => {
+    const [opened, shown] = [series[1], series[3]];
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(SHEET_PATH);
+    await expectSheet(page);
+    // Both tiles and their rings are in view, so the reveal on close has nothing to move.
+    await page.evaluate(() => {
+      const list = document.querySelector('li[data-sheet-tile]')!.parentElement!;
+      window.scrollTo({
+        top: window.scrollY + list.getBoundingClientRect().top - 120,
+        behavior: 'instant',
+      });
+    });
+    for (const { slug } of [opened, shown]) {
+      await expect(page.locator(`[data-photo-id="${slug}"]`)).toBeInViewport({ ratio: 1 });
+    }
+    const before = await page.evaluate(() => window.scrollY);
+    expect(before, 'the page is scrolled to the sheet').toBeGreaterThan(0);
+
+    /** The sheet as it was left, with the focus on the tile of the photo shown last. */
+    async function expectBackOnSheet() {
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expectSheet(page);
+      await expectTileFocused(page, shown.slug);
+      // Past the second reveal and the browser's own scroll restoration.
+      await nextFrames(page, 2);
+      expect(await page.evaluate(() => window.scrollY)).toBe(before);
+    }
+
+    const dialog = await clickFigure(page, opened.slug);
+    const next = dialog.getByRole('button', { name: 'Next photo', exact: true });
+    for (const { slug } of series.slice(2, 4)) {
+      await next.click();
+      await expect(page).toHaveURL(new RegExp(`/photos/${slug}$`));
+      await expect(page.locator(TILES), 'the sheet stays under the dialog').toHaveCount(
+        series.length
+      );
+    }
+    await page.keyboard.press('Escape');
+    await expectBackOnSheet();
+
+    await page.goForward();
+    await expect(page).toHaveURL(new RegExp(`/photos/${shown.slug}$`));
+    await expect(
+      page.getByRole('dialog').getByRole('heading', { level: 2, name: shown.title })
+    ).toBeVisible();
+    await expect(page.locator(TILES)).toHaveCount(series.length);
+    await page.goBack();
+    await expectBackOnSheet();
+  });
+
+  // @no-win-webkit: see the row above.
+  test('no duplicate view-transition-name from the sheet across open, three steps and close @no-win-webkit', async ({
+    page,
+  }) => {
+    const messages = collectNameMessages(page);
+    await page.goto(SHEET_PATH);
+    await expectSheet(page);
+    const dialog = await clickFigure(page, first.slug);
+    const next = dialog.getByRole('button', { name: 'Next photo', exact: true });
+    for (let i = 1; i <= 3; i++) {
+      await next.click();
+      await expect(page).toHaveURL(new RegExp(`/photos/${series[i].slug}$`));
+    }
+    await dialog.getByRole('button', { name: 'Close photo', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expectSheet(page);
+    expect(messages).toEqual([]);
+  });
+
+  // The one row of the contact sheet that runs on every push. @no-win-webkit: see above.
+  test('a visitor switches to the contact sheet, opens its first photo, closes it with Escape and is back on that photo @no-win-webkit', { tag: '@smoke' }, async ({
+    page,
+  }) => {
+    await page.goto(ZERMATT_PATH);
+    const choice = page
+      .getByRole('group', { name: 'Photograph layout', exact: true })
+      .getByRole('link', { name: 'Contact sheet', exact: true });
+    await waitForHydration(choice);
+    await choice.click();
+    await expectSheet(page);
+
+    await clickFigure(page, first.slug);
+    await expect(page).toHaveURL(new RegExp(`/photos/${first.slug}$`));
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expectSheet(page);
+    await expectTileFocused(page, first.slug);
   });
 });
 
