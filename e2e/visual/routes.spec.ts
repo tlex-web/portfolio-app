@@ -114,6 +114,12 @@ const ASCENT_SHOTS = [
  * VIDEO-04 is about: on a low window the header picture and its caption row with
  * the loop's button are complete on the first screen. A list of its own, because
  * REGION_SHOTS runs at three widths and one height.
+ *
+ * The contact sheet (22-08; REGION-09, 22 D-23) is Zermatt at `?layout=grid`, the one
+ * region with enough photos, at the three widths and 900 px. The top edge of the
+ * photograph band stands at the nav's lower edge, so a shot starts with the heading row
+ * and the switch. A loop of its own: the sheet has no altimeter rail, for which the
+ * REGION_SHOTS loop waits from 768 px.
  */
 type RegionShot = {
   id: string;
@@ -148,6 +154,9 @@ const REGION_SHOTS: readonly RegionShot[] = [
 
 /** The region tops on a low laptop window (see the comment above RegionShot). */
 const TOP_800 = { ids: ['zermatt', 'ortler', 'saalfelden'], width: 1440, height: 800 } as const;
+
+/** The photograph band of a region page: the heading row and the photos (RegionSequence). */
+const PHOTO_BAND = 'section[data-region-sequence]';
 
 /** The width from which the region rail renders (md). */
 const RAIL_MIN_WIDTH = 768;
@@ -403,6 +412,40 @@ for (const id of TOP_800.ids) {
     await expect(page).toHaveScreenshot(['region', `${id}-top-${width}x${height}.png`], {
       stylePath,
     });
+  });
+}
+
+// Zermatt's contact sheet (REGION-09, 22 D-23; see the comment above RegionShot): the switch
+// and seven uncropped tiles with their captions. New in 22-08; the three PNGs come from a
+// visual-baselines.yml run and Tim commits them.
+for (const w of WIDTHS) {
+  test(`region zermatt-sheet @${w} reduced`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: w, height: HEIGHT });
+    await page.goto(`${regionHref('zermatt')}?layout=grid`);
+    await settle(page);
+    const tiles = page.locator('li[data-sheet-tile]');
+    await expect(tiles).toHaveCount(zermattViews.length);
+    // The band's top edge to the lower edge of the sticky nav, measured from both.
+    const offsetFromNav = () =>
+      page.locator(PHOTO_BAND).evaluate((band) => {
+        const probe = document.createElement('div');
+        probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--nav-h)';
+        document.body.appendChild(probe);
+        const navH = probe.getBoundingClientRect().height;
+        probe.remove();
+        return band.getBoundingClientRect().top - navH;
+      });
+    const distance = await offsetFromNav();
+    await page.evaluate((top) => window.scrollBy({ top, behavior: 'instant' }), distance);
+    await nextFrames(page);
+    expect(Math.abs(await offsetFromNav()), "the band starts at the nav's edge").toBeLessThan(1);
+    // Lazy images decode on their own time: every tile is ready before the shot.
+    await tiles.locator('img').evaluateAll(async (imgs: HTMLImageElement[]) => {
+      await Promise.all(imgs.map((img) => img.decode()));
+    });
+    await nextFrames(page);
+    await expect(page).toHaveScreenshot(['region', `zermatt-sheet-${w}.png`], { stylePath });
   });
 }
 

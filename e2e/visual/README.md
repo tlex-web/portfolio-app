@@ -9,10 +9,11 @@ region page viewport shots (`region/<id>-<position>-<width>.png`, 900 px
 high, reduced motion, since 18-14: Zermatt `top`, `plate`, `mid` and `end`,
 Ortler and Saalfelden `top` and `plate`; since 22-02 also the top of all three
 at 1440 x 800, `region/<id>-top-1440x800.png`, which shows the header picture
-and its caption row whole on a low window; 27 PNGs), plus the lightbox opened
+and its caption row whole on a low window; since 22-08 also Zermatt's contact
+sheet, `region/zermatt-sheet-<width>.png`; 30 PNGs), plus the lightbox opened
 from the Matterhorn-from-Zermatt figure in the Zermatt sequence
 (`lightbox/<width>.png`, viewport only), plus the menu shot at 375
-(`menu/375-current-focus.png`): 73 tests per scheme.
+(`menu/375-current-focus.png`): 76 tests per scheme.
 Every later plan is judged against these files.
 
 The region positions come from the data: `mid` centres the figure at index
@@ -23,7 +24,9 @@ sheet and its margin: from 1024 px the whole facts and plate block is in
 frame, below 1024 px the sheet, its pins and the margin; it waits for the lazy
 relief to load and decode. From 768 px each region shot waits for the altimeter
 rail's `data-rail-current` (1 at the top and the plate, index + 1 mid, N at
-the end). On a region with a drone loop (today Saalfelden) the `top` shots show
+the end). `sheet` is Zermatt at `?layout=grid`, scrolled so the top edge of the
+photograph band stands at the nav's lower edge; it has no rail, so it waits for
+its tiles. On a region with a drone loop (today Saalfelden) the `top` shots show
 the loop's poster, the flight title and the Play button, because the visual runs
 use reduced motion, and each shot waits for that button, which appears only
 after hydration. Every test
