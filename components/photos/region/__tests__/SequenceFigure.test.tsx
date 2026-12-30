@@ -6,7 +6,7 @@
  * use placeholder values.
  */
 import { render, within } from '@testing-library/react';
-import RegionSequence, { sequenceCountLabel } from '../RegionSequence';
+import RegionSequence, { sequenceCountLabel, shownCountLabel } from '../RegionSequence';
 import SequenceFigure, { collarParts } from '../SequenceFigure';
 import { figureSizes } from '@/lib/photos/image-sizes';
 import type { PhotoView } from '@/lib/photos/view-model';
@@ -74,6 +74,16 @@ describe('sequenceCountLabel (UI E5/zero-one-many)', () => {
     [7, '7 photographs, lowest first'],
   ])('%i -> %s', (n, label) => {
     expect(sequenceCountLabel(n)).toBe(label);
+  });
+});
+
+describe('shownCountLabel (22-10, a filtered contact sheet)', () => {
+  it.each([
+    [3, 9, '3 of 9 photographs, lowest first'],
+    [1, 9, '1 of 9 photographs, lowest first'],
+    [0, 9, '0 of 9 photographs, lowest first'],
+  ])('%i of %i -> %s', (shown, total, label) => {
+    expect(shownCountLabel(shown, total)).toBe(label);
   });
 });
 
@@ -164,7 +174,9 @@ describe('RegionSequence', () => {
       const band = container.querySelector('section[data-region-sequence]') as HTMLElement;
       expect(band.className).toContain('bg-gallery');
       expect(within(band).getByRole('heading', { level: 2, name: 'Photographs' })).toBeVisible();
-      expect(band.querySelector('[data-sequence-count]')?.textContent).toBe(
+      // With a layout switch the line has an ending for screen readers (LayoutSwitch.test.tsx).
+      const count = band.querySelector('[data-sequence-count]');
+      expect((count?.querySelector('[data-count-text]') ?? count)?.textContent).toBe(
         sequenceCountLabel(views.length)
       );
       expect(within(band).getByRole('link', { name: 'Skip to next region' })).toHaveAttribute(

@@ -2,39 +2,39 @@
 gsd_state_version: "1.0"
 milestone: v2.2
 milestone_name: Survey Refinements
-current_phase: 21
-current_phase_name: Slim CI & CI Policy
-status: verifying
-stopped_at: "Phase 21: verified with no gap; the four checks of 21-UAT.md wait for Tim. Drafts #182 (contact form), #183 (CI) and the one with these planning files wait for his merge"
-last_updated: "2026-12-28T00:50:39Z"
-last_activity: 2026-12-28
-last_activity_desc: Phase 21 verified, human checks open
-state_head: f2566dfe6e5baeecf2eb584dfefc5ecff36c6dc5
+current_phase: 23
+current_phase_name: Lightbox, Enquiry & Rights
+status: planning
+stopped_at: Phase 22 complete, ready to plan Phase 23
+last_updated: "2026-12-30T23:47:08.215Z"
+last_activity: 2026-12-31
+last_activity_desc: Phase 22 complete, transitioned to Phase 23
+state_head: c91861a7e669f098f3e113053ec1695bd521dd28
 progress:
   total_phases: 6
-  completed_phases: 1
-  total_plans: 24
-  completed_plans: 24
-  percent: 33
+  completed_phases: 3
+  total_plans: 37
+  completed_plans: 37
+  percent: 50
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-27)
+See: .planning/PROJECT.md (updated 2026-12-31)
 
 **Core value:** A portfolio that is visually memorable and distinctive (not another generic Tailwind site) while being stable and well-maintained under the hood.
-**Current focus:** Phase 21 — Slim CI & CI Policy
+**Current focus:** Phase 23 — Lightbox, Enquiry & Rights
 
 ## Current Position
 
-Phase: 21 (Slim CI & CI Policy) — EXECUTING
-Plan: 14 of 14
-Status: Verified with no gap; the human checks in 21-UAT.md are open
-Last activity: 2026-12-28 — Phase 21 verified, human checks open
+Phase: 23 — Lightbox, Enquiry & Rights
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-31 — Phase 22 complete, transitioned to Phase 23
 
-Progress: [███░░░░░░░] 33%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
@@ -69,6 +69,19 @@ Progress: [███░░░░░░░] 33%
 | Phase 21 P12 | 4 min | 1 tasks | 3 files |
 | Phase 21 P13 | 18 min | 3 tasks | 1 files |
 | Phase 21 P14 | 4 runs with waits | 3 tasks | 1 files |
+| Phase 22 P01 | 12 min | 3 tasks | 7 files |
+| Phase 22 P02 | 13 min | 3 tasks | 7 files |
+| Phase 22 P03 | 27 min with the wait for Tim | 3 tasks | 10 files |
+| Phase 22 P04 | 18 min | 3 tasks | 10 files |
+| Phase 22 P05 | 25 min with the wait for Tim | 3 tasks | 4 files |
+| Phase 22 P06 | 24 min | 3 tasks | 11 files |
+| Phase 22 P07 | 22 min | 3 tasks | 9 files |
+| Phase 22 P08 | 20 min | 3 tasks | 8 files |
+| Phase 22 P09 | 18 min with the wait for Tim | 3 tasks | 5 files |
+| Phase 22 P10 | 21 min | 3 tasks | 11 files |
+| Phase 22 P11 | 22 min | 3 tasks | 2 files |
+| Phase 22 P12 | 36 min, mostly CI | 2 tasks | 0 files |
+| Phase 22 P13 | 35 min, mostly CI | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -138,21 +151,44 @@ Recent decisions affecting current work:
 - [Phase 21]: 21-14: full suite run 52188086895 on 8fa447e is green (chromium 804, firefox 712, webkit 710, Visual Regression PASS, photo 4,156 ms, Home 3,080 ms); the first one (52182001518) was red only through the photo gate, fixed in #180 with Tim's OK to accept the page's own preview
 - [Phase 21]: 21-14: all 36 `ci/*` branches are deleted with Tim's OK, two throwaway tips are kept as `archive/ci/21-full-suite` and `archive/ci/21-red-smoke`, and every SHA is in `21-MAIN-RECORD.md`
 - [Phase 21]: #181 and #179 were merged one minute apart on 2026-12-28: their CI runs on `main` overlapped, neither cancelled the other, and each release waited for its own `CI OK`. The push of #181, planning files only, ran all checks
+- [Phase 22]: Discussion (Tim, 2026-12-30): header limit on every region page, centred; mini plate about 160 px on top of the rail, display only; contact sheet from 6 photos on; year and season filters from 8 photos on, only in the contact sheet, so nothing shows today; the lightbox always steps the whole region
+- [Phase 22]: Push permission (Tim, 2026-12-30): `ci/22-*` branches, the phase branch with one draft pull request and re-runs of its CI, and each baseline or full-suite run a plan names in advance (22 D-24)
+- [Phase 22]: 22-01: the client-JS cap has 4,096 B of room for Phase 22 in its own commit (a70a46b); a local Windows build stands at 1,841,779 B, 7 B over the old cap, and CI's figure is read in 22-03
+- [Phase 22]: 22-01: view-transition names come only from `lib/view-transition-names.ts`; a component that mounts a name needs its row in `TRANSITION_SURFACES` in the same commit
+- [Phase 22]: 22-01: the lightbox returns focus by slug: the photo shown, else the photo opened, else the main h1
+- [Phase 22]: 22-02: the region header's picture is capped by the window height from 640 px (24rem floor, 17rem reserve) on the server-side wrapper, so it costs no client JS; at 1440 x 800 the caption row ends at y = 785 instead of 933 on all three regions
+- [Phase 22]: 22-03: baseline set 1 (header slot, 7 changed and 3 new PNGs) is committed by Tim as 41a6e9b and proven by full-suite run 52791210092 (part=visual, 146 passed); CI's client-JS figure equals the local one, 1,841,779 B
+- [Phase 22]: 22-04: a 160 px mini plate (server HTML, lit by CSS from `data-rail-current`) stands on the rail from 768 px of width and 40rem of window height (45rem for 14 to 16 photos); the rail column is 160 px; client JS 1,841,792 B (+13 B)
+- [Phase 22]: 22-05: baseline set 2 (mini plate, 4 changed PNGs) is committed by Tim as af68515 and proven by full-suite run 52799606384 (part=visual); CI's client-JS figure is 1,841,792 B
+- [Phase 22]: 22-06: `?layout=grid` shows a contact sheet for a region with at least 6 photos (Zermatt today), rendered on the server with 0 B of client JS; every other value and every smaller region shows the sequence, and the plain pages' markup is unchanged
+- [Phase 22]: 22-07: two server-rendered links (`SegmentLink`) switch the layout with `replace`, `scroll={false}` and the transition type `LAYOUT_SWITCH`, so nothing morphs; client JS 1,841,867 B (+75 B)
+- [Phase 22]: 22-07: open, not decided by Tim: Next's route announcer may also read the h1 after a switch (WINDOWS.md entry 9), and Zermatt's sequence scrolls 40 px sideways at 320 px since Phase 18 (deferred-items.md)
+- [Phase 22]: 22-08: the lightbox, the focus return, the audits and the offline cache treat the contact sheet and the mini plate like the rest of the site (Chromium; 534 browser tests), with one new smoke test on every push and no defect found
+- [Phase 22]: 22-09: baseline set 3 (contact sheet, 3 new and 2 changed PNGs) is committed by Tim as 08a8d06 and proven by full-suite run 52815967056 (part=visual, 152 passed); 76 baselines per scheme
+- [Phase 22]: Tim, 2026-12-30: "yes accept the announcement and fix the camera name": Next's extra route announcement is a known limit (WINDOWS.md entry 9 waived), and the camera name in the sequence may wrap below 360 px
+- [Phase 22]: 22-10: year and season filters exist for a contact sheet of at least 8 photos where at least two values have 2 or more photos each; no live page shows them and the HTML of 8 region URLs is byte-identical; client JS unchanged at 1,841,867 B
+- [Phase 22]: 22-11: the filter row works by keyboard, with axe and at 320 to 1440 px on nine made-up photos in a rewritten page answer (no fixture route), and 8 rows prove that no live region page shows a filter
+- [Phase 22]: 22-12: the engine run 52826949663 on 99493e8 is green in all three engines (chromium 915, firefox 815, webkit 813), with no finding; eight rows of the phase run in Chromium only
+- [Phase 22]: Tim, 2026-12-30: "yes, fix the photo viewer too": below 375 px the viewer's camera name and capture time wrap (24f206c); client JS 1,841,967 B, and `ExifStrip.tsx` joins the client files this phase changed
+
+- [Phase 22]: 22-13: draft pull request #185 is green; the closing full suite 52855993003 on dec7c41 passed all five jobs (chromium 934, firefox 834, webkit 832); client JS 1,841,930 B in CI, 158 B over the base; test count 4,227
+- [Phase 22]: Screen-reader check passed by Tim with Windows Narrator on 2026-12-31 (22-UAT.md): the count line is read after each switch, and the region's name too
 
 ### Pending Todos
 
-- [2026-12-19] [ui] Keep the drone loop's Pause button on the first screen on low windows — [todo file](todos/pending/2026-12-19-keep-the-drone-loop-s-pause-button-on-the-first-screen-on-lo.md) (VIDEO-04, Phase 22)
-
 ### Blockers/Concerns
 
+- [Phase 22] Not live yet: pull request #185 waits for Tim's merge. Cut the Phase 23 branch from `gsd/phase-22-discuss` or from `main` after the merge.
+- [Phase 23] Left open by Phase 22, and proposed for Phase 23 without Tim's answer so far: the header row leaves the first screen when the browser's text size is 24 px (`--nav-h` is px, the nav is rem), IN-03, and two assertions no test makes (22-VALIDATION is partial for them). All in `22-region-page-refinements/deferred-items.md`.
 - [Phase 20 review] Resolved on 2026-12-27: all three warnings about the new budget gates (WR-01, WR-03, WR-04) are fixed in 21-01 and closed in `20-VALIDATION.md`, with full-suite run 52144189157 as the container proof of the photo gate.
 - [Phase 20] `20-VERIFICATION.md` reads `stale` since `e225406`, because it covers `scripts/guards/selftest.mjs`. That commit only adds tests, so the `passed` result of 2026-12-27 stands.
+- [Phase 21] `21-VERIFICATION.md` was `passed` when the phase was closed on 2026-12-28. It reads `stale` since `main` was merged back in, because #183 changed `ci.yml`, the guard and the photo test, which it covers. Those changes were tested on their own, so the result stands.
 - [Phase 20] The development-only npm advisories, fixed and left open, are listed in `.planning/phases/20-toolchain-baselines/20-ADVISORIES.md` (none left open on 2026-12-27). Phase 21's audit gate (CI-06) starts from that list.
 - [Production] Resolved on 2026-12-27: the contact form was down from 2026-12-24 (last good keep-alive 2026-12-23) until 11:41 UTC on 2026-12-27, because Upstash had removed the free database although the daily `PING` succeeded for six weeks. Tim created a new database and set its values in GitHub and Vercel; `npm run test:prod-form` passes 4 of 4 without sending an email. The daily job writes a key since #176 (`6da8aef`); run 52099645788 wrote to the new database. Still to watch: whether a daily write keeps it alive. Upstash sends warning emails after 15 and 22 days, so about 2027-01-26 is the first date that proves it.
 - [Production] Resolved on 2026-12-27: the live service worker was never injected, because Vercel copies `public/` inside `next build` and the injection ran in npm `postbuild`. Quick task 261227-hp0 moved it to `prebuild` (#177, `d5ce656`, live 12:53 UTC). `npm run test:prod-form -- service-worker.prod` passes on production, and in a real browser the live worker installs with both contour files and serves `/offline` without a network. From now on each release reloads open tabs once (EDGE-02) and empties "Saved on this device" on `/offline`; both are the v2.0 design. The cut-over from one injected release to the next has not been watched in production yet.
 - [Phases 22-25] Home has 19,303 B of JS transfer left under the HOME-08 limit (449,467 of 468,770 B, perf run 52039294942), down from 30,823 B at the end of v2.1. All feature phases share this room. HOME-08 counts transferred bytes and runs only in the `perf` suite; the 4,096 B allowance per phase counts raw file bytes. The cause of the +11,520 B was not analysed (`20-08-SUMMARY.md`).
-- [Production] Open since 2025-11: the contact form tells the visitor that a message was sent although the send failed. `lib/email.ts` ignores the error that Resend returns instead of throwing. Reproduced on 2026-12-28 with a refused key, a used-up quota and no network. The last email known to have arrived is Tim's test of 2026-11-06; a send that failed since then would have left no trace in the site's logs. The fix is draft pull request #182 (CR-02 in `21-REVIEW.md`); after its merge one real test message shows whether sending works.
-- [Phase 21 review] Draft pull request #183 closes WR-04 (a lint or unit-test step can no longer hide its failure) and logs the arrival time of the photo page's large picture (WR-05). A limit for that time is still to be set, once a few full suite runs have measured it. The rest is in `21-REVIEW-DISPOSITION.md`.
+- [Production] Since 2025-11 the contact form told the visitor that a message was sent although the send had failed. `lib/email.ts` ignored the error that Resend returns instead of throwing. Reproduced on 2026-12-28 with a refused key, a used-up quota and no network. The last email known to have arrived is Tim's test of 2026-11-06; a send that failed since then would have left no trace in the site's logs. The fix is merged as #182 (`679a3f8`, CR-02 in `21-REVIEW.md`); one real test message still has to show that sending works.
+- [Phase 21 review] #183 (`056da0a`) closed WR-04 (a lint or unit-test step can no longer hide its failure) and logs the arrival time of the photo page's large picture (WR-05). A limit for that time is still to be set, once a few full suite runs have measured it. The rest is in `21-REVIEW-DISPOSITION.md`.
 
 Carried from v2.1, with the phase that closes each:
 
@@ -214,12 +250,12 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-28T00:50:39Z
-Stopped at: Phase 21: verified with no gap; the four checks of 21-UAT.md wait for Tim. Drafts #182 (contact form), #183 (CI) and the one with these planning files wait for his merge
+Last session: 2026-12-30T23:47:40.491Z
+Stopped at: Phase 22 complete, ready to plan Phase 23
 Resume file: None
 
 ## Operator Next Steps
 
-- `/gsd-verify-work 21` goes through the four checks of `21-UAT.md`; after them Phase 21 is closed and Phase 22 starts with `/gsd-discuss-phase 22`
-- Tim merges #182 (contact form) first, then #183 (CI) and the pull request with these planning files, each with a merge commit
-- After #182 is live: send one real test message through the form
+- Merge draft pull request #185: "Ready for review", then "Create a merge commit". This releases to production. Then `/gsd-discuss-phase 23`. The stale `gsd/phase-22-region-page-refinements` in the main checkout can be fast-forwarded to `gsd/phase-22-discuss`
+- Send one real test message through the contact form now that #182 is on `main`
+- On 2027-01-01 look at the first monthly Dependabot pull requests

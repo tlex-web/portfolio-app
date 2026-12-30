@@ -38,7 +38,12 @@ import type { PhotoView } from '@/lib/photos/view-model';
  * while the eye reads one mono line. Each value is a nowrap unit; the
  * aria-hidden ' ·' separator sits at the end of the unit before it, followed
  * by a plain space inside the same dd (valid dl content), so a line wraps only
- * after a separator, never inside a value or before a '·'.
+ * after a separator, never inside a value or before a '·'. The one exception, below
+ * 375 px, is a camera or lens name wider than the column (EXIF_LINES). The date hangs on
+ * the last word of the place; below 375 px the line may also break between its '·' and
+ * the date, because the two together can be wider than the column (22 WR-01). The other
+ * spaces of that tail are no-break spaces rather than nowrap boxes, which would shift
+ * its glyphs by a fraction of a pixel at every width.
  * The strip holds no link but the page trail's crumbs, and no download control (LBOX-07);
  * its one control is the share slot's button (scroll tier).
  */
@@ -67,6 +72,14 @@ export function ListLine({ rows }: { rows: readonly ListRow[] }) {
     </Fragment>
   ));
 }
+
+/**
+ * The class of a list of EXIF lines, here and in the sequence's captions. ListLine keeps
+ * every value on one line; below 375 px `exif-names` (app/globals.css) lets a name on
+ * line 1 (camera, lens) wrap if it is wider than the column, so nothing scrolls sideways
+ * at 320 px, which is also 400 % zoom (22-UI-SPEC "Accessibility").
+ */
+export const EXIF_LINES = 'exif-names font-mono text-sm text-ink tabular-nums';
 
 /** The EXIF rows as list lines: line 1 (camera · lens), line 2 (focal · aperture · shutter · ISO); empty lines left out. */
 export function exifLineRows(strip: PhotoView['strip']): ListRow[][] {
@@ -136,9 +149,9 @@ export default function ExifStrip({
           </Title>
           <p className="mt-1 font-mono text-sm text-ink-muted tabular-nums">
             {strip.placeDate.place}
-            <span data-strip-date="" className="whitespace-nowrap">
-              {' · '}
-              {strip.placeDate.date}
+            <span data-strip-date="" className="whitespace-nowrap max-[375px]:whitespace-normal">
+              {'\u00a0· '}
+              {strip.placeDate.date.replaceAll(' ', '\u00a0')}
             </span>
           </p>
           <p className="mt-2 max-w-prose text-base text-ink-muted">{story}</p>
@@ -151,7 +164,7 @@ export default function ExifStrip({
             </p>
           )}
           {exifLines.length > 0 && (
-            <dl data-strip-exif="" className="font-mono text-sm text-ink tabular-nums">
+            <dl data-strip-exif="" className={EXIF_LINES}>
               {exifLines.map((rows, i) => (
                 <div key={i} data-strip-line="">
                   <ListLine rows={rows} />

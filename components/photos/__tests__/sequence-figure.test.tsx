@@ -97,14 +97,14 @@ function sizesWidth(sizes: string, vw: number, vh: number): number {
 /**
  * The width the CSS renders a figure at, modelled from the page layout
  * independently of image-sizes.ts: the max-w-6xl container (1152 px) less its
- * px-4 / sm:px-6 / lg:px-8 gutters, less the 6rem rail column and its gap-6
+ * px-4 / sm:px-6 / lg:px-8 gutters, less the 10rem rail column and its gap-6
  * from 768 px; then the figure box min(100%, max(16rem, (100svh - 4rem nav -
  * 12rem) * ar)).
  */
 function renderedWidth(ar: number, vw: number, vh: number): number {
   const gutter = vw >= 1024 ? 32 : vw >= 640 ? 24 : 16;
   const container = Math.min(vw, 1152) - 2 * gutter;
-  const column = vw >= 768 ? container - 96 - 24 : container;
+  const column = vw >= 768 ? container - 160 - 24 : container;
   return Math.min(column, Math.max(16 * 16, (vh - 4 * 16 - 12 * 16) * ar));
 }
 
@@ -420,14 +420,23 @@ describe('the figure box in place of justified rows (successors of photos-justif
     expect(renderedWidth(ar(v), 844, 390)).toBe(FIGURE_MIN_PX);
   });
 
-  it('gives a 3:2 and a 3:4 figure one image height at 1440 x 900 (the viewport cap, 644 px)', () => {
-    const cap = 900 - NAV_PX - FIGURE_CHROME_PX;
+  it('gives a 3:2 and a 3:4 figure one image height at 1440 x 840 (the viewport cap, 584 px)', () => {
+    const cap = 840 - NAV_PX - FIGURE_CHROME_PX;
+    expect(cap).toBe(584);
     for (const slug of ['matterhorn-from-zermatt', 'meadow-stream-below-the-peaks']) {
       const v = view(slug);
       const sizes = renderFigure(v).querySelector('img')?.getAttribute('sizes') as string;
-      expect(sizesWidth(sizes, 1440, 900) / ar(v)).toBeCloseTo(cap, 0);
-      expect(renderedWidth(ar(v), 1440, 900) / ar(v)).toBeCloseTo(cap, 6);
+      expect(sizesWidth(sizes, 1440, 840) / ar(v)).toBeCloseTo(cap, 0);
+      expect(renderedWidth(ar(v), 1440, 840) / ar(v)).toBeCloseTo(cap, 6);
     }
+  });
+
+  it('lets a 3:2 figure meet the 904 px photo column at 1440 x 900 (22-04, D-04)', () => {
+    const v = view('matterhorn-from-zermatt');
+    expect(ar(v)).toBeCloseTo(1.5, 2);
+    const sizes = renderFigure(v).querySelector('img')?.getAttribute('sizes') as string;
+    expect(sizesWidth(sizes, 1440, 900)).toBe(904);
+    expect(renderedWidth(ar(v), 1440, 900)).toBe(904);
   });
 
   it('renders no collar line for a view without a Position row (nothing reserved)', () => {

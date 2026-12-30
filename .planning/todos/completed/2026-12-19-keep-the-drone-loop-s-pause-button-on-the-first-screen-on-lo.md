@@ -4,6 +4,7 @@ title: Keep the drone loop's Pause button on the first screen on low windows
 area: ui
 severity: minor
 resolves_phase: 22
+completed: 2026-12-31
 files:
   - components/photos/region/HeaderSlot.tsx:41-73
   - components/photos/region/DroneLoop.tsx:200-243
@@ -34,3 +35,19 @@ Limit the header picture's height on low windows so that the picture and its 44 
 - **Image sizes:** `headerSlotSizes` assumes the full container width, so `sizes` has to follow the new width.
 - **No layout shift:** the box must have its size before the poster loads (CLS 0 today), and phones keep the full-bleed picture.
 - **Evidence:** a browser row for the button's position at 1440 x 800, new region screenshots (Tim commits the PNGs), and the region LCP in the perf spec.
+
+## Closed
+
+2026-12-31, by plan 22-02 (VIDEO-04). The picture's box is now capped by the window height, on the server-side wrapper in `HeaderSlot.tsx`, so it costs no client JavaScript. The cap holds for all three region pages.
+
+Measured in Chromium on the production build at a window width of 1440 px, scroll 0. The caption row holds the 44 px button.
+
+| Window height | Picture | Caption row ends at | Button visible at first paint |
+|---|---|---|---|
+| 768 | 768 x 432 px | 753 px | all 44 px |
+| 800 | 825 x 464 px | 785 px (933 before) | all 44 px |
+| 900 | 1003 x 564 px | 885 px | all 44 px |
+
+It fits from 552 px of window height. Below that the picture stops at 384 x 216 px, and one scroll shows it with its row (accepted by Tim in 22-UI-SPEC, answer 2). The browser rows are in `e2e/photos-region.spec.ts`, "Region header on the first screen". They passed in Chromium, Firefox and WebKit in the closing run 52855993003.
+
+The change is on draft pull request #185 and reaches the live site with its merge.

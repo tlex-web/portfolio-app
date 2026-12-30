@@ -9,5 +9,11 @@
     "method": "raw byte sum of every .js file under .next/static/chunks after npm run build"
   },
   "perPhaseAllowanceBytes": 4096,
-  "allowances": []
+  "allowances": [
+    {
+      "phase": "22",
+      "bytes": 4096,
+      "reason": "region page refinements: mini plate slot, layout switch type, focus by photo (22 D-21)"
+    }
+  ]
 }

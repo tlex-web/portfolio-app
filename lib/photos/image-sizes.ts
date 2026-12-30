@@ -1,13 +1,14 @@
 /**
  * The photo image `sizes` (13 #34; 18-RESEARCH "sizes per breakpoint (13 #34)
  * and LCP"; 18-UI-SPEC Contract 2 "Sequence" and "Figure = map collar"): the
- * region page's figures and header slot, and the viewer stage (18-19). Pure,
+ * region page's figures, contact-sheet tiles and header slot, and the viewer stage (18-19). Pure,
  * and its one import is lightbox-tiers.ts, itself import-free: every number in
  * a `sizes` string derives from the layout constants below or the lightbox
  * tiers, so a layout change moves the string, and lib/__tests__/image-sizes.test.ts
- * scans the components whose CSS spells the same values (the 16rem floor, the
- * 12rem chrome, the 6rem rail column, the stage's 70svh scroll cap), so CSS and
- * TypeScript cannot drift apart.
+ * scans the components whose CSS spells the same values (the figure's 16rem
+ * floor and 12rem chrome, the header slot's 24rem floor and 17rem reserve, the
+ * 10rem rail column, the sheet's columns and gaps, the stage's 70svh scroll cap),
+ * so CSS and TypeScript cannot drift apart.
  *
  * Each term is an upper bound of the rendered width, so the browser never
  * under-fetches: `vh` is the largest of the viewport units the CSS uses (`svh`),
@@ -24,6 +25,12 @@ import {
 /** The container's content width at its max: max-w-6xl (1152) minus the lg gutters (2 x 32). */
 export const CONTENT_MAX_PX = 1088;
 
+/** The header slot's reserve (17rem): band 181 px, mt-6 24, mt-2 8, caption row 44 and 15 px of air. */
+export const HEADER_SLOT_RESERVE_PX = 272;
+
+/** The header slot's width floor (24rem; the box is then 216 px high), for very low windows. */
+export const HEADER_SLOT_MIN_PX = 384;
+
 /** The container's inline padding per side: px-4, sm:px-6, lg:px-8. */
 export const GUTTER_PX = { base: 16, sm: 24, lg: 32 } as const;
 
@@ -34,8 +41,8 @@ export const GUTTER_PX = { base: 16, sm: 24, lg: 32 } as const;
  */
 export const WIDE_FROM_PX = 1216;
 
-/** The rail column beside the photos from 768 px (w-24; 18-12 fills it). */
-export const RAIL_COLUMN_PX = 96;
+/** The rail column beside the photos from 768 px (10rem): the mini plate's side (22-04, D-04). */
+export const RAIL_COLUMN_PX = 160;
 
 /** The gap between the photo column and the rail column (gap-6). */
 export const RAIL_GAP_PX = 24;
@@ -52,10 +59,16 @@ export const FIGURE_CHROME_PX = 192;
 /** The figure width floor (16rem), so a portrait stays readable on a landscape phone. */
 export const FIGURE_MIN_PX = 256;
 
-/** The photo column at full width: 1088 - 96 - 24 = 968 px. */
+/** The photo column at full width: 1088 - 160 - 24 = 904 px. */
 export const PHOTO_COLUMN_MAX_PX = CONTENT_MAX_PX - RAIL_COLUMN_PX - RAIL_GAP_PX;
 
-/** The rail appears from this viewport width (md). */
+/** The contact sheet's columns, below and from 768 px (22-06, D-11). */
+export const SHEET_COLUMNS = { base: 2, md: 3 } as const;
+
+/** The gap between the sheet's columns, below and from 768 px (gap-x-4, md:gap-x-6). */
+export const SHEET_GAP_PX = { base: 16, md: 24 } as const;
+
+/** The rail and the sheet's third column appear from this viewport width (md). */
 const MD_PX = 768;
 
 function ratio(ar: number): string {
@@ -68,8 +81,8 @@ function ratio(ar: number): string {
 /**
  * The `sizes` of a sequence figure's image, from the figure box
  * `min(100%, max(16rem, calc((100svh - var(--nav-h) - 12rem) * var(--ar))))`
- * inside the photo column: 968 px from 1216 px, `100vw - 168px` from 768 px
- * (two 24 px gutters, the 96 px rail and its 24 px gap), else `100vw - 32px`.
+ * inside the photo column: 904 px from 1216 px, `100vw - 232px` from 768 px
+ * (two 24 px gutters, the 160 px rail and its 24 px gap), else `100vw - 32px`.
  *
  * @throws RangeError for a ratio that is not a positive finite number.
  */
@@ -94,11 +107,17 @@ const LG_PX = 1024;
  * The `sizes` of the region header slot's cover (D-05; 18-UI-SPEC Contract 2
  * "Header slot"; P3 default). The slot is a 16:9 box, full-bleed below 640 px
  * (100vw), the container's content width above (100vw - 48px from 640 px,
- * 100vw - 64px from 1024 px, 1088 px from 1216 px). The cover is contained in
- * it, never cropped, so its rendered width is the box width times
- * min(1, 9/16 * ar): a 16:9 or wider cover spans the box, a 3:2 one
- * pillarboxes slightly, a portrait one pillarboxes a lot. The px term is
- * rounded up and the factor printed to four decimals.
+ * 100vw - 64px from 1024 px, 1088 px from 1216 px). From 640 px the wrapper in
+ * HeaderSlot.tsx also caps the box by the window height, so picture and caption
+ * row fit the first screen (22-UI-SPEC Contract 1; VIDEO-04):
+ * `min(100%, max(24rem, calc((100svh - var(--nav-h) - 17rem) * 16 / 9)))`.
+ *
+ * The cover is contained in the box, never cropped, so its rendered width is the
+ * box width times min(1, 9/16 * ar): a 16:9 or wider cover spans the box, a 3:2
+ * one pillarboxes slightly, a portrait one pillarboxes a lot. The cap follows:
+ * the floor times that factor, and the capped height times the cover's own ratio
+ * (at most 16:9). The px terms are rounded up, the factor and the ratio printed
+ * to four decimals. `vh` against the CSS's `svh` keeps the term an upper bound.
  *
  * @throws RangeError for a ratio that is not a positive finite number.
  */
@@ -107,13 +126,36 @@ export function headerSlotSizes(ar: number): string {
   const factor = Math.min(1, ar / SLOT_RATIO);
   const full = factor >= 0.99995;
   const f = factor.toFixed(4);
+  const px = (boxWidth: number) => `${full ? boxWidth : Math.ceil(boxWidth * factor)}px`;
   const box = (inset: number) =>
     full ? `calc(100vw - ${inset}px)` : `calc((100vw - ${inset}px) * ${f})`;
+  const drawn = ratio(Math.min(ar, SLOT_RATIO));
+  const cap = `max(${px(HEADER_SLOT_MIN_PX)}, calc((100vh - ${NAV_PX + HEADER_SLOT_RESERVE_PX}px) * ${drawn}))`;
   return [
-    `(min-width: ${WIDE_FROM_PX}px) ${full ? CONTENT_MAX_PX : Math.ceil(CONTENT_MAX_PX * factor)}px`,
-    `(min-width: ${LG_PX}px) ${box(2 * GUTTER_PX.lg)}`,
-    `(min-width: ${SM_PX}px) ${box(2 * GUTTER_PX.sm)}`,
+    `(min-width: ${WIDE_FROM_PX}px) min(${px(CONTENT_MAX_PX)}, ${cap})`,
+    `(min-width: ${LG_PX}px) min(${box(2 * GUTTER_PX.lg)}, ${cap})`,
+    `(min-width: ${SM_PX}px) min(${box(2 * GUTTER_PX.sm)}, ${cap})`,
     full ? '100vw' : `calc(100vw * ${f})`,
+  ].join(', ');
+}
+
+/**
+ * The `sizes` of a contact-sheet tile (22-06; 22-UI-SPEC Contract 3 "Tile"): the
+ * container's content width less the column gaps, over the columns. The sheet has
+ * no rail column beside it, and a tile fills its column at any ratio, so one string
+ * serves every tile: 347 px from 1216 px, a third from 768 px, a half below.
+ */
+export function tileSizes(): string {
+  const { base, md } = SHEET_COLUMNS;
+  const column = (gutter: number, columns: number, gap: number) =>
+    `calc((100vw - ${2 * gutter + (columns - 1) * gap}px) / ${columns})`;
+  const widest = Math.ceil((CONTENT_MAX_PX - (md - 1) * SHEET_GAP_PX.md) / md);
+  return [
+    `(min-width: ${WIDE_FROM_PX}px) ${widest}px`,
+    `(min-width: ${LG_PX}px) ${column(GUTTER_PX.lg, md, SHEET_GAP_PX.md)}`,
+    `(min-width: ${MD_PX}px) ${column(GUTTER_PX.sm, md, SHEET_GAP_PX.md)}`,
+    `(min-width: ${SM_PX}px) ${column(GUTTER_PX.sm, base, SHEET_GAP_PX.base)}`,
+    column(GUTTER_PX.base, base, SHEET_GAP_PX.base),
   ].join(', ');
 }
 

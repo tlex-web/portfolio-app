@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import Link from 'next/link';
-import { ListLine, exifLineRows } from '@/components/photos/ExifStrip';
+import { EXIF_LINES, ListLine, exifLineRows } from '@/components/photos/ExifStrip';
 import FigureTransition from '@/components/photos/region/FigureTransition';
 import { figureSizes } from '@/lib/photos/image-sizes';
 import { photoHref } from '@/lib/photos/routes';
@@ -36,7 +36,8 @@ import type { PhotoView } from '@/lib/photos/view-model';
  * - The caption: the title; the mono data line of nowrap parts joined at
  *   ' · ', starting with 'n / N' below 768 px only (aria-hidden: the list gives
  *   the position); then the EXIF lines as the viewer strip prints them, or the
- *   film line. Always visible: no overlay, no hover reveal.
+ *   film line. Always visible: no overlay, no hover reveal. Below 375 px a camera or
+ *   lens name wider than the column wraps (EXIF_LINES); the longest is 344 px wide.
  */
 
 /** The figure box (Contract 2 "Figure box"): 16rem floor, 12rem chrome; image-sizes.test.ts pins both. */
@@ -150,7 +151,7 @@ export default function SequenceFigure({ view, n, N }: { view: PhotoView; n: num
             </p>
           )}
           {exif.length > 0 && (
-            <dl data-figure-exif="" className="font-mono text-sm text-ink tabular-nums">
+            <dl data-figure-exif="" className={EXIF_LINES}>
               {exif.map((rows, i) => (
                 <div key={i}>
                   <ListLine rows={rows} />

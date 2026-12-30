@@ -23,8 +23,10 @@ const BADGE_APPROX = 'border-2 border-dashed border-ink bg-surface text-ink';
  * plate"): the h2 'Map' and an ordered list of the plate's photos in the
  * sequence order (1 = lowest). Server component, zero JS.
  *
- * Each row is a native same-page anchor to the photo's figure,
- * `#photo-{slug}` (the li of SequenceFigure, tabIndex -1): the jump is
+ * Each row is a native anchor whose link the page gives (`jumpHref`): the photo's
+ * place on this page, or, for a photo that a filter hides, the contact sheet without
+ * filters at that photo (22 WR-02). On this page it leads to
+ * `#photo-{slug}` (the li of SequenceFigure or PhotoTile, tabIndex -1): the jump is
  * instant (P2 as drafted), lands the figure's top collar 16 px under the nav
  * through the global scroll-margin-top, moves the focus starting point into
  * it, never opens the lightbox, and works without JavaScript. The plate's
@@ -36,14 +38,21 @@ const BADGE_APPROX = 'border-2 border-dashed border-ink bg-surface text-ink';
  * `data-key-badge` are the hooks of the list-plate sync, which plateCss
  * emits as `:has()` rules (lib/photos/plate-layout.ts).
  */
-export default function PlateKey({ pins }: { pins: readonly PlateKeyRow[] }) {
+export default function PlateKey({
+  pins,
+  jumpHref,
+}: {
+  pins: readonly PlateKeyRow[];
+  /** The link to a photo by its slug, the same as its badge's on the plate. */
+  jumpHref: (slug: string) => string;
+}) {
   return (
     <section aria-labelledby="region-map">
       <h2 id="region-map">Map</h2>
       <ol aria-label="Photographs on the map, lowest first" className="mt-4">
         {pins.map((p) => (
           <li key={p.slug}>
-            <a href={`#photo-${p.slug}`} data-key-row={p.slug} className={ROW}>
+            <a href={jumpHref(p.slug)} data-key-row={p.slug} className={ROW}>
               <span
                 aria-hidden="true"
                 data-key-badge

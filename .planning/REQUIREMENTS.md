@@ -43,10 +43,10 @@ Requirements for milestone v2.2 Survey Refinements. Each maps to exactly one roa
 
 ### Region Pages
 
-- [ ] **VIDEO-04**: On region pages, the header picture or loop and its 44 px control row fit on the first screen at 1440 × 800 and on other low windows (from the 2026-12-19 todo), with CLS still 0, `sizes` following the new width and phones keeping the full-bleed picture
-- [ ] **REGION-08**: A sticky mini plate beside the region sequence marks where the current photo was taken, and it never covers the focus restored after the lightbox closes (REGION-F1)
-- [ ] **REGION-09**: Visitors can switch a region page to a grid (contact sheet) of uncropped tiles in altitude order and back; the choice lives in the URL (`?layout=grid`, never `?view=`) without adding history entries, and works by keyboard and screen reader (REGION-F2)
-- [ ] **PHOTO-09**: Tag filters appear on a region page only when a filter splits that region's photos under one fixed rule, keep their state in the URL, and are tested with injected data while no live region meets the rule (PHOTO-F3)
+- [x] **VIDEO-04**: On region pages, the header picture or loop and its 44 px control row fit on the first screen at 1440 × 800 and on other low windows (from the 2026-12-19 todo), with CLS still 0, `sizes` following the new width and phones keeping the full-bleed picture
+- [x] **REGION-08**: A sticky mini plate beside the region sequence marks where the current photo was taken, and it never covers the focus restored after the lightbox closes (REGION-F1)
+- [x] **REGION-09**: Visitors can switch a region page to a grid (contact sheet) of uncropped tiles in altitude order and back; the choice lives in the URL (`?layout=grid`, never `?view=`) without adding history entries, and works by keyboard and screen reader (REGION-F2)
+- [x] **PHOTO-09**: Tag filters appear on a region page only when a filter splits that region's photos under one fixed rule, keep their state in the URL, and are tested with injected data while no live region meets the rule (PHOTO-F3)
 
 ### Lightbox, Enquiry & Rights
 
@@ -132,10 +132,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CLEAN-06 | Phase 20 | Complete |
 | DATA-16 | Phase 24 | Pending |
 | SEO-05 | Phase 20 | Complete |
-| VIDEO-04 | Phase 22 | Pending |
-| REGION-08 | Phase 22 | Pending |
-| REGION-09 | Phase 22 | Pending |
-| PHOTO-09 | Phase 22 | Pending |
+| VIDEO-04 | Phase 22 | Complete |
+| REGION-08 | Phase 22 | Complete |
+| REGION-09 | Phase 22 | Complete |
+| PHOTO-09 | Phase 22 | Complete |
 | LBOX-10 | Phase 23 | Pending |
 | PHOTO-10 | Phase 23 | Pending |
 | SEO-06 | Phase 23 | Pending |

@@ -71,8 +71,8 @@ Full details: [milestones/v2.1-ROADMAP.md](milestones/v2.1-ROADMAP.md)
 **Execution order:** 20 → 21 → 22 → 23 → 24 → 25, one at a time. Phase 20 upgrades the toolchain and fixes the measuring points while every push still runs the full three-engine CI with visual regression. Phase 21 cuts CI and merges alone. It closes only after two observations on `main`: Vercel holding production on its merge commit until that commit's own `CI OK`, and the first hand-started full-suite run. Phase 22 adds the view-transition name registry and the thumbnail grid that Phases 23 and 24 reuse. Phase 24 needs only Phase 22 and could run before Phase 23 if Tim prefers. Phase 25 is last and waits for 2027-01-19, when 30 days of traffic exist for the transfer re-projection. If Phase 24 closes earlier, Phase 25 waits and nothing else is blocked.
 
 - [x] **Phase 20: Toolchain & Baselines** - `main`'s Dependabot updates and Playwright 1.66 proven under the full three-engine CI, dev-only advisories fixed, a committed client-JS cap and a photo-page LCP budget, plus the meta description, `THREE.Clock` and real-Safari leftovers (completed 2026-12-27)
-- [ ] **Phase 21: Slim CI & CI Policy** - Basics plus a Chromium smoke suite on every pull request and `main` push in about 5 minutes, the full suite on demand, a stricter `CI OK` guard and audit gate, monthly grouped Dependabot, and the CodeQL, limit-probe and `ci/*` branch leftovers
-- [ ] **Phase 22: Region Page Refinements** - The Pause control on the first screen, a sticky mini plate, a contact-sheet grid toggle and tag filters that appear only when useful, all server-first
+- [x] **Phase 21: Slim CI & CI Policy** - Basics plus a Chromium smoke suite on every pull request and `main` push in about 5 minutes, the full suite on demand, a stricter `CI OK` guard and audit gate, monthly grouped Dependabot, and the CodeQL, limit-probe and `ci/*` branch leftovers (completed 2026-12-28)
+- [x] **Phase 22: Region Page Refinements** - The Pause control on the first screen, a sticky mini plate, a contact-sheet grid toggle and tag filters that appear only when useful, all server-first (completed 2026-12-31)
 - [ ] **Phase 23: Lightbox, Enquiry & Rights** - "Ask about this photo", an image-rights page with `license` in every photo's JSON-LD, and a lightbox thumbnail index for large regions
 - [ ] **Phase 24: Overview Borders & Morph** - Data-driven plate placement, country borders on the overview, and a View Transition from an overview marker into the region page
 - [ ] **Phase 25: Drone Loops in Sequence & Lightbox** - A transfer re-projection from real traffic, then drone loops inline in a region's sequence and in the lightbox (not before 2027-01-19)
@@ -143,7 +143,7 @@ Plans:
   3. On this phase's own merge into `main`, Vercel holds production until the merge commit's own `CI OK` turns green and then promotes it. The hold and the release are observed and recorded, and `CI OK` is still the only required check.
   4. The full suite (every Playwright test in three engines, the visual regression and the budget specs) runs green from its own hand-started workflow on `main` and never reports `CI OK`. The guard enforces that shape: it rejects a `ci.yml` with any trigger besides `push` and `pull_request`, a `concurrency` setting that can cancel a run on `main`, and any other workflow reporting `CI OK`, and every failure message of `check-ci-gate.mjs` has a selftest case. The baseline workflow and the zero-diff tooling work against the full suite, a written list says when to run it, no test was deleted, and the ratchet still counts every test.
   5. The audit gate fails `CI OK` on a high or critical advisory in production dependencies and on a failed audit call (after retrying call errors only), and only warns on development findings; a fixture selftest proves each case. Dependabot opens grouped monthly pull requests for npm and GitHub Actions, with security updates still immediate, Playwright on its own and no `reviewers` key. The 11 CodeQL alerts are fixed or dismissed with a reason, the limit probe prints which request got the 429 and its `Retry-After`, and the leftover `ci/*` branches are deleted after Tim's OK at that point, with the `ci/**` trigger kept.
-**Plans**: 14/14 plans executed in 10 waves (one plan at a time in one worktree; 21-02 asks Tim once, and 21-01, 21-03, 21-05, 21-06, 21-07 and 21-08 don't need his answers)
+**Plans**: 14/14 plans complete in 10 waves (one plan at a time in one worktree; 21-02 asks Tim once, and 21-01, 21-03, 21-05, 21-06, 21-07 and 21-08 don't need his answers)
 
 Plans:
 **Wave 1**
@@ -202,7 +202,52 @@ Plans:
   2. While a visitor scrolls a region's sequence, a sticky mini plate beside it marks where the current photo was taken, and after the lightbox closes the restored focus is never covered by it.
   3. A visitor can switch a region page to a contact sheet of uncropped tiles in altitude order and back, with mouse, keyboard or screen reader. The choice lives in the URL as `?layout=grid` (never `?view=`) without adding a history entry.
   4. Tag filters appear on a region page only when a filter splits that region's photos under one fixed rule, and they keep their state in the URL. Injected-data tests show both sides of the rule while no live region meets it.
-**Plans**: TBD
+**Plans**: 13/13 plans complete in 13 waves
+
+Plans:
+**Wave 1**
+- [x] 22-01-PLAN.md — The allowance line for Phase 22 in a commit of its own, the registry of view-transition names with its test, and focus that returns by photo
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 22-02-PLAN.md — The header picture and its control row fit the first screen on low windows
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 22-03-PLAN.md — Baseline set 1, the header slot: one declared run, Tim's commit of the PNGs, and a green Visual Regression. Needs one commit from Tim
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 22-04-PLAN.md — A sticky mini plate above the rail lights the current photo, on a rail column of 160 px
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [x] 22-05-PLAN.md — Baseline set 2, the mini plate, in the same three steps. Needs one commit from Tim
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [x] 22-06-PLAN.md — The contact sheet of uncropped, numbered tiles at `?layout=grid`, from six photos on
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [x] 22-07-PLAN.md — Two links switch between sequence and contact sheet, at once and without a history entry
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [x] 22-08-PLAN.md — The lightbox, the focus, the offline cache and the audits on the contact sheet
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [x] 22-09-PLAN.md — Baseline set 3, the contact sheet, in the same three steps. Needs one commit from Tim
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [x] 22-10-PLAN.md — Year and season filters with Tim's rule, tested on both sides of every number and shown on no page
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [x] 22-11-PLAN.md — The filter row in a real browser, on made-up photos and without a fixture route
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [x] 22-12-PLAN.md — The phase's rows in Chromium, Firefox and Linux WebKit, in one named run
+
+**Wave 13** *(blocked on Wave 12 completion)*
+- [x] 22-13-PLAN.md — The count baseline, one draft pull request with green checks, and the closing full suite with its record
+
+**Cross-cutting constraints:** <!-- gsd:generated -->
+- D-23: every changed or new PNG is on the declared list of this plan, and Tim committed the set after seeing it
+- Visual Regression passes on the committed set, dark and light
+
 **UI hint**: yes
 **UI-SPEC**: Required. Run `/gsd-ui-phase` with the ui-ux-pro-max skill before planning. It covers the header slot's width cap from the window height, the mini plate and its marker, the grid toggle and the contact sheet, the tag filter row, and how all of them behave at 375 px and under reduced motion.
 **Research**: Not needed (the `/roadmap` URL-filter pattern and the existing islands).
@@ -304,8 +349,8 @@ Plans:
 | 19. Drone Loops | v2.1 | 8/8 | Complete | 2026-12-19 |
 | 19.1. Close gap: GUARD-08 — remove the skip relay | v2.1 | 2/2 | Complete | 2026-12-20 |
 | 20. Toolchain & Baselines | v2.2 | 10/10 | Complete    | 2026-12-27 |
-| 21. Slim CI & CI Policy | v2.2 | 14/14 | In Progress | - |
-| 22. Region Page Refinements | v2.2 | 0/TBD | Not started | - |
+| 21. Slim CI & CI Policy | v2.2 | 14/14 | Complete    | 2026-12-28 |
+| 22. Region Page Refinements | v2.2 | 13/13 | Complete    | 2026-12-31 |
 | 23. Lightbox, Enquiry & Rights | v2.2 | 0/TBD | Not started | - |
 | 24. Overview Borders & Morph | v2.2 | 0/TBD | Not started | - |
 | 25. Drone Loops in Sequence & Lightbox | v2.2 | 0/TBD | Not started | - |

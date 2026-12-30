@@ -11,6 +11,12 @@ import { pageMetadata } from '@/lib/metadata';
 import { formatMetres } from '@/lib/photo-format';
 import type { OverviewInput } from '@/lib/photos/overview-layout';
 import { platePins, type PlatePin } from '@/lib/photos/plate-layout';
+import {
+  regionLayoutView,
+  type PhotoTags,
+  type RegionLayoutView,
+  type RegionParams,
+} from '@/lib/photos/region-layout';
 import { photoHref, regionHref } from '@/lib/photos/routes';
 import {
   buildPhotoViews,
@@ -454,6 +460,33 @@ export function regionViewerSet(photoId: string): readonly PhotoView[] {
     throw new RangeError(`regionViewerSet: photo ${photoId} has no registry region`);
   }
   return regionPhotoViews(regionId);
+}
+
+/**
+ * The year and season of each of a region's photos, in view order: what the
+ * contact sheet's filters read (22-10; PHOTO-09, D-17). They are not on PhotoView,
+ * because those objects cross to the client viewer, which has no use for them.
+ *
+ * @throws RangeError for an id that is not in the registry.
+ */
+export function regionPhotoTags(id: string): readonly PhotoTags[] {
+  if (!regionById(id)) throw new RangeError(`regionPhotoTags: ${id} is not a registry region`);
+  return regionPhotoViews(id).map((view) => {
+    const photo = photos.find((p) => p.id === view.id);
+    if (!photo) throw new RangeError(`regionPhotoTags: ${view.id} is not a generated photo`);
+    return { slug: view.slug, year: photo.tags.year, season: photo.tags.season };
+  });
+}
+
+/**
+ * What a region page shows for its unchecked query: the layout, the filters and the photos
+ * they leave (22-06, 22-10; D-15). The map and the photographs both read it here, so the
+ * map never links to a photo that the page does not show (22 WR-02).
+ *
+ * @throws RangeError for an id that is not in the registry.
+ */
+export function regionLayoutState(id: string, params: RegionParams): RegionLayoutView {
+  return regionLayoutView({ base: regionHref(id), photos: regionPhotoTags(id), params });
 }
 
 /** The capture years of a region's photos, in view order. */

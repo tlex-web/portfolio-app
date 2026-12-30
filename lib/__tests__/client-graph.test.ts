@@ -64,12 +64,17 @@ export const FORBIDDEN_IN_CLIENT_GRAPH = [
  *   T-19-16). lib/regions.ts reads it on the server, and the drone loop's island
  *   takes plain strings and numbers as props, so a new clip never grows the client
  *   JS. A type import is fine; the walk skips it.
+ * - lib/photos/region-layout.ts: the region page's layout rule (22 D-15). The server
+ *   reads the query and hands on finished links, so an import from a client file
+ *   would only ship the rule. The module has no import of its own, so no other
+ *   entry on this list would show it.
  */
 export const SERVER_ONLY_MODULES = [
   'data/generated/overview.ts',
   'data/regions/regions.json',
   'data/sources.ts',
   'data/generated/media-manifest.ts',
+  'lib/photos/region-layout.ts',
 ] as const;
 
 const ROOT = process.cwd();

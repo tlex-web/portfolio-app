@@ -4,7 +4,9 @@
  * The cover pin was written before Phase 19 changed HeaderSlot: a region
  * without a drone loop must render exactly this markup, byte for byte. The
  * expected string is built from the registry and headerSlotSizes, so a new
- * cover moves both sides and only a markup change turns a row red.
+ * cover moves both sides and only a markup change turns a row red. The wrapper
+ * class is the width cap of 22-02 (VIDEO-04, D-01 to D-03), and both kinds of
+ * header must carry it.
  *
  * A region with a loop (regionLoop) renders the flight in its server state:
  * the responsive poster, a transparent video with no src, the description, the
@@ -30,12 +32,16 @@ const ENTITIES: Record<string, string> = {
 /** Escapes text and attribute values the way React's server renderer does. */
 const esc = (value: string | number) => String(value).replace(/[&<>"']/g, (c) => ENTITIES[c]);
 
+/** The wrapper of both header kinds: centred and capped by the window height from 640 px (22-02). */
+const WRAPPER =
+  'mt-6 sm:mx-auto sm:w-[min(100%,max(24rem,calc((100svh-var(--nav-h)-17rem)*16/9)))]';
+
 /** The cover header of a region without a loop, as HeaderSlot renders it. */
 function coverMarkup(id: string): string {
   const { stage, aspect, title, altitudeLabel } = regionCover(id);
   const sizes = esc(headerSlotSizes(aspect.w / aspect.h));
   return [
-    '<div class="mt-6">',
+    `<div class="${WRAPPER}">`,
     '<div data-region-header-slot="" class="relative -mx-4 aspect-video bg-gallery sm:mx-0">',
     '<picture class="absolute inset-0 block">',
     `<source type="image/avif" srcSet="${esc(stage.srcSetAvif)}" sizes="${sizes}"/>`,
@@ -70,6 +76,18 @@ describe('HeaderSlot', () => {
   it.each(coverIds.map((id) => [id] as const))('%s: renders exactly the cover markup', (id) => {
     expect(renderToStaticMarkup(<HeaderSlot id={id} />)).toBe(coverMarkup(id));
   });
+
+  it.each(regionIds.map((id) => [id] as const))(
+    '%s: the box and the caption row share the one capped wrapper (D-01, D-02)',
+    (id) => {
+      const root = rendered(id);
+      expect(root.children).toHaveLength(1);
+      const wrapper = root.children[0];
+      expect(wrapper.className).toBe(WRAPPER);
+      expect(root.querySelector('[data-region-header-slot]')!.parentElement).toBe(wrapper);
+      expect(root.querySelector('[data-header-caption]')!.parentElement).toBe(wrapper);
+    }
+  );
 
   describe.each(loopIds.map((id) => [id] as const))('%s: the drone loop, server state', (id) => {
     const loop = regionLoop(id)!;
