@@ -41,9 +41,58 @@ A local production build rewrites the tracked `public/service-worker.js`. Restor
 
 ---
 
+## Per-Task Verification Map
+
+Filled from the 13 plans on 2026-12-30. Each plan has a wave of its own, so plan number and wave are the same. The full commands, each with its failing direction, stand in the plans; this table names what they run. "At least N tests" is a floor against rows that silently don't run. Where a task creates a Jest file, its command first checks that the file exists, because Jest accepts a missing path beside an existing one.
+
+| Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
+|---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
+| 22-01-01 | 01 | 1 | REGION-08, REGION-09, PHOTO-09 | T-22-03 | The client-JS cap is raised in the open, alone in its commit | unit, build | `npm run budget:client-js` on a fresh build | ✅ | ⬜ pending |
+| 22-01-02 | 01 | 1 | REGION-09 | T-22-02 | No transition name is mounted twice | unit, e2e | `npx jest lib/__tests__/view-transition-names.test.tsx`; build, then `playwright test --project=chromium photos-region photos-lightbox -g "morphs\|view-transition-name"` | ❌ W0 | ⬜ pending |
+| 22-01-03 | 01 | 1 | PHOTO-09, REGION-08 | T-22-01 | The focus selector takes only a known slug | unit, e2e | `npx jest components/photos/__tests__/lightbox-dialog.test.tsx`; related specs in Chromium on a fresh build, at least 448 tests; lint, types, Jest | ✅ edit | ⬜ pending |
+| 22-02-01 | 02 | 2 | VIDEO-04 | T-22-04 | N/A | unit, e2e | `npx jest lib/__tests__/image-sizes.test.ts`; build, then `playwright test --project=chromium photos-region -g "first screen"` | ✅ edit, ❌ W0 rows | ⬜ pending |
+| 22-02-02 | 02 | 2 | VIDEO-04 | T-22-04 | N/A | e2e | build, then `playwright test --project=chromium photos-region -g "first screen"` | ❌ W0 rows | ⬜ pending |
+| 22-02-03 | 02 | 2 | VIDEO-04 | T-22-05 | Every expected picture is declared before the run | visual listing, e2e | `playwright test --project=visual-dark --list` (73); related specs in Chromium on a fresh build, at least 471 tests; lint, types, Jest | ✅ edit | ⬜ pending |
+| 22-03-01 | 03 | 3 | VIDEO-04 | T-22-06, T-22-07, T-22-08 | The artifact is compared by blob hash outside the repository; one named run | CI, script | run 1 of 8, `visual-baselines.yml`; comparison script of the plan, which also counts edge pixels (at most 1,000, no 4 x 4 block) | ✅ | ⬜ pending |
+| 22-03-02 | 03 | 3 | VIDEO-04 | T-22-07 | Only Tim commits PNGs | checkpoint | `check-snapshot-commit.mjs` on the newest PNG commit, which holds the set's named shot | ✅ | ⬜ pending |
+| 22-03-03 | 03 | 3 | VIDEO-04 | T-22-08 | One named run | visual, CI | run 2 of 8, `full-suite.yml part=visual` | ✅ | ⬜ pending |
+| 22-04-01 | 04 | 4 | REGION-08 | — | N/A | unit | `npx jest lib/__tests__/image-sizes.test.ts components/photos` | ✅ edit | ⬜ pending |
+| 22-04-02 | 04 | 4 | REGION-08 | T-22-09, T-22-10 | The map shows rounded spots, never coordinates | e2e, unit | build, then `playwright test --project=chromium photos-region -g "mini plate"` | ❌ W0 rows | ⬜ pending |
+| 22-04-03 | 04 | 4 | REGION-08 | T-22-09, T-22-11 | The generated stylesheet passes the Content Security Policy | unit, e2e | `npx jest components/photos/region/__tests__/MiniPlate.test.tsx lib/__tests__/region-rail.test.ts`; related specs in Chromium on a fresh build, at least 479 tests; lint, types, Jest | ❌ W0 | ⬜ pending |
+| 22-05-01 | 05 | 5 | REGION-08 | T-22-12, T-22-13, T-22-14 | As 22-03-01 | CI, script | run 3 of 8, `visual-baselines.yml`; comparison script of the plan | ✅ | ⬜ pending |
+| 22-05-02 | 05 | 5 | REGION-08 | T-22-13 | Only Tim commits PNGs | checkpoint | `check-snapshot-commit.mjs` on the newest PNG commit, which holds the set's named shot | ✅ | ⬜ pending |
+| 22-05-03 | 05 | 5 | REGION-08 | T-22-14 | One named run | visual, CI | run 4 of 8, `full-suite.yml part=visual` | ✅ | ⬜ pending |
+| 22-06-01 | 06 | 6 | REGION-09 | T-22-15, T-22-16 | Only the exact text `grid` selects the sheet | e2e, unit | build, then `playwright test --project=chromium photos-region -g "contact sheet"` | ❌ W0 rows | ⬜ pending |
+| 22-06-02 | 06 | 6 | REGION-09 | T-22-15, T-22-17 | Wrong case, repeats, markup and `__proto__` give the sequence; no client file reaches the layout model | unit | `npx jest lib/__tests__/region-layout.test.ts components/photos/region/__tests__/PhotoTile.test.tsx lib/__tests__/image-sizes.test.ts lib/__tests__/client-graph.test.ts` | ❌ W0 | ⬜ pending |
+| 22-06-03 | 06 | 6 | REGION-09 | T-22-15, T-22-17, T-22-18 | A script element in the query is neither run nor printed | e2e | related specs in Chromium on a fresh build, at least 488 tests; lint, types, Jest | ❌ W0 rows | ⬜ pending |
+| 22-07-01 | 07 | 7 | REGION-09 | T-22-19, T-22-20 | N/A | e2e | build, then `playwright test --project=chromium photos-region photos-lightbox -g "layout switch\|morphs"` | ❌ W0 rows | ⬜ pending |
+| 22-07-02 | 07 | 7 | REGION-09 | T-22-21 | No layout is prefetched | unit, e2e, human | `npx jest components/photos lib/__tests__/view-transition-names.test.tsx`; build, then `playwright test --project=chromium photos-region -g "layout switch\|Region sequence at"` | ❌ W0 | ⬜ pending |
+| 22-07-03 | 07 | 7 | REGION-09 | T-22-19 | A failed answer loads the link's own URL | e2e | related specs in Chromium on a fresh build, at least 505 tests; lint, types, Jest | ❌ W0 rows | ⬜ pending |
+| 22-08-01 | 08 | 8 | REGION-09 | T-22-23 | The 25 old smoke keys stay | e2e, smoke, unit | build, then `playwright test --project=chromium --project=smoke photos-lightbox -g "Contact sheet and lightbox"`; `npm run guard:tests`; a `?layout=grid` row in `proxy.test.ts` and `saved-pages.test.ts` | ❌ W0 rows | ⬜ pending |
+| 22-08-02 | 08 | 8 | REGION-08, REGION-09, PHOTO-09 | — | N/A | e2e | build, then `playwright test --project=chromium photos-lightbox -g "Focus on close stays in view"` (20 rows) | ❌ W0 rows | ⬜ pending |
+| 22-08-03 | 08 | 8 | REGION-09 | T-22-22 | A saved page never answers for another query | e2e, visual listing | `playwright test --project=visual-dark --list` (76); related specs in Chromium on a fresh build, at least 517 tests; lint, types, Jest | ❌ W0 rows | ⬜ pending |
+| 22-09-01 | 09 | 9 | REGION-09 | T-22-24, T-22-25, T-22-26 | As 22-03-01 | CI, script | run 5 of 8, `visual-baselines.yml`; comparison script of the plan, with the edge-pixel count of 22-03-01 | ✅ | ⬜ pending |
+| 22-09-02 | 09 | 9 | REGION-09 | T-22-25 | Only Tim commits PNGs | checkpoint | `check-snapshot-commit.mjs` on the newest PNG commit, which holds the set's named shot | ✅ | ⬜ pending |
+| 22-09-03 | 09 | 9 | REGION-09 | T-22-26 | One named run | visual, CI | run 6 of 8, `full-suite.yml part=visual` | ✅ | ⬜ pending |
+| 22-10-01 | 10 | 10 | PHOTO-09 | T-22-28, T-22-29 | Production code never imports the made-up photos | component, unit | `npx jest components/photos lib/__tests__/client-graph.test.ts lib/__tests__/photo-routes.test.ts` | ❌ W0 | ⬜ pending |
+| 22-10-02 | 10 | 10 | PHOTO-09 | T-22-27 | Only a region's own values pass | unit | `npx jest lib/__tests__/region-layout.test.ts lib/__tests__/regions.test.ts` | ✅ edit | ⬜ pending |
+| 22-10-03 | 10 | 10 | PHOTO-09 | T-22-27, T-22-30 | The empty result prints labels, never a parameter | component, e2e | `npx jest components/photos lib`; related specs in Chromium on a fresh build, at least 517 tests; lint, types, Jest | ❌ W0 | ⬜ pending |
+| 22-11-01 | 11 | 11 | PHOTO-09 | T-22-32, T-22-33 | The helper throws unless it replaced exactly one section | e2e, injected | build, then `playwright test --project=chromium photos-filters` | ❌ W0 | ⬜ pending |
+| 22-11-02 | 11 | 11 | PHOTO-09 | T-22-32 | As 22-11-01 | e2e, injected | build, then `playwright test --project=chromium photos-filters` (8 rows) | ❌ W0 | ⬜ pending |
+| 22-11-03 | 11 | 11 | PHOTO-09 | T-22-31 | A crafted year runs nothing and prints nothing | e2e | related specs in Chromium on a fresh build, at least 528 tests; lint, types, Jest | ❌ W0 | ⬜ pending |
+| 22-12-01 | 12 | 12 | REGION-08, REGION-09, PHOTO-09 | T-22-34, T-22-35 | One named run | e2e, 3 engines | run 7 of 8, `full-suite.yml part=e2e`; each engine above its total of 2026-12-28 | ✅ | ⬜ pending |
+| 22-12-02 | 12 | 12 | REGION-08, REGION-09, PHOTO-09 | T-22-34, T-22-35 | A further run needs Tim's quoted reply | e2e, unit | conclusion of run 7; lint, types, Jest | ✅ | ⬜ pending |
+| 22-13-01 | 13 | 13 | all four | T-22-37, T-22-38 | The code review is settled and `main` is merged before the proof | script, unit, CI | review check of the plan (`22-REVIEW.md`, `22-REVIEW-FIX.md`); `npm run guard:tests`; CI on `ci/22-13` with the same total | ✅ | ⬜ pending |
+| 22-13-02 | 13 | 13 | all four | T-22-36 | The pull request stays a draft | CI | `gh pr checks`: seven named jobs pass | ✅ | ⬜ pending |
+| 22-13-03 | 13 | 13 | all four | T-22-36, T-22-37 | The record names the SHA of the merged code; every started run is counted | full suite | run 8 of 8, `full-suite.yml part=all`; runs on `ci/22-*` equal the eight plus every `Repeat run:` and `Extra run:` id | ✅ | ⬜ pending |
+
+*Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
+
+---
+
 ## Per-Requirement Verification Map
 
-The per-task map is filled from the plans once they are checked. Until then this table is the contract each plan's `<verify>` blocks have to cover.
+This table is the contract the plans' `<verify>` blocks cover. One row is proven in another way than it says: the injected page of 22-11 runs no scripts, so no lightbox can open on it. The case "shown photo hidden by a filter" is therefore tested on the live contact sheet with that tile's hook removed (22-08-02) and in Jest (22-01-03). For the same reason no browser shows that a filter change starts no view transition: Jest checks the transition type of the filter links (22-10-03), the layout switch with the same link is watched in the browser (22-07-01), and VERIFICATION says so.
 
 | Requirement | Behaviour | Test type | Command or file | File exists | Status |
 |-------------|-----------|-----------|-----------------|-------------|--------|
