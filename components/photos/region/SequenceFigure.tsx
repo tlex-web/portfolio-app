@@ -36,7 +36,8 @@ import type { PhotoView } from '@/lib/photos/view-model';
  * - The caption: the title; the mono data line of nowrap parts joined at
  *   ' · ', starting with 'n / N' below 768 px only (aria-hidden: the list gives
  *   the position); then the EXIF lines as the viewer strip prints them, or the
- *   film line. Always visible: no overlay, no hover reveal.
+ *   film line. Always visible: no overlay, no hover reveal. Below 375 px a camera or
+ *   lens name may wrap (EXIF_LINES): the longest is 344 px wide, more than the column.
  */
 
 /** The figure box (Contract 2 "Figure box"): 16rem floor, 12rem chrome; image-sizes.test.ts pins both. */
@@ -56,6 +57,15 @@ const TICKS = [
   'left-full bottom-0 h-px w-2',
   'top-full right-0 h-2 w-px',
 ] as const;
+
+/**
+ * The EXIF lines. ListLine keeps every value on one line; below 375 px the values of
+ * line 1 (camera, lens) may wrap, so the page never scrolls sideways at 320 px, which
+ * is also 400 % zoom (22-UI-SPEC "Accessibility"). Exposure values stay whole. The rule
+ * is here and not in ListLine, which the viewer takes into the client bundle.
+ */
+const EXIF_LINES =
+  'font-mono text-sm text-ink tabular-nums max-[375px]:[&>div:first-child_dd>span:first-child]:whitespace-normal';
 
 const APPROX_SUFFIX = ' (approx.)';
 
@@ -150,7 +160,7 @@ export default function SequenceFigure({ view, n, N }: { view: PhotoView; n: num
             </p>
           )}
           {exif.length > 0 && (
-            <dl data-figure-exif="" className="font-mono text-sm text-ink tabular-nums">
+            <dl data-figure-exif="" className={EXIF_LINES}>
               {exif.map((rows, i) => (
                 <div key={i}>
                   <ListLine rows={rows} />
