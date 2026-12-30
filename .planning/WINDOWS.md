@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 0
+open_count: 1
 waived_count: 2
 fixed_count: 6
-total_count: 8
-last_updated: 2026-12-27T19:12:38.072Z
+total_count: 9
+last_updated: 2026-12-30T18:06:07.442Z
 ---
 
 # Broken Windows Ledger
@@ -23,6 +23,7 @@ last_updated: 2026-12-27T19:12:38.072Z
 | 6 | 11 | stub | components/projects/CaseStudy.tsx |  | CaseStudy slots problem, pipeline, safety/privacy, metrics, stack, next-steps return null until 11-11 and 11-13 add renderers (data already complete) | fixed |  | 2026-11-01T21:13:56.063Z | 2026-11-01T22:25:38.526Z |
 | 7 | 11 | stub | components/projects/sections/Demo.tsx |  | Demo returns null for coin-flip until its clip and renderer land in 11-15/11-16 | fixed |  | 2026-11-01T21:13:56.571Z | 2026-11-02T02:24:34.868Z |
 | 8 | 21 | unrun-verify | e2e/not-found.spec.ts |  | 21-08 Task 2: the three-engine run of the known-slug test ran in Chromium only; firefox-1589 and webkit-2413 of Playwright 1.66.1 are not installed on this machine. 21-09 Task 1 runs all three engines in CI | fixed |  | 2026-12-27T18:39:57.280Z | 2026-12-27T19:12:38.072Z |
+| 9 | 22 | unmet-truth | components/photos/region/RegionSequence.tsx |  | 22-07 truth 'heard once, from the count line': the count line speaks once per switch, but Next's own route announcer may also read the page's h1 ('Zermatt, Switzerland'), as it already does on /roadmap; a cure needs client code or a Next fix (22 deferred-items.md) | open |  | 2026-12-30T18:06:07.442Z |  |
 
 ````json
 [
@@ -128,6 +129,19 @@ last_updated: 2026-12-27T19:12:38.072Z
     "reason": "",
     "recorded_at": "2026-12-27T18:39:57.280Z",
     "resolved_at": "2026-12-27T19:12:38.072Z",
+    "milestone": "v2.2"
+  },
+  {
+    "id": 9,
+    "kind": "unmet-truth",
+    "phase": "22",
+    "file": "components/photos/region/RegionSequence.tsx",
+    "line": null,
+    "description": "22-07 truth 'heard once, from the count line': the count line speaks once per switch, but Next's own route announcer may also read the page's h1 ('Zermatt, Switzerland'), as it already does on /roadmap; a cure needs client code or a Next fix (22 deferred-items.md)",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-30T18:06:07.442Z",
+    "resolved_at": null,
     "milestone": "v2.2"
   }
 ]
