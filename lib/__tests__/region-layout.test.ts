@@ -11,6 +11,7 @@ import {
   parseLayout,
   regionLayoutHref,
   regionLayoutView,
+  type PhotoTags,
   type RegionLayout,
 } from '@/lib/photos/region-layout';
 import { regionIds, regionPhotoViews } from '@/lib/regions';
@@ -18,8 +19,17 @@ import { regionIds, regionPhotoViews } from '@/lib/regions';
 const BASE = '/photos/regions/somewhere';
 const SHEET = `${BASE}?layout=grid`;
 
-/** `n` photos with a slug each, all the model needs to know about them. */
-const photosOf = (n: number) => Array.from({ length: n }, (_, i) => ({ slug: `photo-${i + 1}` }));
+/** `n` photos of one summer, so no filter splits them (22-10). */
+const photosOf = (n: number): PhotoTags[] =>
+  Array.from({ length: n }, (_, i) => ({ slug: `photo-${i + 1}`, year: '2021', season: 'summer' }));
+
+/** The state of `n` photos when nothing is filtered. */
+const unfiltered = (n: number) => ({
+  filters: [],
+  shown: photosOf(n).map((photo) => photo.slug),
+  total: n,
+  chosen: [],
+});
 
 const BAD_VALUES: readonly [string, unknown][] = [
   ['undefined', undefined],
@@ -80,7 +90,13 @@ describe('regionLayoutView (the one checked state)', () => {
   it('six photos and ?layout=grid: the sheet, with both links', () => {
     expect(
       regionLayoutView({ base: BASE, photos: photosOf(6), params: { layout: 'grid' } })
-    ).toEqual({ layout: 'grid', offersSheet: true, sequenceHref: BASE, sheetHref: SHEET });
+    ).toEqual({
+      layout: 'grid',
+      offersSheet: true,
+      sequenceHref: BASE,
+      sheetHref: SHEET,
+      ...unfiltered(6),
+    });
   });
 
   it('six photos and no query: the sequence, with the sheet on offer', () => {
@@ -89,6 +105,7 @@ describe('regionLayoutView (the one checked state)', () => {
       offersSheet: true,
       sequenceHref: BASE,
       sheetHref: SHEET,
+      ...unfiltered(6),
     });
   });
 

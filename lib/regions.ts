@@ -11,6 +11,7 @@ import { pageMetadata } from '@/lib/metadata';
 import { formatMetres } from '@/lib/photo-format';
 import type { OverviewInput } from '@/lib/photos/overview-layout';
 import { platePins, type PlatePin } from '@/lib/photos/plate-layout';
+import type { PhotoTags } from '@/lib/photos/region-layout';
 import { photoHref, regionHref } from '@/lib/photos/routes';
 import {
   buildPhotoViews,
@@ -454,6 +455,22 @@ export function regionViewerSet(photoId: string): readonly PhotoView[] {
     throw new RangeError(`regionViewerSet: photo ${photoId} has no registry region`);
   }
   return regionPhotoViews(regionId);
+}
+
+/**
+ * The year and season of each of a region's photos, in view order: what the
+ * contact sheet's filters read (22-10; PHOTO-09, D-17). They are not on PhotoView,
+ * because those objects cross to the client viewer, which has no use for them.
+ *
+ * @throws RangeError for an id that is not in the registry.
+ */
+export function regionPhotoTags(id: string): readonly PhotoTags[] {
+  if (!regionById(id)) throw new RangeError(`regionPhotoTags: ${id} is not a registry region`);
+  return regionPhotoViews(id).map((view) => {
+    const photo = photos.find((p) => p.id === view.id);
+    if (!photo) throw new RangeError(`regionPhotoTags: ${view.id} is not a generated photo`);
+    return { slug: view.slug, year: photo.tags.year, season: photo.tags.season };
+  });
 }
 
 /** The capture years of a region's photos, in view order. */

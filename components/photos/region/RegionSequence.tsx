@@ -3,6 +3,7 @@ import MiniPlate from '@/components/photos/region/MiniPlate';
 import PhotoTile from '@/components/photos/region/PhotoTile';
 import RegionRail from '@/components/photos/region/RegionRail';
 import SequenceFigure from '@/components/photos/region/SequenceFigure';
+import SheetFilters from '@/components/photos/region/SheetFilters';
 import { countLabel } from '@/lib/home-format';
 import {
   regionLayoutView,
@@ -14,6 +15,7 @@ import { regionHref } from '@/lib/photos/routes';
 import type { PhotoView } from '@/lib/photos/view-model';
 import {
   regionById,
+  regionPhotoTags,
   regionPhotoViews,
   regionPlateSheet,
   regionRights,
@@ -55,6 +57,11 @@ import {
  * that text, so a switch is announced once and without a script. A region without the
  * sheet keeps the row it had, with a plain paragraph.
  *
+ * The filters (22-10; PHOTO-09, D-16 to D-18): a region large enough for them has
+ * SheetFilters between the heading row and the tiles, in the sheet only. A filtered
+ * sheet leaves tiles out, but each keeps its number from the whole region, and the
+ * count line says '3 of 9 photographs, lowest first'. No live region has them (D-20).
+ *
  * Two components: the default export reads the registry and turns the page's raw
  * query into a checked state; RegionPhotographs only draws plain props, so tests
  * can hand it photos that do not exist.
@@ -69,14 +76,21 @@ export function sequenceCountLabel(n: number): string {
   return `${countLabel(n, 'photograph', 'photographs')}, lowest first`;
 }
 
+/** The count line of a filtered sheet: '3 of 9 photographs, lowest first'. */
+export function shownCountLabel(shown: number, total: number): string {
+  return `${shown} of ${sequenceCountLabel(total)}`;
+}
+
 /** The sheet's grid: equal columns, tiles hung from a common top edge (UI-SPEC "Grid"); image-sizes.test.ts pins it. */
 const SHEET_GRID =
   'mt-8 grid grid-cols-2 items-start gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-6 md:gap-y-12';
 
 /** The count line; where the region offers the sheet it also says how the photos are shown. */
-function CountLine({ n, state }: { n: number; state: RegionLayoutView }) {
+function CountLine({ state }: { state: RegionLayoutView }) {
   const className = 'font-mono text-sm text-ink-muted';
-  const text = sequenceCountLabel(n);
+  const { shown, total } = state;
+  const text =
+    shown.length === total ? sequenceCountLabel(total) : shownCountLabel(shown.length, total);
   if (!state.offersSheet) {
     return (
       <p data-sequence-count="" className={className}>
@@ -131,7 +145,7 @@ export function RegionPhotographs({
         <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <h2 id="region-photos">Photographs</h2>
-            <CountLine n={views.length} state={state} />
+            <CountLine state={state} />
           </div>
           {state.offersSheet ? (
             <div className="mt-2 flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-2 lg:mt-0 lg:w-auto">
@@ -146,20 +160,24 @@ export function RegionPhotographs({
             skip
           )}
         </div>
+        {state.filters.length > 0 && <SheetFilters filters={state.filters} />}
         {state.layout === 'grid' ? (
           <ol aria-label={listName} className={SHEET_GRID}>
-            {views.map(({ slug, title, alt, altitudeLabel, aspect, tile }, i) => (
-              <PhotoTile
-                key={slug}
-                slug={slug}
-                title={title}
-                alt={alt}
-                altitudeLabel={altitudeLabel}
-                aspect={aspect}
-                tile={tile}
-                n={i + 1}
-              />
-            ))}
+            {/* Over the whole list, so a tile that a filter leaves keeps its number. */}
+            {views.map(({ slug, title, alt, altitudeLabel, aspect, tile }, i) =>
+              state.shown.includes(slug) ? (
+                <PhotoTile
+                  key={slug}
+                  slug={slug}
+                  title={title}
+                  alt={alt}
+                  altitudeLabel={altitudeLabel}
+                  aspect={aspect}
+                  tile={tile}
+                  n={i + 1}
+                />
+              ) : null
+            )}
           </ol>
         ) : (
           <div className="mt-8 md:grid md:grid-cols-[minmax(0,1fr)_10rem] md:gap-6">
@@ -196,7 +214,7 @@ export default function RegionSequence({ id, params = {} }: { id: string; params
     <RegionPhotographs
       name={region.name}
       views={views}
-      state={regionLayoutView({ base: regionHref(id), photos: views, params })}
+      state={regionLayoutView({ base: regionHref(id), photos: regionPhotoTags(id), params })}
       rights={regionRights(id)}
       plate={regionPlateSheet(id)}
     />
