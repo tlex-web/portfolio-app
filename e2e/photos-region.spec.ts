@@ -176,6 +176,11 @@ import {
  * 1 or N. Only the current label is semibold; the marker moves over
  * --duration-panel, instantly under reduced motion. At 375 the rail has no box
  * and every caption starts with 'n / N'.
+ *
+ * The mini plate (22-04; REGION-08, D-04 to D-09): on every region page at
+ * 1440 x 800, with each photo centred in turn, exactly one spot of the small
+ * map above the rail is lit, it is the one that holds the photo named by
+ * data-rail-current, and the rail's current tick carries that photo's altitude.
  */
 
 /*
@@ -2397,6 +2402,73 @@ test.describe('Region altimeter rail at every index (18-12; REGION-05, D-07, UI 
     await centreFigure(page, 2);
     await expect(page.locator(RAIL)).toHaveAttribute('data-rail-current', '2');
   });
+});
+
+/** The mini plate above the rail (22-04): one [data-mini-spot] per photo spot. */
+const MINI = `${RAIL} [data-mini-plate]`;
+
+/** Every spot's photo numbers and its current mark's opacity, in DOM order. */
+async function miniSpots(page: Page) {
+  return page.locator(`${MINI} [data-mini-spot]`).evaluateAll((spots) =>
+    spots.map((spot) => ({
+      numbers: (spot.getAttribute('data-mini-spot') ?? '').split(' ').map(Number),
+      opacity: getComputedStyle(spot.querySelector('[data-mini-current]')!).opacity,
+    }))
+  );
+}
+
+/**
+ * Wait until every fade has ended and exactly one spot is lit, the one that
+ * holds photo n (polled, never a fixed sleep); returns that spot's numbers.
+ */
+async function expectLit(page: Page, n: number) {
+  await expect
+    .poll(
+      async () => {
+        const spots = await miniSpots(page);
+        return {
+          lit: spots.filter((s) => s.opacity === '1').map((s) => s.numbers.includes(n)),
+          fading: spots.filter((s) => s.opacity !== '1' && s.opacity !== '0').length,
+        };
+      },
+      { message: `photo ${n}: one lit spot, and it holds the photo` }
+    )
+    .toEqual({ lit: [true], fading: 0 });
+  return (await miniSpots(page)).find((s) => s.opacity === '1')!.numbers;
+}
+
+test.describe('Region mini plate (22-04; REGION-08, D-04 to D-09)', () => {
+  for (const r of regions) {
+    test(`/photos/regions/${r.id} at 1440 x 800: the lit spot, data-rail-current and the rail's altitude name the same photo, for every photo`, async ({
+      page,
+    }) => {
+      const views = regionPhotoViews(r.id);
+      const ticks = railTicks(views);
+      await page.setViewportSize({ width: 1440, height: 800 });
+      await page.goto(`/photos/regions/${r.id}`);
+      const rail = page.locator(RAIL);
+      const spots = await miniSpots(page);
+      expect(
+        spots.flatMap((s) => s.numbers).sort((a, b) => a - b),
+        'every photo has exactly one spot'
+      ).toEqual(views.map((_, i) => i + 1));
+      const litFor: number[][] = [];
+      for (let n = 1; n <= views.length; n++) {
+        await centreFigure(page, n);
+        await expect(rail, `figure ${n} centred`).toHaveAttribute('data-rail-current', String(n));
+        await expect(page.locator(MINI)).toBeVisible();
+        litFor.push(await expectLit(page, n));
+        await expect(rail.locator('[data-current] [data-tick-label]')).toHaveText(
+          ticks[n - 1].label
+        );
+      }
+      // Zermatt's photos 5 and 6 were taken at one place: one mark, lit for both.
+      if (r.id === 'zermatt') {
+        expect(litFor[4]).toEqual([5, 6]);
+        expect(litFor[5]).toEqual([5, 6]);
+      }
+    });
+  }
 });
 
 test.describe('Next-region chain (18-06; REGION-02, D-01, D-11)', () => {

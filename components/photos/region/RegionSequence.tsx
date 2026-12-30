@@ -1,8 +1,9 @@
+import MiniPlate from '@/components/photos/region/MiniPlate';
 import RegionRail from '@/components/photos/region/RegionRail';
 import SequenceFigure from '@/components/photos/region/SequenceFigure';
 import { countLabel } from '@/lib/home-format';
 import { railHead, railTicks } from '@/lib/photos/region-rail';
-import { regionById, regionPhotoViews, regionRights } from '@/lib/regions';
+import { regionById, regionPhotoViews, regionPlateSheet, regionRights } from '@/lib/regions';
 
 /**
  * The region's photographs on gallery-black (REGION-03; D-07; 18-UI-SPEC
@@ -15,8 +16,9 @@ import { regionById, regionPhotoViews, regionRights } from '@/lib/regions';
  * 10rem rail column (RAIL_COLUMN_PX, lib/photos/image-sizes.ts; image-sizes.test
  * pins the two), which holds the sticky altimeter rail (18-12, REGION-05): its
  * ticks and head label are built here from the views and cross to the RegionRail
- * island as plain props (T-18-29). No ancestor of the rail column clips overflow (18-RESEARCH Pitfall 10: an overflow ancestor
- * would break the rail's sticky box).
+ * island as plain props (T-18-29), with the mini plate as its server-rendered
+ * child (22-04, REGION-08). No ancestor of the rail column clips overflow
+ * (18-RESEARCH Pitfall 10: an overflow ancestor would break the rail's sticky box).
  *
  * The list is in regionPhotoViews order (DEM height ascending, ties by id),
  * one SequenceFigure per photo, and the region's rights line follows it (its
@@ -72,7 +74,9 @@ export default function RegionSequence({ id }: { id: string }) {
             ))}
           </ol>
           <div data-region-rail-column="" className="hidden md:block">
-            <RegionRail ticks={railTicks(views)} head={railHead(views)} />
+            <RegionRail ticks={railTicks(views)} head={railHead(views)}>
+              <MiniPlate sheet={regionPlateSheet(id)} />
+            </RegionRail>
           </div>
         </div>
         <p className="mt-12 text-sm text-ink-muted">{regionRights(id)}</p>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { railCurrent, type RailTick } from '@/lib/photos/region-rail';
 
 /**
@@ -31,8 +31,21 @@ import { railCurrent, type RailTick } from '@/lib/photos/region-rail';
  * mid-sequence baseline signal. The marker moves by transform over
  * --duration-panel ease-erosion (a new target retargets the running
  * transition), instantly under reduced motion; the label switches instantly.
+ *
+ * The children stand above the head label, in the same sticky box: the mini
+ * plate (22-04; REGION-08, D-04), rendered on the server. It reads the one
+ * signal this island writes, data-rail-current on the root, through CSS (D-09),
+ * so a new current photo renders none of it again and needs no second observer.
  */
-export default function RegionRail({ ticks, head }: { ticks: readonly RailTick[]; head: string }) {
+export default function RegionRail({
+  ticks,
+  head,
+  children,
+}: {
+  ticks: readonly RailTick[];
+  head: string;
+  children?: ReactNode;
+}) {
   const [current, setCurrent] = useState(1);
   const rootRef = useRef<HTMLDivElement>(null);
   const last = ticks.length - 1;
@@ -87,7 +100,7 @@ export default function RegionRail({ ticks, head }: { ticks: readonly RailTick[]
       className="pointer-events-none sticky top-[calc(var(--nav-h)+24px)] hidden h-[calc(100svh-var(--nav-h)-48px)] md:block"
     >
       <div className="flex h-full flex-col">
-        {/* The head label wraps at its space: 'Ground altitude' is wider than the 96 px column on one line. */}
+        {children}
         <p data-rail-head="" className="text-right font-mono text-sm text-ink-muted">
           {head}
         </p>

@@ -30,6 +30,25 @@ export type RailTick = { label: string; approximate: boolean };
 export const RAIL_MAX_PHOTOS = 16;
 
 /**
+ * The window height, in rem, from which the mini plate stands above the rail of
+ * a region with n photos (22-04; REGION-08, D-08); below it the rail has the
+ * whole column. With the plate the ticks have 100svh minus 352 px (without it
+ * 168 px), and they never come closer than 24 px: 13 photos reach exactly that
+ * at 640 px, 14 to 16 need 720 px. MiniPlate builds its media query from this
+ * number, so the CSS cannot drift from it.
+ *
+ * @throws RangeError for a count that is not a whole number from 1 to RAIL_MAX_PHOTOS.
+ */
+export function miniPlateMinRem(n: number): number {
+  if (!Number.isInteger(n) || n < 1 || n > RAIL_MAX_PHOTOS) {
+    throw new RangeError(
+      `miniPlateMinRem: ${n} photos is not a count from 1 to ${RAIL_MAX_PHOTOS}`
+    );
+  }
+  return n <= 13 ? 40 : 45;
+}
+
+/**
  * One tick per view, in sequence order (photo 1 first, drawn at the bottom).
  *
  * @throws RangeError when there are more than RAIL_MAX_PHOTOS views, naming the count.
