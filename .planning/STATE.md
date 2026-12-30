@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 22
 current_phase_name: Region Page Refinements
 status: executing
-stopped_at: Completed 22-01-PLAN.md; next 22-02
-last_updated: "2026-12-30T15:46:51.708Z"
+stopped_at: Completed 22-02-PLAN.md; next 22-03 (baseline set 1, Tim commits the PNGs)
+last_updated: "2026-12-30T16:03:41.556Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 22 execution started
-state_head: 23fc9e11b99a3f3491711d658fef657f628d7e5e
+state_head: 6f22794b5101a154b36a81cba46faa6c8d3d6a64
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 37
-  completed_plans: 25
-  percent: 35
+  completed_plans: 26
+  percent: 36
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-28)
 ## Current Position
 
 Phase: 22 (Region Page Refinements) — EXECUTING
-Plan: 2 of 13
+Plan: 3 of 13
 Status: In progress
 Last activity: 2026-12-30 — Phase 22 execution started
 
-Progress: [████░░░░░░] 35%
+Progress: [████░░░░░░] 36%
 
 ## Performance Metrics
 
@@ -70,6 +70,7 @@ Progress: [████░░░░░░] 35%
 | Phase 21 P13 | 18 min | 3 tasks | 1 files |
 | Phase 21 P14 | 4 runs with waits | 3 tasks | 1 files |
 | Phase 22 P01 | 12 min | 3 tasks | 7 files |
+| Phase 22 P02 | 13 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -144,6 +145,7 @@ Recent decisions affecting current work:
 - [Phase 22]: 22-01: the client-JS cap has 4,096 B of room for Phase 22 in its own commit (a70a46b); a local Windows build stands at 1,841,779 B, 7 B over the old cap, and CI's figure is read in 22-03
 - [Phase 22]: 22-01: view-transition names come only from `lib/view-transition-names.ts`; a component that mounts a name needs its row in `TRANSITION_SURFACES` in the same commit
 - [Phase 22]: 22-01: the lightbox returns focus by slug: the photo shown, else the photo opened, else the main h1
+- [Phase 22]: 22-02: the region header's picture is capped by the window height from 640 px (24rem floor, 17rem reserve) on the server-side wrapper, so it costs no client JS; at 1440 x 800 the caption row ends at y = 785 instead of 933 on all three regions
 
 ### Pending Todos
 
@@ -221,8 +223,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-30T15:46:51.026Z
-Stopped at: Completed 22-01-PLAN.md; next 22-02
+Last session: 2026-12-30T16:03:40.869Z
+Stopped at: Completed 22-02-PLAN.md; next 22-03 (baseline set 1, Tim commits the PNGs)
 Resume file: None
 
 ## Operator Next Steps
