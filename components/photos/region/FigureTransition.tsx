@@ -4,6 +4,7 @@ import { ViewTransition } from 'react';
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { slugFromPath } from '@/lib/photos/stepping';
+import { photoTransitionName } from '@/lib/view-transition-names';
 
 /**
  * The sequence figure's half of the open morph (LBOX-06; P4 default: the morph
@@ -32,7 +33,7 @@ export default function FigureTransition({
   const open = slugFromPath(usePathname()) !== null;
   if (open) return children;
   return (
-    <ViewTransition name={`photo-${slug}`} share="morph" default="none">
+    <ViewTransition name={photoTransitionName(slug)} share="morph" default="none">
       {children}
     </ViewTransition>
   );

@@ -38,6 +38,7 @@ import { useLabelsOn } from '@/lib/photos/hotspot-pref';
 import { photoHref } from '@/lib/photos/routes';
 import { slugFromPath, stepWithEnd, swipeStep } from '@/lib/photos/stepping';
 import type { PhotoView } from '@/lib/photos/view-model';
+import { photoTransitionName } from '@/lib/view-transition-names';
 
 /**
  * The one photo viewer for both surfaces (D-05, D-08; LBOX-01, LBOX-04,
@@ -634,7 +635,12 @@ export default function PhotoViewer({
     </div>
   );
   const photoBox = named ? (
-    <ViewTransition key={current.slug} name={`photo-${current.slug}`} share="morph" default="none">
+    <ViewTransition
+      key={current.slug}
+      name={photoTransitionName(current.slug)}
+      share="morph"
+      default="none"
+    >
       {box}
     </ViewTransition>
   ) : (
