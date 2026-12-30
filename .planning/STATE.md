@@ -2,37 +2,37 @@
 gsd_state_version: "1.0"
 milestone: v2.2
 milestone_name: Survey Refinements
-current_phase: 22
-current_phase_name: Region Page Refinements
-status: executing
-stopped_at: "22-13 done (13 of 13), all gates run, verification human_needed with one check (screen reader, 22-UAT.md). Draft PR #185 waits for Tim. Next: /gsd-verify-work 22"
-last_updated: "2026-12-30T23:31:27.505Z"
+current_phase: 23
+current_phase_name: Lightbox, Enquiry & Rights
+status: planning
+stopped_at: Phase 22 complete, ready to plan Phase 23
+last_updated: "2026-12-30T23:47:08.215Z"
 last_activity: 2026-12-31
-state_head: b6ca3d51f15d65bc87d40aca3b17a7e50b617666
+last_activity_desc: Phase 22 complete, transitioned to Phase 23
+state_head: c91861a7e669f098f3e113053ec1695bd521dd28
 progress:
   total_phases: 6
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 37
   completed_plans: 37
   percent: 50
-last_activity_desc: Phase 22 execution started
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-28)
+See: .planning/PROJECT.md (updated 2026-12-31)
 
 **Core value:** A portfolio that is visually memorable and distinctive (not another generic Tailwind site) while being stable and well-maintained under the hood.
-**Current focus:** Phase 22 — Region Page Refinements
+**Current focus:** Phase 23 — Lightbox, Enquiry & Rights
 
 ## Current Position
 
-Phase: 22 (Region Page Refinements) — EXECUTING
-Plan: 13 of 13
-Status: All 13 plans done, one human check open (22-UAT.md)
-Last activity: 2026-12-31
+Phase: 23 — Lightbox, Enquiry & Rights
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-31 — Phase 22 complete, transitioned to Phase 23
 
 Progress: [█████░░░░░] 50%
 
@@ -171,10 +171,15 @@ Recent decisions affecting current work:
 - [Phase 22]: 22-12: the engine run 52826949663 on 99493e8 is green in all three engines (chromium 915, firefox 815, webkit 813), with no finding; eight rows of the phase run in Chromium only
 - [Phase 22]: Tim, 2026-12-30: "yes, fix the photo viewer too": below 375 px the viewer's camera name and capture time wrap (24f206c); client JS 1,841,967 B, and `ExifStrip.tsx` joins the client files this phase changed
 
+- [Phase 22]: 22-13: draft pull request #185 is green; the closing full suite 52855993003 on dec7c41 passed all five jobs (chromium 934, firefox 834, webkit 832); client JS 1,841,930 B in CI, 158 B over the base; test count 4,227
+- [Phase 22]: Screen-reader check passed by Tim with Windows Narrator on 2026-12-31 (22-UAT.md): the count line is read after each switch, and the region's name too
+
 ### Pending Todos
 
 ### Blockers/Concerns
 
+- [Phase 22] Not live yet: pull request #185 waits for Tim's merge. Cut the Phase 23 branch from `gsd/phase-22-discuss` or from `main` after the merge.
+- [Phase 23] Left open by Phase 22, and proposed for Phase 23 without Tim's answer so far: the header row leaves the first screen when the browser's text size is 24 px (`--nav-h` is px, the nav is rem), IN-03, and two assertions no test makes (22-VALIDATION is partial for them). All in `22-region-page-refinements/deferred-items.md`.
 - [Phase 20 review] Resolved on 2026-12-27: all three warnings about the new budget gates (WR-01, WR-03, WR-04) are fixed in 21-01 and closed in `20-VALIDATION.md`, with full-suite run 52144189157 as the container proof of the photo gate.
 - [Phase 20] `20-VERIFICATION.md` reads `stale` since `e225406`, because it covers `scripts/guards/selftest.mjs`. That commit only adds tests, so the `passed` result of 2026-12-27 stands.
 - [Phase 21] `21-VERIFICATION.md` was `passed` when the phase was closed on 2026-12-28. It reads `stale` since `main` was merged back in, because #183 changed `ci.yml`, the guard and the photo test, which it covers. Those changes were tested on their own, so the result stands.
@@ -245,12 +250,12 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-30T23:31:26.793Z
-Stopped at: 22-13 done (13 of 13), all gates run, verification human_needed with one check (screen reader, 22-UAT.md). Draft PR #185 waits for Tim. Next: /gsd-verify-work 22
-Resume file: .planning/phases/22-region-page-refinements/22-UAT.md
+Last session: 2026-12-30T23:47:40.491Z
+Stopped at: Phase 22 complete, ready to plan Phase 23
+Resume file: None
 
 ## Operator Next Steps
 
-- `/gsd-verify-work 22` after the screen-reader check (22-UAT.md). Then Tim merges draft PR #185 with a merge commit. The local work is on `gsd/phase-22-discuss`; the stale `gsd/phase-22-region-page-refinements` in the main checkout can be fast-forwarded to it
+- Merge draft pull request #185: "Ready for review", then "Create a merge commit". This releases to production. Then `/gsd-discuss-phase 23`. The stale `gsd/phase-22-region-page-refinements` in the main checkout can be fast-forwarded to `gsd/phase-22-discuss`
 - Send one real test message through the contact form now that #182 is on `main`
 - On 2027-01-01 look at the first monthly Dependabot pull requests
