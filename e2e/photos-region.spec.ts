@@ -201,6 +201,14 @@ import {
  * trace of the value. A key row and a badge jump to the tile, through the same
  * check as the sequence's jumps. A tile whose image fails keeps its frame, caption
  * and link.
+ *
+ * The layout switch (22-07; REGION-09, D-13, D-15): two links in Zermatt's heading
+ * row change between the sequence and the contact sheet, by Enter with the focus
+ * kept on the pressed link and by mouse. A switch replaces the history entry, keeps
+ * the scroll position and starts no view transition at all: the rows compare the
+ * number of startViewTransition calls, because a page that only fades has no photo-*
+ * pseudo-element either (22-RESEARCH Pitfall 1). Pressing the current choice changes
+ * nothing.
  */
 
 /*
@@ -3039,6 +3047,81 @@ test.describe('Region contact sheet (22-06; REGION-09, D-10 to D-15)', () => {
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/photos/${slug}$`));
     await expect(page.getByRole('dialog')).toHaveCount(1);
+  });
+});
+
+/** The two choices, the layout each one shows and its URL (D-13, D-15). */
+const LAYOUTS = {
+  Sequence: { path: '/photos/regions/zermatt', shown: FIGURES, hidden: TILES },
+  'Contact sheet': { path: SHEET_PATH, shown: TILES, hidden: FIGURES },
+} as const;
+type LayoutName = keyof typeof LAYOUTS;
+
+const layoutSwitch = (page: Page) =>
+  page.getByRole('group', { name: 'Photograph layout', exact: true });
+const layoutChoice = (page: Page, name: LayoutName) =>
+  layoutSwitch(page).getByRole('link', { name, exact: true });
+
+/** The page shows this layout alone: its URL, its seven photos and its choice as the current one. */
+async function expectLayout(page: Page, name: LayoutName) {
+  const { path, shown, hidden } = LAYOUTS[name];
+  await expect(page.locator(shown)).toHaveCount(regionPhotoViews('zermatt').length);
+  await expect(page.locator(hidden)).toHaveCount(0);
+  await expect(page).toHaveURL(`${new URL(page.url()).origin}${path}`);
+  await expect(layoutSwitch(page).locator('[aria-current]')).toHaveCount(1);
+  await expect(layoutChoice(page, name)).toHaveAttribute('aria-current', 'true');
+}
+
+/** What a switch must leave alone: the history's length and the scroll position. */
+const placeOf = (page: Page) =>
+  page.evaluate(() => ({ entries: history.length, scrollY: window.scrollY }));
+
+/** Zermatt at 1440 x 800, hydrated, with the heading row near the top and a figure in view under it. */
+async function gotoSwitch(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await recordViewTransitions(page);
+  await page.goto(LAYOUTS.Sequence.path);
+  await waitForHydration(layoutChoice(page, 'Contact sheet'));
+  await page.evaluate(() => {
+    const top = document.getElementById('region-photos')!.getBoundingClientRect().top;
+    window.scrollTo(0, window.scrollY + top - 120);
+  });
+  await expect(page.locator(FIGURES).first()).toBeInViewport();
+  expect((await placeOf(page)).scrollY).toBeGreaterThan(0);
+}
+
+test.describe('Region layout switch (22-07; REGION-09, D-13, D-15)', () => {
+  test('Enter switches to the contact sheet and back at once: focus, history and scroll position stay, and no view transition starts', async ({
+    page,
+  }) => {
+    await gotoSwitch(page);
+    await expectLayout(page, 'Sequence');
+    const before = await placeOf(page);
+    const { count } = await waitForViewTransitionsSettled(page);
+
+    for (const name of ['Contact sheet', 'Sequence'] as const) {
+      await layoutChoice(page, name).press('Enter');
+      await expectLayout(page, name);
+      await expect(layoutChoice(page, name)).toBeFocused();
+      expect(await placeOf(page), name).toEqual(before);
+      expect((await waitForViewTransitionsSettled(page)).count, `${name}: transitions`).toBe(count);
+    }
+  });
+
+  // No focus check here: Safari does not focus a clicked link.
+  test('a mouse click switches to the contact sheet and back at once, and a click on the current choice changes nothing', async ({
+    page,
+  }) => {
+    await gotoSwitch(page);
+    const before = await placeOf(page);
+    const { count } = await waitForViewTransitionsSettled(page);
+
+    for (const name of ['Contact sheet', 'Contact sheet', 'Sequence', 'Sequence'] as const) {
+      await layoutChoice(page, name).click();
+      await expectLayout(page, name);
+      expect(await placeOf(page), name).toEqual(before);
+      expect((await waitForViewTransitionsSettled(page)).count, `${name}: transitions`).toBe(count);
+    }
   });
 });
 

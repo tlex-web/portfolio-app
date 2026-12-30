@@ -19,6 +19,13 @@
 /** The name of a photo's image box, `photo-<slug>`: both halves of the lightbox morph. */
 export const photoTransitionName = (slug: string): `photo-${string}` => `photo-${slug}`;
 
+/**
+ * The transition type of a navigation that changes only the region page's layout or
+ * its filters (SegmentLink). Such a navigation must not animate: FigureTransition
+ * maps the type to none. Not a name, so it has no family and no surface.
+ */
+export const LAYOUT_SWITCH = 'layout-switch';
+
 /** Every name family and its builder. A builder that is not listed here fails the test. */
 export const TRANSITION_FAMILIES = { photo: photoTransitionName } as const;
 

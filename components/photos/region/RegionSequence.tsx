@@ -1,3 +1,4 @@
+import LayoutSwitch from '@/components/photos/region/LayoutSwitch';
 import MiniPlate from '@/components/photos/region/MiniPlate';
 import PhotoTile from '@/components/photos/region/PhotoTile';
 import RegionRail from '@/components/photos/region/RegionRail';
@@ -47,6 +48,11 @@ import {
  * photo has one jump target and one transition name on the page. The sheet has no
  * rail column, because all photos are visible at once (D-14).
  *
+ * The switch (22-07; REGION-09, D-13): where the region offers the sheet, the
+ * heading row ends with one group of LayoutSwitch and the skip link, the same in
+ * both layouts, so nothing above the photos moves. A region without the sheet keeps
+ * the row it had.
+ *
  * Two components: the default export reads the registry and turns the page's raw
  * query into a checked state; RegionPhotographs only draws plain props, so tests
  * can hand it photos that do not exist.
@@ -83,6 +89,14 @@ export function RegionPhotographs({
   plate: RegionPlateSheet;
 }) {
   const listName = `${name} photographs, lowest first`;
+  const skip = (
+    <a
+      href="#next-region"
+      className="inline-flex min-h-11 items-center text-base font-semibold text-ink-muted transition-colors duration-(--duration-fast) ease-erosion hover:text-ink"
+    >
+      Skip to next region
+    </a>
+  );
 
   return (
     <section
@@ -98,12 +112,18 @@ export function RegionPhotographs({
               {sequenceCountLabel(views.length)}
             </p>
           </div>
-          <a
-            href="#next-region"
-            className="inline-flex min-h-11 items-center text-base font-semibold text-ink-muted transition-colors duration-(--duration-fast) ease-erosion hover:text-ink"
-          >
-            Skip to next region
-          </a>
+          {state.offersSheet ? (
+            <div className="mt-2 flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-2 lg:mt-0 lg:w-auto">
+              <LayoutSwitch
+                layout={state.layout}
+                sequenceHref={state.sequenceHref}
+                sheetHref={state.sheetHref}
+              />
+              {skip}
+            </div>
+          ) : (
+            skip
+          )}
         </div>
         {state.layout === 'grid' ? (
           <ol aria-label={listName} className={SHEET_GRID}>

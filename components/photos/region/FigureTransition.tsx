@@ -4,7 +4,7 @@ import { ViewTransition } from 'react';
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { slugFromPath } from '@/lib/photos/stepping';
-import { photoTransitionName } from '@/lib/view-transition-names';
+import { LAYOUT_SWITCH, photoTransitionName } from '@/lib/view-transition-names';
 
 /**
  * The sequence figure's half of the open morph (LBOX-06; P4 default: the morph
@@ -22,7 +22,15 @@ import { photoTransitionName } from '@/lib/view-transition-names';
  * mounted twice. The region's header cover never takes a name for the same
  * reason. Where View Transitions are missing, or under reduced motion (the
  * ::view-transition-* rule in app/globals.css), the open is instant.
+ *
+ * A layout or filter link (SegmentLink, 22-07) is a navigation transition too, and a
+ * figure and its contact-sheet tile carry the same name, so they would pair and morph.
+ * Those links add the type LAYOUT_SWITCH, which `share` maps to none: no pair forms.
+ * Then no boundary takes part, so React starts no view transition at all and the page
+ * does not cross-fade either. Every other navigation keeps the morph.
  */
+const SHARE = { [LAYOUT_SWITCH]: 'none', default: 'morph' };
+
 export default function FigureTransition({
   slug,
   children,
@@ -33,7 +41,7 @@ export default function FigureTransition({
   const open = slugFromPath(usePathname()) !== null;
   if (open) return children;
   return (
-    <ViewTransition name={photoTransitionName(slug)} share="morph" default="none">
+    <ViewTransition name={photoTransitionName(slug)} share={SHARE} default="none">
       {children}
     </ViewTransition>
   );
