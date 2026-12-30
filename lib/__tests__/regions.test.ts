@@ -37,6 +37,8 @@
  * - VIDEO-01, VIDEO-03 (19-04, D-01): a region's drone loop (regionLoop) is the
  *   registry's clip resolved in the media manifest; a region without one has
  *   none, and a clip that is unknown or has no poster variants fails at load.
+ * - PHOTO-09 (22-10, D-20): which regions have the layout switch and which have
+ *   filters today, and the tags that the filters read (regionPhotoTags).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -46,6 +48,7 @@ import { editorial } from '@/data/photos/editorial';
 import { mediaManifest } from '@/data/generated/media-manifest';
 import { overview } from '@/data/generated/overview';
 import { formatYearRange } from '@/lib/home-format';
+import { regionLayoutView } from '@/lib/photos/region-layout';
 import { photoBySlug, publishedViews, seriesInput } from '@/lib/photos/view-model';
 import { SLUGS, viewBySlug } from '../../e2e/helpers/photo-fixtures';
 import {
@@ -58,6 +61,7 @@ import {
   regionMetadata,
   regionOfPhoto,
   regionOgAlt,
+  regionPhotoTags,
   regionPhotoViews,
   regionViewerSet,
   regionRights,
@@ -805,5 +809,55 @@ describe("the overview sheet's input (18-23; REGION-01, UI E1/partial)", () => {
         jest.dontMock('@/data/generated/overview');
       }
     });
+  });
+});
+
+/**
+ * The results are written out on purpose. A new photo can give a region the switch
+ * or a filter without another line of code. When this turns red, look at that
+ * region's page with ?layout=grid, read Contract 4 of 22-UI-SPEC.md, and check
+ * whether its baseline pictures (e2e/visual) need an update; then edit the row.
+ */
+describe('the layout switch and the filters on the live regions (22-10; PHOTO-09, D-20)', () => {
+  const LIVE: readonly [id: string, hasSwitch: boolean, filters: readonly string[]][] = [
+    ['zermatt', true, []],
+    ['ortler', false, []],
+    ['saalfelden', false, []],
+  ];
+
+  it.each(LIVE)('%s: switch %s, filters %j', (id, hasSwitch, filters) => {
+    const state = regionLayoutView({
+      base: '/base',
+      photos: regionPhotoTags(id),
+      params: { layout: 'grid' },
+    });
+    expect(state.offersSheet).toBe(hasSwitch);
+    expect(state.filters.map((filter) => filter.key)).toEqual(filters);
+  });
+
+  it('are all named above', () => {
+    expect(LIVE.map(([id]) => id).sort()).toEqual([...regionIds].sort());
+  });
+});
+
+describe('regionPhotoTags (22-10; D-17)', () => {
+  it.each(regionIds.map((id) => [id]))('%s: one entry per photo, in view order', (id) => {
+    const views = regionPhotoViews(id);
+    const tags = regionPhotoTags(id);
+    expect(tags.map((tag) => tag.slug)).toEqual(views.map((view) => view.slug));
+    expect(tags.map((tag) => tag.year)).toEqual(views.map((view) => String(view.years)));
+  });
+
+  it("Zermatt's film scan alone has no season", () => {
+    const views = regionPhotoViews('zermatt');
+    const without = regionPhotoTags('zermatt').filter((tag) => tag.season === null);
+    expect(without.map((tag) => tag.slug)).toEqual(
+      views.filter((view) => view.strip.filmLine !== null).map((view) => view.slug)
+    );
+    expect(without).toHaveLength(1);
+  });
+
+  it.each(['nowhere', 'Zermatt', ''])('throws for %j, which is no region', (id) => {
+    expect(() => regionPhotoTags(id)).toThrow(RangeError);
   });
 });
