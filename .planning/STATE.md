@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 22
 current_phase_name: Region Page Refinements
 status: executing
-stopped_at: "22-09 Task 2: Tim compares baseline set 3 and commits the PNGs (run 52814617495, pictures in %TEMP%/gsd-22-09)"
-last_updated: "2026-12-30T18:41:10.064Z"
+stopped_at: Completed 22-09-PLAN.md; next the camera name fix (Tim, 2026-12-30), then 22-10 (filters)
+last_updated: "2026-12-30T18:49:52.223Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 22 execution started
-state_head: 34b6830d4df2fa0c726d8a7bd09cc029f5cf3c69
+state_head: c435e68577842278ec0d6163b1e8f1a21683ccb8
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 37
-  completed_plans: 32
-  percent: 44
+  completed_plans: 33
+  percent: 45
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-28)
 ## Current Position
 
 Phase: 22 (Region Page Refinements) — EXECUTING
-Plan: 9 of 13
+Plan: 10 of 13
 Status: In progress
 Last activity: 2026-12-30 — Phase 22 execution started
 
-Progress: [████░░░░░░] 44%
+Progress: [█████░░░░░] 45%
 
 ## Performance Metrics
 
@@ -77,6 +77,7 @@ Progress: [████░░░░░░] 44%
 | Phase 22 P06 | 24 min | 3 tasks | 11 files |
 | Phase 22 P07 | 22 min | 3 tasks | 9 files |
 | Phase 22 P08 | 20 min | 3 tasks | 8 files |
+| Phase 22 P09 | 18 min with the wait for Tim | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -159,6 +160,8 @@ Recent decisions affecting current work:
 - [Phase 22]: 22-07: two server-rendered links (`SegmentLink`) switch the layout with `replace`, `scroll={false}` and the transition type `LAYOUT_SWITCH`, so nothing morphs; client JS 1,841,867 B (+75 B)
 - [Phase 22]: 22-07: open, not decided by Tim: Next's route announcer may also read the h1 after a switch (WINDOWS.md entry 9), and Zermatt's sequence scrolls 40 px sideways at 320 px since Phase 18 (deferred-items.md)
 - [Phase 22]: 22-08: the lightbox, the focus return, the audits and the offline cache treat the contact sheet and the mini plate like the rest of the site (Chromium; 534 browser tests), with one new smoke test on every push and no defect found
+- [Phase 22]: 22-09: baseline set 3 (contact sheet, 3 new and 2 changed PNGs) is committed by Tim as 08a8d06 and proven by full-suite run 52815967056 (part=visual, 152 passed); 76 baselines per scheme
+- [Phase 22]: Tim, 2026-12-30: "yes accept the announcement and fix the camera name": Next's extra route announcement is a known limit (WINDOWS.md entry 9 waived), and the camera name in the sequence may wrap below 360 px
 
 ### Pending Todos
 
@@ -236,9 +239,9 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-30T18:41:09.678Z
-Stopped at: 22-09 Task 2: Tim compares baseline set 3 and commits the PNGs (run 52814617495, pictures in %TEMP%/gsd-22-09)
-Resume file: .planning/phases/22-region-page-refinements/22-09-PLAN.md
+Last session: 2026-12-30T18:49:51.702Z
+Stopped at: Completed 22-09-PLAN.md; next the camera name fix (Tim, 2026-12-30), then 22-10 (filters)
+Resume file: None
 
 ## Operator Next Steps
 
