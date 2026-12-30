@@ -5,10 +5,10 @@ milestone_name: Survey Refinements
 current_phase: 22
 current_phase_name: Region Page Refinements
 status: executing
-stopped_at: "22-12 done (12 of 13), code review done, WR-01 (8cdc67c) and WR-02 (5573f8a) fixed. Next: /gsd-execute-phase 22 for 22-13"
-last_updated: "2026-12-30T23:12:36.018Z"
+stopped_at: "22-13 done (13 of 13), all gates run, verification human_needed with one check (screen reader, 22-UAT.md). Draft PR #185 waits for Tim. Next: /gsd-verify-work 22"
+last_updated: "2026-12-30T23:31:27.505Z"
 last_activity: 2026-12-31
-state_head: c365c1354079fd008adb1627b7245c2540d150da
+state_head: b6ca3d51f15d65bc87d40aca3b17a7e50b617666
 progress:
   total_phases: 6
   completed_phases: 2
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-28)
 
 Phase: 22 (Region Page Refinements) — EXECUTING
 Plan: 13 of 13
-Status: Executing Phase 22
+Status: All 13 plans done, one human check open (22-UAT.md)
 Last activity: 2026-12-31
 
 Progress: [█████░░░░░] 50%
@@ -81,6 +81,7 @@ Progress: [█████░░░░░] 50%
 | Phase 22 P10 | 21 min | 3 tasks | 11 files |
 | Phase 22 P11 | 22 min | 3 tasks | 2 files |
 | Phase 22 P12 | 36 min, mostly CI | 2 tasks | 0 files |
+| Phase 22 P13 | 35 min, mostly CI | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -244,12 +245,12 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-30T20:34:14.510Z
-Stopped at: 22-12 done (12 of 13), code review done, WR-01 (8cdc67c) and WR-02 (5573f8a) fixed. Next: /gsd-execute-phase 22 for 22-13
-Resume file: .planning/phases/22-region-page-refinements/22-13-PLAN.md
+Last session: 2026-12-30T23:31:26.793Z
+Stopped at: 22-13 done (13 of 13), all gates run, verification human_needed with one check (screen reader, 22-UAT.md). Draft PR #185 waits for Tim. Next: /gsd-verify-work 22
+Resume file: .planning/phases/22-region-page-refinements/22-UAT.md
 
 ## Operator Next Steps
 
-- `/gsd-ui-phase 22` with the ui-ux-pro-max skill, then `/gsd-plan-phase 22`. The work is on `gsd/phase-22-discuss`, cut from `231d9fc`; `gsd/phase-22-region-page-refinements` in the main checkout still has to be fast-forwarded to it
+- `/gsd-verify-work 22` after the screen-reader check (22-UAT.md). Then Tim merges draft PR #185 with a merge commit. The local work is on `gsd/phase-22-discuss`; the stale `gsd/phase-22-region-page-refinements` in the main checkout can be fast-forwarded to it
 - Send one real test message through the contact form now that #182 is on `main`
 - On 2027-01-01 look at the first monthly Dependabot pull requests
