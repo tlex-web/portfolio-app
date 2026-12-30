@@ -3,7 +3,8 @@
  * "sizes per breakpoint (13 #34) and LCP"): every number in a figure's
  * `sizes` derives from the layout constants in lib/photos/image-sizes.ts, so a
  * layout change moves the string, and the photo column widths match the
- * UI-SPEC's measured ones (1440: 968 px; 768: 100vw - 168px; 375: 100vw - 32px).
+ * UI-SPEC's measured ones (1440: 904 px; 768: 100vw - 232px; 375: 100vw - 32px)
+ * beside the 160 px rail column (22-04; REGION-08, D-04).
  *
  * The header slot (D-05; P3 default: the cover pillarboxed in a 16:9 box)
  * contains the cover, so its `sizes` is the box width times the contain factor
@@ -12,7 +13,7 @@
  * terms sits in min() with the cap, 100vh less the nav and the 17rem reserve
  * times the drawn ratio, never under the 24rem floor. A source scan pins the CSS
  * that spells the same values (the figure's 16rem floor and 12rem chrome, the
- * header slot's 24rem and 17rem, the rail column's 6rem), so CSS and TypeScript
+ * header slot's 24rem and 17rem, the rail column's 10rem), so CSS and TypeScript
  * cannot drift (the lightbox-tiers precedent).
  *
  * The viewer stage (13 #34, stage half; 18-19) takes stageSizes(ar, variant):
@@ -51,7 +52,7 @@ import {
 describe('layout constants (18-UI-SPEC Contract 2 "Sequence")', () => {
   it('match the UI-SPEC values', () => {
     expect(CONTENT_MAX_PX).toBe(1088);
-    expect(RAIL_COLUMN_PX).toBe(96);
+    expect(RAIL_COLUMN_PX).toBe(160);
     expect(RAIL_GAP_PX).toBe(24);
     expect(NAV_PX).toBe(64);
     expect(FIGURE_CHROME_PX).toBe(192);
@@ -62,8 +63,8 @@ describe('layout constants (18-UI-SPEC Contract 2 "Sequence")', () => {
     expect(WIDE_FROM_PX).toBe(1216);
   });
 
-  it('give the photo column 968 px at full width (1088 - 96 - 24)', () => {
-    expect(sizes.PHOTO_COLUMN_MAX_PX).toBe(968);
+  it('give the photo column 904 px at full width (1088 - 160 - 24)', () => {
+    expect(sizes.PHOTO_COLUMN_MAX_PX).toBe(904);
   });
 });
 
@@ -71,8 +72,8 @@ describe('figureSizes(ar)', () => {
   it('spells the three tiers for a 3:2 landscape', () => {
     const cap = 'max(256px, calc((100vh - 256px) * 1.5000))';
     expect(figureSizes(3 / 2)).toBe(
-      `(min-width: 1216px) min(968px, ${cap}), ` +
-        `(min-width: 768px) min(calc(100vw - 168px), ${cap}), ` +
+      `(min-width: 1216px) min(904px, ${cap}), ` +
+        `(min-width: 768px) min(calc(100vw - 232px), ${cap}), ` +
         `min(calc(100vw - 32px), ${cap})`
     );
   });
@@ -80,8 +81,8 @@ describe('figureSizes(ar)', () => {
   it('caps a 3:4 portrait by the viewport height', () => {
     const cap = 'max(256px, calc((100vh - 256px) * 0.7500))';
     expect(figureSizes(3 / 4)).toBe(
-      `(min-width: 1216px) min(968px, ${cap}), ` +
-        `(min-width: 768px) min(calc(100vw - 168px), ${cap}), ` +
+      `(min-width: 1216px) min(904px, ${cap}), ` +
+        `(min-width: 768px) min(calc(100vw - 232px), ${cap}), ` +
         `min(calc(100vw - 32px), ${cap})`
     );
   });
@@ -93,8 +94,8 @@ describe('figureSizes(ar)', () => {
   it('uses the three photo column widths of the UI-SPEC', () => {
     const terms = figureSizes(1.5).split(/, (?=\(min-width|min\(calc\(100vw - 32px\))/);
     expect(terms).toHaveLength(3);
-    expect(terms[0]).toMatch(/^\(min-width: 1216px\) min\(968px, /);
-    expect(terms[1]).toMatch(/^\(min-width: 768px\) min\(calc\(100vw - 168px\), /);
+    expect(terms[0]).toMatch(/^\(min-width: 1216px\) min\(904px, /);
+    expect(terms[1]).toMatch(/^\(min-width: 768px\) min\(calc\(100vw - 232px\), /);
     expect(terms[2]).toMatch(/^min\(calc\(100vw - 32px\), /);
   });
 

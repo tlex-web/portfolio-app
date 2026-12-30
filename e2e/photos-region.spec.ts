@@ -746,10 +746,10 @@ test.describe('Region sequence at 375, 768 and 1440 (18-08; REGION-03, REGION-04
           client: document.documentElement.clientWidth,
         }));
         expect(overflow.scroll, 'no sideways overflow').toBeLessThanOrEqual(overflow.client);
-        // The rail column sits beside the photo column from 768 px (18-12 fills it).
+        // The rail column sits beside the photo column from 768 px, 160 px wide (22-04, D-04).
         const rail = page.locator('[data-region-rail-column]');
         if (width < 768) await expect(rail).toBeHidden();
-        else expect((await rail.boundingBox())?.width).toBe(96);
+        else expect((await rail.boundingBox())?.width).toBe(160);
       });
     }
   }

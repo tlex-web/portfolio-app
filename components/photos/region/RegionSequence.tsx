@@ -12,7 +12,7 @@ import { regionById, regionPhotoViews, regionRights } from '@/lib/regions';
  * Head row: h2 'Photographs', the count '{n} photographs, lowest first' and a
  * 'Skip to next region' link to #next-region (the block that closes every
  * region page). Below 768 px one column; from 768 px the photo column and the
- * 6rem rail column (RAIL_COLUMN_PX, lib/photos/image-sizes.ts; image-sizes.test
+ * 10rem rail column (RAIL_COLUMN_PX, lib/photos/image-sizes.ts; image-sizes.test
  * pins the two), which holds the sticky altimeter rail (18-12, REGION-05): its
  * ticks and head label are built here from the views and cross to the RegionRail
  * island as plain props (T-18-29). No ancestor of the rail column clips overflow (18-RESEARCH Pitfall 10: an overflow ancestor
@@ -62,7 +62,7 @@ export default function RegionSequence({ id }: { id: string }) {
             Skip to next region
           </a>
         </div>
-        <div className="mt-8 md:grid md:grid-cols-[minmax(0,1fr)_6rem] md:gap-6">
+        <div className="mt-8 md:grid md:grid-cols-[minmax(0,1fr)_10rem] md:gap-6">
           <ol
             aria-label={`${region.name} photographs, lowest first`}
             className="flex flex-col gap-y-12 md:gap-y-16"

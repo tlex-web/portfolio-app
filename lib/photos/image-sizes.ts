@@ -7,7 +7,7 @@
  * tiers, so a layout change moves the string, and lib/__tests__/image-sizes.test.ts
  * scans the components whose CSS spells the same values (the figure's 16rem
  * floor and 12rem chrome, the header slot's 24rem floor and 17rem reserve, the
- * 6rem rail column, the stage's 70svh scroll cap), so CSS and TypeScript cannot
+ * 10rem rail column, the stage's 70svh scroll cap), so CSS and TypeScript cannot
  * drift apart.
  *
  * Each term is an upper bound of the rendered width, so the browser never
@@ -41,8 +41,8 @@ export const GUTTER_PX = { base: 16, sm: 24, lg: 32 } as const;
  */
 export const WIDE_FROM_PX = 1216;
 
-/** The rail column beside the photos from 768 px (w-24; 18-12 fills it). */
-export const RAIL_COLUMN_PX = 96;
+/** The rail column beside the photos from 768 px (10rem): the mini plate's side (22-04, D-04). */
+export const RAIL_COLUMN_PX = 160;
 
 /** The gap between the photo column and the rail column (gap-6). */
 export const RAIL_GAP_PX = 24;
@@ -59,7 +59,7 @@ export const FIGURE_CHROME_PX = 192;
 /** The figure width floor (16rem), so a portrait stays readable on a landscape phone. */
 export const FIGURE_MIN_PX = 256;
 
-/** The photo column at full width: 1088 - 96 - 24 = 968 px. */
+/** The photo column at full width: 1088 - 160 - 24 = 904 px. */
 export const PHOTO_COLUMN_MAX_PX = CONTENT_MAX_PX - RAIL_COLUMN_PX - RAIL_GAP_PX;
 
 /** The rail appears from this viewport width (md). */
@@ -75,8 +75,8 @@ function ratio(ar: number): string {
 /**
  * The `sizes` of a sequence figure's image, from the figure box
  * `min(100%, max(16rem, calc((100svh - var(--nav-h) - 12rem) * var(--ar))))`
- * inside the photo column: 968 px from 1216 px, `100vw - 168px` from 768 px
- * (two 24 px gutters, the 96 px rail and its 24 px gap), else `100vw - 32px`.
+ * inside the photo column: 904 px from 1216 px, `100vw - 232px` from 768 px
+ * (two 24 px gutters, the 160 px rail and its 24 px gap), else `100vw - 32px`.
  *
  * @throws RangeError for a ratio that is not a positive finite number.
  */
