@@ -3094,6 +3094,11 @@ async function gotoSwitch(page: Page) {
   await page.setViewportSize({ width: 1440, height: 800 });
   await recordViewTransitions(page);
   await page.goto(LAYOUTS.Sequence.path);
+  // Without the API the recorder counts nothing, and "no view transition starts" would prove nothing.
+  expect(
+    await page.evaluate(() => 'startViewTransition' in document),
+    'this engine has view transitions'
+  ).toBe(true);
   await waitForHydration(layoutChoice(page, 'Contact sheet'));
   await page.evaluate(() => {
     const top = document.getElementById('region-photos')!.getBoundingClientRect().top;
