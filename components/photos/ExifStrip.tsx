@@ -38,7 +38,9 @@ import type { PhotoView } from '@/lib/photos/view-model';
  * while the eye reads one mono line. Each value is a nowrap unit; the
  * aria-hidden ' ·' separator sits at the end of the unit before it, followed
  * by a plain space inside the same dd (valid dl content), so a line wraps only
- * after a separator, never inside a value or before a '·'.
+ * after a separator, never inside a value or before a '·'. Below 375 px two values
+ * may wrap inside, because they are wider than the column: a camera or lens name
+ * (EXIF_LINES) and the capture time after a long place name.
  * The strip holds no link but the page trail's crumbs, and no download control (LBOX-07);
  * its one control is the share slot's button (scroll tier).
  */
@@ -67,6 +69,15 @@ export function ListLine({ rows }: { rows: readonly ListRow[] }) {
     </Fragment>
   ));
 }
+
+/**
+ * The class of a list of EXIF lines, here and in the sequence's captions. ListLine keeps
+ * every value on one line; below 375 px the values of line 1 (camera, lens) may wrap, so
+ * nothing scrolls sideways at 320 px, which is also 400 % zoom (22-UI-SPEC
+ * "Accessibility"). The longest name is 344 px wide. Exposure values stay whole.
+ */
+export const EXIF_LINES =
+  'font-mono text-sm text-ink tabular-nums max-[375px]:[&>div:first-child_dd>span:first-child]:whitespace-normal';
 
 /** The EXIF rows as list lines: line 1 (camera · lens), line 2 (focal · aperture · shutter · ISO); empty lines left out. */
 export function exifLineRows(strip: PhotoView['strip']): ListRow[][] {
@@ -136,7 +147,7 @@ export default function ExifStrip({
           </Title>
           <p className="mt-1 font-mono text-sm text-ink-muted tabular-nums">
             {strip.placeDate.place}
-            <span data-strip-date="" className="whitespace-nowrap">
+            <span data-strip-date="" className="whitespace-nowrap max-[375px]:whitespace-normal">
               {' · '}
               {strip.placeDate.date}
             </span>
@@ -151,7 +162,7 @@ export default function ExifStrip({
             </p>
           )}
           {exifLines.length > 0 && (
-            <dl data-strip-exif="" className="font-mono text-sm text-ink tabular-nums">
+            <dl data-strip-exif="" className={EXIF_LINES}>
               {exifLines.map((rows, i) => (
                 <div key={i} data-strip-line="">
                   <ListLine rows={rows} />

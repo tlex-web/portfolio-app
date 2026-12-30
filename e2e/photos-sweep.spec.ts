@@ -9,7 +9,7 @@ import { recordViewTransitions, waitForViewTransitionsSettled } from './helpers/
  * "375 overflow", "Served images" and "removeChild", and UI Considerations
  * E5 populated as one composite backstop).
  *
- * - No surface scrolls sideways at 375 px: the overview, the three region pages,
+ * - No surface scrolls sideways at 375 px, nor at 320 px (400 % zoom; Phase 22): the overview, the three region pages,
  *   every published /photos/{slug} page and the lightbox over the Zermatt
  *   region page (the dialog too). 18-21 (PHOTO-06) moved the grid, carousel
  *   stepper and grid-lightbox surfaces onto the region pages and 18-22 the map
@@ -182,25 +182,42 @@ async function visit(page: Page, surface: Surface): Promise<Locator | null> {
   return dialog;
 }
 
+/** Load a surface at a window width: neither the page nor an open lightbox scrolls sideways. */
+async function expectNoSidewaysScroll(page: Page, surface: Surface, width: number) {
+  await page.setViewportSize({ width, height: 800 });
+  const dialog = await visit(page, surface);
+  const root = await page.evaluate(() => {
+    const el = document.documentElement;
+    return { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth };
+  });
+  expect(root.scrollWidth, 'document scrollWidth').toBeLessThanOrEqual(root.clientWidth);
+  if (dialog) {
+    const own = await dialog.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(own.scrollWidth, 'dialog scrollWidth').toBeLessThanOrEqual(own.clientWidth);
+  }
+}
+
 test.describe('375 overflow (10-UI-SPEC guardrail "375 overflow")', () => {
   for (const surface of SURFACES) {
     test(`no horizontal overflow at 375 on every photo surface: ${surface.name}`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width: 375, height: 800 });
-      const dialog = await visit(page, surface);
-      const root = await page.evaluate(() => {
-        const el = document.documentElement;
-        return { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth };
-      });
-      expect(root.scrollWidth, 'document scrollWidth').toBeLessThanOrEqual(root.clientWidth);
-      if (dialog) {
-        const own = await dialog.evaluate((el) => ({
-          scrollWidth: el.scrollWidth,
-          clientWidth: el.clientWidth,
-        }));
-        expect(own.scrollWidth, 'dialog scrollWidth').toBeLessThanOrEqual(own.clientWidth);
-      }
+      await expectNoSidewaysScroll(page, surface, 375);
+    });
+  }
+});
+
+// 320 px is also what 400 % zoom leaves of a 1280 px window (22-UI-SPEC "Accessibility"). The
+// viewer strip's camera name and capture time did not fit until Phase 22.
+test.describe('320 overflow (22-UI-SPEC "Accessibility", 400 % zoom)', () => {
+  for (const surface of SURFACES) {
+    test(`no horizontal overflow at 320 on every photo surface: ${surface.name}`, async ({
+      page,
+    }) => {
+      await expectNoSidewaysScroll(page, surface, 320);
     });
   }
 });

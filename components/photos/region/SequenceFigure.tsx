@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import Link from 'next/link';
-import { ListLine, exifLineRows } from '@/components/photos/ExifStrip';
+import { EXIF_LINES, ListLine, exifLineRows } from '@/components/photos/ExifStrip';
 import FigureTransition from '@/components/photos/region/FigureTransition';
 import { figureSizes } from '@/lib/photos/image-sizes';
 import { photoHref } from '@/lib/photos/routes';
@@ -57,15 +57,6 @@ const TICKS = [
   'left-full bottom-0 h-px w-2',
   'top-full right-0 h-2 w-px',
 ] as const;
-
-/**
- * The EXIF lines. ListLine keeps every value on one line; below 375 px the values of
- * line 1 (camera, lens) may wrap, so the page never scrolls sideways at 320 px, which
- * is also 400 % zoom (22-UI-SPEC "Accessibility"). Exposure values stay whole. The rule
- * is here and not in ListLine, which the viewer takes into the client bundle.
- */
-const EXIF_LINES =
-  'font-mono text-sm text-ink tabular-nums max-[375px]:[&>div:first-child_dd>span:first-child]:whitespace-normal';
 
 const APPROX_SUFFIX = ' (approx.)';
 
