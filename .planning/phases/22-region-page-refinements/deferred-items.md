@@ -16,7 +16,13 @@
   **Why not fixed:** metadata that is not streamed (what Next gives to `htmlLimitedBots`) behaves the same, so no setting helps. A cure needs client code, which 22-07 forbids for the switch, or a change in Next.
   **Found in:** 22-07 Task 2. Its check with a screen reader decides how much it disturbs. Also in `.planning/WINDOWS.md` as entry 9.
 - A camera name in the sequence is wider than a window under 360 px
-  status: to be fixed in this phase before 22-12 (Tim, 2026-12-30: "fix the camera name")
+  status: fixed in 6d8cbfd (Tim, 2026-12-30: "fix the camera name")
   **What:** `SequenceFigure` keeps every EXIF part on one line. "Samsung Galaxy S23 Ultra Rear Wide Camera" (Zermatt) ends at 360 px, so at 320 px the sequence scrolls 40 px sideways. 22-UI-SPEC "Accessibility" says that at 400 % zoom (320 px) nothing does.
   **Reach:** live since Phase 18, on Zermatt's sequence only. The contact sheet and the other two regions fit at 320 px.
   **Found in:** 22-07 Task 2, outside its files. The switch's row at 320 px names this one exception and fails on any other. The likely fix is to let a part wrap when it is wider than the line; check the region baselines with it.
+- The photo viewer also scrolls sideways in a window of 320 px
+  status: open, not decided by Tim
+  **What:** on the photo page the same camera name is 40 px too wide at 320 px (matterhorn-wrapped-in-cloud). On three more Zermatt photos the date in the strip (" · 6 September 2021, 10:48") runs 7 px over.
+  **Reach:** live since Phase 10. At 360 px only the camera name still leaves the usable width, by 10 px of scrollbar gutter.
+  **Why not fixed with the caption:** the strip (ExifStrip) is part of the client bundle and not among the client files this phase may change. The likely fix is a few bytes in ExifStrip.
+  **Found in:** the camera name fix after 22-09.
