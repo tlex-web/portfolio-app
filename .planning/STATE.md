@@ -5,11 +5,11 @@ milestone_name: Survey Refinements
 current_phase: 22
 current_phase_name: Region Page Refinements
 status: executing
-stopped_at: Completed 22-08-PLAN.md; next 22-09 (baseline set 3, Tim commits the PNGs)
-last_updated: "2026-12-30T18:31:52.674Z"
+stopped_at: "22-09 Task 2: Tim compares baseline set 3 and commits the PNGs (run 52814617495, pictures in %TEMP%/gsd-22-09)"
+last_updated: "2026-12-30T18:41:10.064Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 22 execution started
-state_head: a244d366f06b4056565f43ff39a88a07e5018629
+state_head: 34b6830d4df2fa0c726d8a7bd09cc029f5cf3c69
 progress:
   total_phases: 6
   completed_phases: 2
@@ -236,9 +236,9 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-30T18:31:52.292Z
-Stopped at: Completed 22-08-PLAN.md; next 22-09 (baseline set 3, Tim commits the PNGs)
-Resume file: None
+Last session: 2026-12-30T18:41:09.678Z
+Stopped at: 22-09 Task 2: Tim compares baseline set 3 and commits the PNGs (run 52814617495, pictures in %TEMP%/gsd-22-09)
+Resume file: .planning/phases/22-region-page-refinements/22-09-PLAN.md
 
 ## Operator Next Steps
 
