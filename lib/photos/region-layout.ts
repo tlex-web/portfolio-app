@@ -140,6 +140,18 @@ export type RegionLayoutView = {
   chosen: readonly string[];
 };
 
+/**
+ * Where a badge or key row of the big map leads (D-14; 22 WR-02): to the photo's place on
+ * this page. A photo that a filter hides has no place here, so its link opens the sheet
+ * without filters at that photo. That is a new page load and a new history entry, and
+ * Back returns to the filtered sheet.
+ */
+export function photoJumpHref(state: RegionLayoutView, slug: string): string {
+  const place = `#photo-${slug}`;
+  if (state.shown.includes(slug)) return place;
+  return `${regionLayoutHref(state.sequenceHref, { layout: 'grid' })}${place}`;
+}
+
 /** The checked state of one region page from its base path, its photos and the raw parameters. */
 export function regionLayoutView({
   base,

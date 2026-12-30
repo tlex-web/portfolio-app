@@ -14,11 +14,12 @@ import {
   regionBreadcrumb,
   regionById,
   regionIds,
+  regionLayoutState,
   regionMetadata,
   regionPhotoViews,
   regionPlateSheet,
 } from '@/lib/regions';
-import type { RegionParams } from '@/lib/photos/region-layout';
+import { photoJumpHref, type RegionParams } from '@/lib/photos/region-layout';
 import { factSource } from '@/lib/photos/view-model';
 import { sheetMargin } from '@/lib/sheet-margin';
 
@@ -81,7 +82,9 @@ import { sheetMargin } from '@/lib/sheet-margin';
  * 22-06 (REGION-09, D-15): the awaited query goes to RegionSequence unchecked, and
  * lib/photos/region-layout.ts is the only place that judges it: ?layout=grid shows
  * the contact sheet of a region with enough photos, anything else the sequence.
- * Nothing else on the page reads the query. generateMetadata does not either, so
+ * The map reads the same state (regionLayoutState), so a photo that a filter hides is
+ * linked through the sheet without filters (22 WR-02). Nothing else on the page reads
+ * the query. generateMetadata does not either, so
  * the canonical URL is the plain region path for every query. The page was rendered
  * per request before (the root layout reads the CSP nonce), so this costs nothing.
  */
@@ -124,6 +127,9 @@ export default async function RegionPage({ params, searchParams }: PageProps) {
   const { region: id } = await params;
   const region = regionById(id);
   if (!region) notFound();
+  const query = await searchParams;
+  const state = regionLayoutState(region.id, query);
+  const jumpHref = (slug: string) => photoJumpHref(state, slug);
   const sheet = regionPlateSheet(region.id);
   const margin = sheetMargin(region.plate);
   const views = new Map(regionPhotoViews(region.id).map((v) => [v.slug, v]));
@@ -165,14 +171,14 @@ export default async function RegionPage({ params, searchParams }: PageProps) {
             </ul>
           </section>
           <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-            <PlateSheet sheet={sheet} margin={margin} />
+            <PlateSheet sheet={sheet} margin={margin} jumpHref={jumpHref} />
           </div>
           <div className="lg:col-start-1 lg:row-start-2">
-            <PlateKey pins={keyRows} />
+            <PlateKey pins={keyRows} jumpHref={jumpHref} />
           </div>
         </div>
       </div>
-      <RegionSequence id={region.id} params={await searchParams} />
+      <RegionSequence id={region.id} params={query} />
       <NextRegion id={region.id} />
     </>
   );

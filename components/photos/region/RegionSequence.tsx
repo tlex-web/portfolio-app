@@ -7,16 +7,14 @@ import SheetFilters, { EmptySheet } from '@/components/photos/region/SheetFilter
 import { countLabel } from '@/lib/home-format';
 import {
   regionLayoutHref,
-  regionLayoutView,
   type RegionLayoutView,
   type RegionParams,
 } from '@/lib/photos/region-layout';
 import { railHead, railTicks } from '@/lib/photos/region-rail';
-import { regionHref } from '@/lib/photos/routes';
 import type { PhotoView } from '@/lib/photos/view-model';
 import {
   regionById,
-  regionPhotoTags,
+  regionLayoutState,
   regionPhotoViews,
   regionPlateSheet,
   regionRights,
@@ -221,7 +219,7 @@ export default function RegionSequence({ id, params = {} }: { id: string; params
     <RegionPhotographs
       name={region.name}
       views={views}
-      state={regionLayoutView({ base: regionHref(id), photos: regionPhotoTags(id), params })}
+      state={regionLayoutState(id, params)}
       rights={regionRights(id)}
       plate={regionPlateSheet(id)}
     />

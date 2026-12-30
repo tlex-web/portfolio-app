@@ -35,8 +35,9 @@ const DOT_APPROX = 'border-2 border-dashed border-ink bg-surface';
  * The region's own plate, from plain props (regionPlateSheet: the plate
  * registry stays on the server): its hillshade at --relief-opacity under the
  * 100 m hero contours, then per pin group an exact-position dot (8 px, 2 px
- * surface casing) and a row of 24 px numbered badges, each a same-page anchor
- * to its figure in the sequence (#photo-{slug}, D-08). Badges are pointer-only:
+ * surface casing) and a row of 24 px numbered badges, each an anchor to its
+ * photo in the sequence or the contact sheet (`jumpHref`: #photo-{slug}, D-08, or
+ * the unfiltered sheet for a photo that a filter hides). Badges are pointer-only:
  * tabIndex -1 and aria-hidden, so nothing inside the sheet is focusable; the
  * key list (18-10) is the keyboard and screen-reader path. They work without
  * JavaScript. Pins at one spot share one dot with their badges side by
@@ -64,9 +65,12 @@ const DOT_APPROX = 'border-2 border-dashed border-ink bg-surface';
 export default function PlateSheet({
   sheet,
   margin,
+  jumpHref,
 }: {
   sheet: RegionPlateSheet;
   margin: SheetMarginModel;
+  /** The link to a photo by its slug, the same as its key row's. */
+  jumpHref: (slug: string) => string;
 }) {
   const name = `plate-${sheet.id}`;
   const css = plateCss(sheet.pins, name);
@@ -122,7 +126,7 @@ export default function PlateSheet({
               {g.pins.map((p) => (
                 <a
                   key={p.slug}
-                  href={`#photo-${p.slug}`}
+                  href={jumpHref(p.slug)}
                   tabIndex={-1}
                   aria-hidden="true"
                   data-plate-badge={p.slug}

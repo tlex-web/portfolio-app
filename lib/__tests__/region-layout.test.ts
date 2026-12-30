@@ -16,6 +16,7 @@ import {
   offersSheet,
   parseFilter,
   parseLayout,
+  photoJumpHref,
   regionLayoutHref,
   regionLayoutView,
   type PhotoTags,
@@ -239,6 +240,33 @@ const EIGHT = tagged(
   '2019 -',
   '2021 spring'
 );
+
+describe('photoJumpHref (D-14; 22 WR-02: where a badge or key row of the big map leads)', () => {
+  const jumps = (params: RegionParams) => {
+    const state = regionLayoutView({ base: BASE, photos: EIGHT, params });
+    return EIGHT.map(({ slug }) => photoJumpHref(state, slug));
+  };
+  const anchors = EIGHT.map(({ slug }) => `#photo-${slug}`);
+  const cleared = anchors.map((anchor) => `${SHEET}${anchor}`);
+
+  it('is the place on this page while every photo is shown, in the sequence and in the sheet', () => {
+    expect(jumps({})).toEqual(anchors);
+    expect(jumps({ year: '2024' })).toEqual(anchors);
+    expect(jumps({ layout: 'grid' })).toEqual(anchors);
+    expect(jumps({ layout: 'grid', year: '1999' })).toEqual(anchors);
+  });
+
+  it('is the sheet without filters, at the photo, for each photo that a filter hides', () => {
+    // 2024 leaves photos 3 and 6.
+    expect(jumps({ layout: 'grid', year: '2024' })).toEqual(
+      anchors.map((anchor, i) => (i === 2 || i === 5 ? anchor : cleared[i]))
+    );
+  });
+
+  it('clears the filters for every photo when they leave none', () => {
+    expect(jumps({ layout: 'grid', year: '2024', season: 'autumn' })).toEqual(cleared);
+  });
+});
 
 describe('regionLayoutView with filters (D-16 to D-18)', () => {
   const view = (photos: readonly PhotoTags[], params: RegionParams) =>

@@ -8,6 +8,7 @@ import {
   regionCardFacts,
   regionCover,
   regionHeading,
+  regionLayoutState,
   regionLoop,
   regionOfPhoto,
   regionPhotoViews,
@@ -16,6 +17,7 @@ import {
   regionTitle,
 } from '@/lib/regions';
 import { publishedViews } from '@/lib/photos/view-model';
+import { photoJumpHref } from '@/lib/photos/region-layout';
 import { railTicks } from '@/lib/photos/region-rail';
 import { installAuditProbes, readProbes } from './helpers/audit';
 import { SLUGS } from './helpers/photo-fixtures';
@@ -199,7 +201,7 @@ import {
  * altitude the sequence's. Ortler and Saalfelden, with too few photos, and every
  * other query show the plain sequence, under the plain canonical link and with no
  * trace of the value. A key row and a badge jump to the tile, through the same
- * check as the sequence's jumps. A tile whose image fails keeps its frame, caption
+ * check as the sequence's jumps, and so does the link that clears a filter first. A tile whose image fails keeps its frame, caption
  * and link.
  *
  * The layout switch (22-07; REGION-09, D-13, D-15): two links in Zermatt's heading
@@ -3014,6 +3016,30 @@ test.describe('Region contact sheet (22-06; REGION-09, D-10 to D-15)', () => {
       await expectInkNeatline(page, slug);
     });
   }
+
+  // The link of a photo that a filter hides (22 WR-02) is a page load, unlike the jumps above.
+  // No live region has a filter, so this puts the link that such a photo gets on a real key
+  // row; map-jumps.test.tsx proves that the page prints it. Tagged like the rows above.
+  test('at 1440 a key row that clears the filters lands at its tile in the whole sheet, and Back returns to the filtered URL (22 WR-02) @needs-tab-to-links', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const filtered = `${SHEET_PATH}&year=2021`;
+    await page.goto(filtered);
+    const { slug } = pinnedViews('zermatt')[6];
+    const hidden = { ...regionLayoutState('zermatt', { layout: 'grid' }), shown: [] };
+    const row = page.locator(`${KEY_LIST} [data-key-row="${slug}"]`);
+    await row.evaluate((a, href) => a.setAttribute('href', href), photoJumpHref(hidden, slug));
+    await row.click();
+    // Off the photo, so its hover ring does not stand in for the arrival cue.
+    await page.mouse.move(2, 2);
+    await expectLanded(page, slug, neatlineOf(page, slug), '?layout=grid');
+    await expectInkNeatline(page, slug);
+    await page.goBack();
+    await expect
+      .poll(() => new URL(page.url()).pathname + new URL(page.url()).search)
+      .toBe(filtered);
+  });
 
   test('a tile whose image fails keeps its frame, caption and link, and the other tiles load (UI E5, E6 error) @prod-only', async ({
     page,

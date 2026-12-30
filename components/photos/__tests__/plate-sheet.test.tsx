@@ -39,12 +39,16 @@ function keyRowsOf(sheet: RegionPlateSheet): PlateKeyRow[] {
 }
 
 /** The plate and its key, as the region page renders them (PlateSheet, then PlateKey). */
-function renderPlate(id: string, sheet: RegionPlateSheet = regionPlateSheet(id)) {
+function renderPlate(
+  id: string,
+  sheet: RegionPlateSheet = regionPlateSheet(id),
+  jumpHref = (slug: string) => `#photo-${slug}`
+) {
   const region = regionById(id)!;
   const utils = render(
     <>
-      <PlateSheet sheet={sheet} margin={sheetMargin(region.plate)} />
-      <PlateKey pins={keyRowsOf(sheet)} />
+      <PlateSheet sheet={sheet} margin={sheetMargin(region.plate)} jumpHref={jumpHref} />
+      <PlateKey pins={keyRowsOf(sheet)} jumpHref={jumpHref} />
     </>
   );
   const figure = utils.container.querySelector('figure') as HTMLElement;
@@ -78,6 +82,16 @@ describe.each(regionIds)('PlateSheet and PlateKey for %s (18-27; successor of ma
     );
     for (const b of badges) {
       expect(b).toHaveAttribute('href', `#photo-${b.getAttribute('data-plate-badge')}`);
+    }
+  });
+
+  it('takes each link from the page, the same for the badge and the key row of a photo (22 WR-02)', () => {
+    const { rows, badges } = renderPlate(id, undefined, (slug) => `/elsewhere#${slug}`);
+    for (const a of rows) {
+      expect(a).toHaveAttribute('href', `/elsewhere#${a.getAttribute('data-key-row')}`);
+    }
+    for (const b of badges) {
+      expect(b).toHaveAttribute('href', `/elsewhere#${b.getAttribute('data-plate-badge')}`);
     }
   });
 
