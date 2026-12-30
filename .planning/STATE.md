@@ -172,8 +172,6 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- [2026-12-19] [ui] Keep the drone loop's Pause button on the first screen on low windows — [todo file](todos/pending/2026-12-19-keep-the-drone-loop-s-pause-button-on-the-first-screen-on-lo.md) (VIDEO-04, Phase 22)
-
 ### Blockers/Concerns
 
 - [Phase 20 review] Resolved on 2026-12-27: all three warnings about the new budget gates (WR-01, WR-03, WR-04) are fixed in 21-01 and closed in `20-VALIDATION.md`, with full-suite run 52144189157 as the container proof of the photo gate.
