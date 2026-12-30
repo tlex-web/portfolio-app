@@ -202,7 +202,7 @@ Plans:
   2. While a visitor scrolls a region's sequence, a sticky mini plate beside it marks where the current photo was taken, and after the lightbox closes the restored focus is never covered by it.
   3. A visitor can switch a region page to a contact sheet of uncropped tiles in altitude order and back, with mouse, keyboard or screen reader. The choice lives in the URL as `?layout=grid` (never `?view=`) without adding a history entry.
   4. Tag filters appear on a region page only when a filter splits that region's photos under one fixed rule, and they keep their state in the URL. Injected-data tests show both sides of the rule while no live region meets it.
-**Plans**: 5/13 plans executed in 13 waves
+**Plans**: 6/13 plans executed in 13 waves
 
 Plans:
 **Wave 1**
@@ -221,7 +221,7 @@ Plans:
 - [x] 22-05-PLAN.md — Baseline set 2, the mini plate, in the same three steps. Needs one commit from Tim
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 22-06-PLAN.md — The contact sheet of uncropped, numbered tiles at `?layout=grid`, from six photos on
+- [x] 22-06-PLAN.md — The contact sheet of uncropped, numbered tiles at `?layout=grid`, from six photos on
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 22-07-PLAN.md — Two links switch between sequence and contact sheet, at once and without a history entry
@@ -350,7 +350,7 @@ Plans:
 | 19.1. Close gap: GUARD-08 — remove the skip relay | v2.1 | 2/2 | Complete | 2026-12-20 |
 | 20. Toolchain & Baselines | v2.2 | 10/10 | Complete    | 2026-12-27 |
 | 21. Slim CI & CI Policy | v2.2 | 14/14 | Complete    | 2026-12-28 |
-| 22. Region Page Refinements | v2.2 | 5/13 | In Progress | - |
+| 22. Region Page Refinements | v2.2 | 6/13 | In Progress | - |
 | 23. Lightbox, Enquiry & Rights | v2.2 | 0/TBD | Not started | - |
 | 24. Overview Borders & Morph | v2.2 | 0/TBD | Not started | - |
 | 25. Drone Loops in Sequence & Lightbox | v2.2 | 0/TBD | Not started | - |

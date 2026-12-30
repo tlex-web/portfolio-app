@@ -5,17 +5,17 @@ milestone_name: Survey Refinements
 current_phase: 22
 current_phase_name: Region Page Refinements
 status: executing
-stopped_at: Completed 22-05-PLAN.md; next 22-06 (contact sheet)
-last_updated: "2026-12-30T17:17:15.970Z"
+stopped_at: Completed 22-06-PLAN.md; next 22-07 (layout switch)
+last_updated: "2026-12-30T17:44:12.193Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 22 execution started
-state_head: d99423a1ae14a37e45e4442ec70c142a46443738
+state_head: f0d79d4506ddce232ae889d37f3b483542f34b7d
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 37
-  completed_plans: 29
-  percent: 40
+  completed_plans: 30
+  percent: 41
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-28)
 ## Current Position
 
 Phase: 22 (Region Page Refinements) — EXECUTING
-Plan: 6 of 13
+Plan: 7 of 13
 Status: In progress
 Last activity: 2026-12-30 — Phase 22 execution started
 
-Progress: [████░░░░░░] 40%
+Progress: [████░░░░░░] 41%
 
 ## Performance Metrics
 
@@ -74,6 +74,7 @@ Progress: [████░░░░░░] 40%
 | Phase 22 P03 | 27 min with the wait for Tim | 3 tasks | 10 files |
 | Phase 22 P04 | 18 min | 3 tasks | 10 files |
 | Phase 22 P05 | 25 min with the wait for Tim | 3 tasks | 4 files |
+| Phase 22 P06 | 24 min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -152,6 +153,7 @@ Recent decisions affecting current work:
 - [Phase 22]: 22-03: baseline set 1 (header slot, 7 changed and 3 new PNGs) is committed by Tim as 41a6e9b and proven by full-suite run 52791210092 (part=visual, 146 passed); CI's client-JS figure equals the local one, 1,841,779 B
 - [Phase 22]: 22-04: a 160 px mini plate (server HTML, lit by CSS from `data-rail-current`) stands on the rail from 768 px of width and 40rem of window height (45rem for 14 to 16 photos); the rail column is 160 px; client JS 1,841,792 B (+13 B)
 - [Phase 22]: 22-05: baseline set 2 (mini plate, 4 changed PNGs) is committed by Tim as af68515 and proven by full-suite run 52799606384 (part=visual); CI's client-JS figure is 1,841,792 B
+- [Phase 22]: 22-06: `?layout=grid` shows a contact sheet for a region with at least 6 photos (Zermatt today), rendered on the server with 0 B of client JS; every other value and every smaller region shows the sequence, and the plain pages' markup is unchanged
 
 ### Pending Todos
 
@@ -229,8 +231,8 @@ At the v2.1 close, 10 more deferred items turned out to be finished already and 
 
 ## Session Continuity
 
-Last session: 2026-12-30T17:17:15.272Z
-Stopped at: Completed 22-05-PLAN.md; next 22-06 (contact sheet)
+Last session: 2026-12-30T17:44:11.814Z
+Stopped at: Completed 22-06-PLAN.md; next 22-07 (layout switch)
 Resume file: None
 
 ## Operator Next Steps
