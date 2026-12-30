@@ -18,6 +18,7 @@ import {
   regionPhotoViews,
   regionPlateSheet,
 } from '@/lib/regions';
+import type { RegionParams } from '@/lib/photos/region-layout';
 import { factSource } from '@/lib/photos/view-model';
 import { sheetMargin } from '@/lib/sheet-margin';
 
@@ -76,9 +77,19 @@ import { sheetMargin } from '@/lib/sheet-margin';
  * plate, key list; the plate holds nothing focusable, so the tab order is the
  * left column's visual order. Key rows get each photo's title and altitude
  * label here, on the server, as plain props.
+ *
+ * 22-06 (REGION-09, D-15): the awaited query goes to RegionSequence unchecked, and
+ * lib/photos/region-layout.ts is the only place that judges it: ?layout=grid shows
+ * the contact sheet of a region with enough photos, anything else the sequence.
+ * Nothing else on the page reads the query. generateMetadata does not either, so
+ * the canonical URL is the plain region path for every query. The page was rendered
+ * per request before (the root layout reads the CSP nonce), so this costs nothing.
  */
 
-type PageProps = { params: Promise<{ region: string }> };
+type PageProps = {
+  params: Promise<{ region: string }>;
+  searchParams: Promise<RegionParams>;
+};
 
 export const dynamicParams = false;
 
@@ -109,7 +120,7 @@ function FactSource({ source }: { source: RegionFact['source'] }) {
   );
 }
 
-export default async function RegionPage({ params }: PageProps) {
+export default async function RegionPage({ params, searchParams }: PageProps) {
   const { region: id } = await params;
   const region = regionById(id);
   if (!region) notFound();
@@ -161,7 +172,7 @@ export default async function RegionPage({ params }: PageProps) {
           </div>
         </div>
       </div>
-      <RegionSequence id={region.id} />
+      <RegionSequence id={region.id} params={await searchParams} />
       <NextRegion id={region.id} />
     </>
   );

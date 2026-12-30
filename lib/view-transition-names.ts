@@ -50,4 +50,11 @@ export const TRANSITION_SURFACES: readonly TransitionSurface[] = [
     family: 'photo',
   },
   { file: 'components/photos/PhotoViewer.tsx', page: 'photo', state: 'always', family: 'photo' },
+  // RegionSequence renders the sequence or the contact sheet, never both (22 D-15).
+  {
+    file: 'components/photos/region/PhotoTile.tsx',
+    page: 'region',
+    state: 'sheet',
+    family: 'photo',
+  },
 ];

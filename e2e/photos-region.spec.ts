@@ -189,6 +189,10 @@ import {
  * neighbour under 2 px away. With the contour file aborted the plate is a plain
  * square that still lights photo 2. Without JavaScript photo 1 is lit, and at
  * 375 the plate has no box.
+ *
+ * The contact sheet (22-06; REGION-09, D-10 to D-15): /photos/regions/zermatt
+ * with ?layout=grid holds one tile per photo in the sequence's order and neither
+ * figures nor rail; without a query it holds the figures and no tile.
  */
 
 /*
@@ -2695,6 +2699,44 @@ test.describe('Region mini plate without JavaScript (22-04; REGION-08)', () => {
       expect(await expectLit(page, 1)).toContain(1);
     });
   }
+});
+
+/** Zermatt as a contact sheet: the one region with enough photos today (D-10). */
+const SHEET_PATH = '/photos/regions/zermatt?layout=grid';
+const TILES = 'section[data-region-sequence] li[data-sheet-tile]';
+const FIGURES = 'section[data-region-sequence] li[data-sequence-item]';
+
+test.describe('Region contact sheet (22-06; REGION-09, D-10 to D-15)', () => {
+  const views = regionPhotoViews('zermatt');
+  const listOf = (page: Page) =>
+    page.getByRole('list', { name: 'Zermatt photographs, lowest first', exact: true });
+
+  test('Zermatt with ?layout=grid holds one tile per photo in altitude order, and neither figures nor rail', async ({
+    page,
+  }) => {
+    const response = await page.goto(SHEET_PATH);
+    expect(response?.status()).toBe(200);
+    await expect(page.locator(TILES)).toHaveCount(views.length);
+    expect(
+      await page
+        .locator(TILES)
+        .evaluateAll((els) => els.map((e) => e.getAttribute('data-sheet-tile')))
+    ).toEqual(views.map((v) => v.slug));
+    await expect(listOf(page)).toHaveCount(1);
+    await expect(listOf(page).locator(':scope > li[data-sheet-tile]')).toHaveCount(views.length);
+    await expect(page.locator('li[data-sequence-item]')).toHaveCount(0);
+    await expect(
+      page.locator('[data-region-rail-column], [data-region-rail], [data-mini-plate]')
+    ).toHaveCount(0);
+  });
+
+  test('Zermatt without a query holds its figures and no tile', async ({ page }) => {
+    await page.goto('/photos/regions/zermatt');
+    await expect(page.locator(FIGURES)).toHaveCount(views.length);
+    await expect(listOf(page)).toHaveCount(1);
+    await expect(page.locator('[data-sheet-tile]')).toHaveCount(0);
+    await expect(page.locator('[data-region-rail]')).toHaveCount(1);
+  });
 });
 
 test.describe('Next-region chain (18-06; REGION-02, D-01, D-11)', () => {

@@ -1,9 +1,23 @@
 import MiniPlate from '@/components/photos/region/MiniPlate';
+import PhotoTile from '@/components/photos/region/PhotoTile';
 import RegionRail from '@/components/photos/region/RegionRail';
 import SequenceFigure from '@/components/photos/region/SequenceFigure';
 import { countLabel } from '@/lib/home-format';
+import {
+  regionLayoutView,
+  type RegionLayoutView,
+  type RegionParams,
+} from '@/lib/photos/region-layout';
 import { railHead, railTicks } from '@/lib/photos/region-rail';
-import { regionById, regionPhotoViews, regionPlateSheet, regionRights } from '@/lib/regions';
+import { regionHref } from '@/lib/photos/routes';
+import type { PhotoView } from '@/lib/photos/view-model';
+import {
+  regionById,
+  regionPhotoViews,
+  regionPlateSheet,
+  regionRights,
+  type RegionPlateSheet,
+} from '@/lib/regions';
 
 /**
  * The region's photographs on gallery-black (REGION-03; D-07; 18-UI-SPEC
@@ -26,7 +40,16 @@ import { regionById, regionPhotoViews, regionPlateSheet, regionRights } from '@/
  * A region with no photo never reaches this: regionPhotoViews throws at module
  * load (UI E5/empty).
  *
- * @throws RangeError for an id that is not a registry region.
+ * The contact sheet (22-06; REGION-09, D-10 to D-15; 22-UI-SPEC Contract 3): for
+ * a region with enough photos, ?layout=grid renders the same list as a grid of
+ * PhotoTile frames across the full content width, two columns below 768 px and
+ * three from there. The server renders exactly one of the two layouts, so each
+ * photo has one jump target and one transition name on the page. The sheet has no
+ * rail column, because all photos are visible at once (D-14).
+ *
+ * Two components: the default export reads the registry and turns the page's raw
+ * query into a checked state; RegionPhotographs only draws plain props, so tests
+ * can hand it photos that do not exist.
  */
 
 /**
@@ -38,10 +61,28 @@ export function sequenceCountLabel(n: number): string {
   return `${countLabel(n, 'photograph', 'photographs')}, lowest first`;
 }
 
-export default function RegionSequence({ id }: { id: string }) {
-  const region = regionById(id);
-  if (!region) throw new RangeError(`RegionSequence: ${id} is not a registry region`);
-  const views = regionPhotoViews(id);
+/** The sheet's grid: equal columns, tiles hung from a common top edge (UI-SPEC "Grid"); image-sizes.test.ts pins it. */
+const SHEET_GRID =
+  'mt-8 grid grid-cols-2 items-start gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-6 md:gap-y-12';
+
+/** The band itself, from plain props: `state` decides which of the two layouts it draws. */
+export function RegionPhotographs({
+  name,
+  views,
+  state,
+  rights,
+  plate,
+}: {
+  /** The region's name, for the list's accessible name. */
+  name: string;
+  /** Every photo of the region, lowest first; a photo's number is its place here. */
+  views: readonly PhotoView[];
+  state: RegionLayoutView;
+  rights: string;
+  /** The region's plate, for the mini plate beside the sequence. */
+  plate: RegionPlateSheet;
+}) {
+  const listName = `${name} photographs, lowest first`;
 
   return (
     <section
@@ -64,23 +105,59 @@ export default function RegionSequence({ id }: { id: string }) {
             Skip to next region
           </a>
         </div>
-        <div className="mt-8 md:grid md:grid-cols-[minmax(0,1fr)_10rem] md:gap-6">
-          <ol
-            aria-label={`${region.name} photographs, lowest first`}
-            className="flex flex-col gap-y-12 md:gap-y-16"
-          >
-            {views.map((view, i) => (
-              <SequenceFigure key={view.slug} view={view} n={i + 1} N={views.length} />
+        {state.layout === 'grid' ? (
+          <ol aria-label={listName} className={SHEET_GRID}>
+            {views.map(({ slug, title, alt, altitudeLabel, aspect, tile }, i) => (
+              <PhotoTile
+                key={slug}
+                slug={slug}
+                title={title}
+                alt={alt}
+                altitudeLabel={altitudeLabel}
+                aspect={aspect}
+                tile={tile}
+                n={i + 1}
+              />
             ))}
           </ol>
-          <div data-region-rail-column="" className="hidden md:block">
-            <RegionRail ticks={railTicks(views)} head={railHead(views)}>
-              <MiniPlate sheet={regionPlateSheet(id)} />
-            </RegionRail>
+        ) : (
+          <div className="mt-8 md:grid md:grid-cols-[minmax(0,1fr)_10rem] md:gap-6">
+            <ol aria-label={listName} className="flex flex-col gap-y-12 md:gap-y-16">
+              {views.map((view, i) => (
+                <SequenceFigure key={view.slug} view={view} n={i + 1} N={views.length} />
+              ))}
+            </ol>
+            <div data-region-rail-column="" className="hidden md:block">
+              <RegionRail ticks={railTicks(views)} head={railHead(views)}>
+                <MiniPlate sheet={plate} />
+              </RegionRail>
+            </div>
           </div>
-        </div>
-        <p className="mt-12 text-sm text-ink-muted">{regionRights(id)}</p>
+        )}
+        <p className="mt-12 text-sm text-ink-muted">{rights}</p>
       </div>
     </section>
+  );
+}
+
+/**
+ * The band of one registry region. `params` is the page's awaited query, unchecked;
+ * without it the band is the sequence.
+ *
+ * @throws RangeError for an id that is not a registry region.
+ */
+export default function RegionSequence({ id, params = {} }: { id: string; params?: RegionParams }) {
+  const region = regionById(id);
+  if (!region) throw new RangeError(`RegionSequence: ${id} is not a registry region`);
+  const views = regionPhotoViews(id);
+
+  return (
+    <RegionPhotographs
+      name={region.name}
+      views={views}
+      state={regionLayoutView({ base: regionHref(id), photos: views, params })}
+      rights={regionRights(id)}
+      plate={regionPlateSheet(id)}
+    />
   );
 }

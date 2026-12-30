@@ -1,14 +1,14 @@
 /**
  * The photo image `sizes` (13 #34; 18-RESEARCH "sizes per breakpoint (13 #34)
  * and LCP"; 18-UI-SPEC Contract 2 "Sequence" and "Figure = map collar"): the
- * region page's figures and header slot, and the viewer stage (18-19). Pure,
+ * region page's figures, contact-sheet tiles and header slot, and the viewer stage (18-19). Pure,
  * and its one import is lightbox-tiers.ts, itself import-free: every number in
  * a `sizes` string derives from the layout constants below or the lightbox
  * tiers, so a layout change moves the string, and lib/__tests__/image-sizes.test.ts
  * scans the components whose CSS spells the same values (the figure's 16rem
  * floor and 12rem chrome, the header slot's 24rem floor and 17rem reserve, the
- * 10rem rail column, the stage's 70svh scroll cap), so CSS and TypeScript cannot
- * drift apart.
+ * 10rem rail column, the sheet's columns and gaps, the stage's 70svh scroll cap),
+ * so CSS and TypeScript cannot drift apart.
  *
  * Each term is an upper bound of the rendered width, so the browser never
  * under-fetches: `vh` is the largest of the viewport units the CSS uses (`svh`),
@@ -62,7 +62,13 @@ export const FIGURE_MIN_PX = 256;
 /** The photo column at full width: 1088 - 160 - 24 = 904 px. */
 export const PHOTO_COLUMN_MAX_PX = CONTENT_MAX_PX - RAIL_COLUMN_PX - RAIL_GAP_PX;
 
-/** The rail appears from this viewport width (md). */
+/** The contact sheet's columns, below and from 768 px (22-06, D-11). */
+export const SHEET_COLUMNS = { base: 2, md: 3 } as const;
+
+/** The gap between the sheet's columns, below and from 768 px (gap-x-4, md:gap-x-6). */
+export const SHEET_GAP_PX = { base: 16, md: 24 } as const;
+
+/** The rail and the sheet's third column appear from this viewport width (md). */
 const MD_PX = 768;
 
 function ratio(ar: number): string {
@@ -130,6 +136,26 @@ export function headerSlotSizes(ar: number): string {
     `(min-width: ${LG_PX}px) min(${box(2 * GUTTER_PX.lg)}, ${cap})`,
     `(min-width: ${SM_PX}px) min(${box(2 * GUTTER_PX.sm)}, ${cap})`,
     full ? '100vw' : `calc(100vw * ${f})`,
+  ].join(', ');
+}
+
+/**
+ * The `sizes` of a contact-sheet tile (22-06; 22-UI-SPEC Contract 3 "Tile"): the
+ * container's content width less the column gaps, over the columns. The sheet has
+ * no rail column beside it, and a tile fills its column at any ratio, so one string
+ * serves every tile: 347 px from 1216 px, a third from 768 px, a half below.
+ */
+export function tileSizes(): string {
+  const { base, md } = SHEET_COLUMNS;
+  const column = (gutter: number, columns: number, gap: number) =>
+    `calc((100vw - ${2 * gutter + (columns - 1) * gap}px) / ${columns})`;
+  const widest = Math.ceil((CONTENT_MAX_PX - (md - 1) * SHEET_GAP_PX.md) / md);
+  return [
+    `(min-width: ${WIDE_FROM_PX}px) ${widest}px`,
+    `(min-width: ${LG_PX}px) ${column(GUTTER_PX.lg, md, SHEET_GAP_PX.md)}`,
+    `(min-width: ${MD_PX}px) ${column(GUTTER_PX.sm, md, SHEET_GAP_PX.md)}`,
+    `(min-width: ${SM_PX}px) ${column(GUTTER_PX.sm, base, SHEET_GAP_PX.base)}`,
+    column(GUTTER_PX.base, base, SHEET_GAP_PX.base),
   ].join(', ');
 }
 
