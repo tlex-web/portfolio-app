@@ -192,7 +192,15 @@ import {
  *
  * The contact sheet (22-06; REGION-09, D-10 to D-15): /photos/regions/zermatt
  * with ?layout=grid holds one tile per photo in the sequence's order and neither
- * figures nor rail; without a query it holds the figures and no tile.
+ * figures nor rail; without a query it holds the figures and no tile. At 375, 768
+ * and 1440 the tiles stand in 2, 3 and 3 equal columns with one top edge per row,
+ * uncropped, the last one at the left. At 320 every caption fits its tile, the
+ * altitude on one line. A tile's number is the big map's badge, its title and
+ * altitude the sequence's. Ortler and Saalfelden, with too few photos, and every
+ * other query show the plain sequence, under the plain canonical link and with no
+ * trace of the value. A key row and a badge jump to the tile, through the same
+ * check as the sequence's jumps. A tile whose image fails keeps its frame, caption
+ * and link.
  */
 
 /*
@@ -1716,22 +1724,34 @@ async function rectOf(target: Locator) {
   });
 }
 
+/** A sequence figure's top edge: its top collar. */
+const collarOf = (page: Page, slug: string) =>
+  page.locator(`li#photo-${slug} [data-figure-collar]`);
+
+/** A photo's image frame, in either layout; a contact-sheet tile starts with it. */
+const neatlineOf = (page: Page, slug: string) => page.locator(`li#photo-${slug} [data-neatline]`);
+
 /**
- * After a jump to `slug`: the URL hash names it, no dialog opened, the figure's
- * top collar sits 16 px (within 2) under the nav, and the next Tab focuses
- * that figure's photo link (D-08; UI-SPEC "Jump to a figure").
+ * After a jump to `slug` on Zermatt's page (with `query`, if any): the URL hash
+ * names it, no dialog opened, `measured`, the element at the top of the jump
+ * target, sits 16 px (within 2) under the nav, and the next Tab focuses that
+ * photo's link (D-08; UI-SPEC "Jump to a figure"). One check for both layouts.
  */
-async function expectLanded(page: Page, slug: string) {
-  await expect(page).toHaveURL(new RegExp(`/photos/regions/zermatt#photo-${slug}$`));
+async function expectLanded(page: Page, slug: string, measured: Locator, query = '') {
+  await expect
+    .poll(() => {
+      const { pathname, search, hash } = new URL(page.url());
+      return `${pathname}${search}${hash}`;
+    })
+    .toBe(`/photos/regions/zermatt${query}#photo-${slug}`);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  const collar = page.locator(`li#photo-${slug} [data-figure-collar]`);
   const navBottom = (await rectOf(page.getByRole('banner'))).bottom;
   await expect
-    .poll(async () => Math.round((await rectOf(collar)).top - navBottom), {
-      message: `${slug}: the top collar 16 px under the nav`,
+    .poll(async () => Math.round((await rectOf(measured)).top - navBottom), {
+      message: `${slug}: its top edge 16 px under the nav`,
     })
     .toBeGreaterThanOrEqual(14);
-  expect((await rectOf(collar)).top - navBottom).toBeLessThanOrEqual(18);
+  expect((await rectOf(measured)).top - navBottom).toBeLessThanOrEqual(18);
   await page.keyboard.press('Tab');
   await expect(page.locator(`li#photo-${slug} [data-photo-id="${slug}"]`)).toBeFocused();
 }
@@ -1748,6 +1768,14 @@ async function colourOf(page: Page, token: string) {
     probe.remove();
     return c;
   }, token);
+}
+
+/** The arrival cue (:target): the photo's neatline ring reads ink. */
+async function expectInkNeatline(page: Page, slug: string) {
+  const ink = await colourOf(page, '--color-ink');
+  await expect
+    .poll(() => neatlineOf(page, slug).evaluate((el) => getComputedStyle(el).boxShadow))
+    .toContain(ink);
 }
 
 test.describe('Region plate key and jumps (18-10; REGION-02, D-08)', () => {
@@ -1790,7 +1818,7 @@ test.describe('Region plate key and jumps (18-10; REGION-02, D-08)', () => {
     await page.goto('/photos/regions/zermatt');
     const third = pinnedViews('zermatt')[2];
     await page.locator(`${KEY_LIST} [data-key-row]`).nth(2).click();
-    await expectLanded(page, third.slug);
+    await expectLanded(page, third.slug, collarOf(page, third.slug));
   });
 
   test('at 1024 the key list lies left of the plate; the DOM order is Facts, plate, key list', async ({
@@ -1837,16 +1865,8 @@ test.describe('Region plate key and jumps (18-10; REGION-02, D-08)', () => {
     await page.locator(`[data-plate-badge="${third.slug}"]`).click();
     // Off the photo, so its hover ring does not stand in for the arrival cue.
     await page.mouse.move(2, 2);
-    await expectLanded(page, third.slug);
-    // The arrival cue (:target): the neatline ring reads ink.
-    const ink = await colourOf(page, '--color-ink');
-    await expect
-      .poll(() =>
-        page
-          .locator(`li#photo-${third.slug} [data-neatline]`)
-          .evaluate((el) => getComputedStyle(el).boxShadow)
-      )
-      .toContain(ink);
+    await expectLanded(page, third.slug, collarOf(page, third.slug));
+    await expectInkNeatline(page, third.slug);
   });
 
   test('hovering key row 2 marks its badge accent; hovering a badge marks its row', async ({
@@ -1946,7 +1966,7 @@ test.describe('Region plate key and jumps (18-10; REGION-02, D-08)', () => {
     );
     expect(first).toBeGreaterThan(0);
     expect(later).toBe(first);
-    await expectLanded(page, last.slug);
+    await expectLanded(page, last.slug, collarOf(page, last.slug));
   });
 });
 
@@ -2083,7 +2103,7 @@ test.describe('Region plate jumps without JavaScript (18-10; UI E4 no-JS)', () =
     await page.goto('/photos/regions/zermatt');
     const third = pinnedViews('zermatt')[2];
     await page.locator(`${KEY_LIST} [data-key-row="${third.slug}"]`).click();
-    await expectLanded(page, third.slug);
+    await expectLanded(page, third.slug, collarOf(page, third.slug));
   });
 });
 
@@ -2736,6 +2756,289 @@ test.describe('Region contact sheet (22-06; REGION-09, D-10 to D-15)', () => {
     await expect(listOf(page)).toHaveCount(1);
     await expect(page.locator('[data-sheet-tile]')).toHaveCount(0);
     await expect(page.locator('[data-region-rail]')).toHaveCount(1);
+  });
+
+  const COLUMNS = { 375: 2, 768: 3, 1440: 3 } as const;
+
+  for (const [width, height] of WIDTHS) {
+    const columns = COLUMNS[width];
+    test(`Zermatt at ${width}: ${columns} equal columns, one top edge per row, every tile uncropped and sized right (D-11)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(SHEET_PATH);
+      const tiles = page.locator(TILES);
+      await expect(tiles).toHaveCount(views.length);
+      for (let i = 0; i < views.length; i++) {
+        const name = `${views[i].slug} at ${width}`;
+        await loadFigure(tiles.nth(i));
+        const g = await figureGeometry(tiles.nth(i));
+        expect(Math.abs(g.rendered / g.natural - 1), `${name}: ratio`).toBeLessThan(0.01);
+        expect(g.ticks, name).toHaveLength(0);
+        expectFit(await srcsetFit(tiles.nth(i).locator('img')), name);
+      }
+
+      // Read in one go, so every rect belongs to the same scroll position.
+      const rects = await tiles.evaluateAll((els) =>
+        els.map((li) => {
+          const box = (el: Element) => {
+            const b = el.getBoundingClientRect();
+            return { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
+          };
+          return {
+            tile: box(li),
+            frame: box(li.querySelector('[data-neatline]')!),
+            image: box(li.querySelector('img')!),
+          };
+        })
+      );
+      const lefts = new Set(rects.map((r) => Math.round(r.tile.left)));
+      expect(lefts.size, 'columns').toBe(columns);
+      const reading = [...rects.keys()].sort(
+        (a, b) =>
+          Math.round(rects[a].tile.top) - Math.round(rects[b].tile.top) ||
+          rects[a].tile.left - rects[b].tile.left
+      );
+      expect(reading, 'the DOM order is the reading order').toEqual([...rects.keys()]);
+      rects.forEach(({ tile, frame, image }, i) => {
+        const name = `${views[i].slug} at ${width}`;
+        const row = Math.floor(i / columns);
+        expect(widthOf(tile), `${name}: width`).toBeCloseTo(widthOf(rects[0].tile), 0);
+        expect(tile.top, `${name}: one top edge`).toBeCloseTo(rects[row * columns].tile.top, 0);
+        // The frame starts the tile and the image fills the frame.
+        expect(frame.top, name).toBeCloseTo(tile.top, 0);
+        expect(widthOf(frame), name).toBeCloseTo(widthOf(tile), 0);
+        for (const edge of ['left', 'top', 'right', 'bottom'] as const) {
+          expect(image[edge], `${name}: image ${edge}`).toBeCloseTo(frame[edge], 0);
+        }
+        if (row > 0) {
+          const above = rects.slice((row - 1) * columns, row * columns).map((r) => r.tile.bottom);
+          expect(tile.top, `${name}: below the row above`).toBeGreaterThan(Math.max(...above));
+        }
+      });
+      // Seven photos leave one in the last row, which starts at the left.
+      expect(rects.length % columns).toBe(1);
+      expect(rects.at(-1)!.tile.left).toBeCloseTo(rects[0].tile.left, 0);
+
+      const overflow = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+      }));
+      expect(overflow.scroll, 'no sideways overflow').toBeLessThanOrEqual(overflow.client);
+    });
+  }
+
+  test("Zermatt at 320: every caption fits its tile, the altitude on one line, and so do the other regions' texts", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(SHEET_PATH);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await expect(page.locator(TILES)).toHaveCount(views.length);
+
+    /** One tile's caption: what sticks out of the tile, what clips it, the altitude's line boxes. */
+    const captionOf = (i: number, text?: { title: string; altitude: string }) =>
+      page
+        .locator(TILES)
+        .nth(i)
+        .evaluate((li, put) => {
+          const caption = li.querySelector('[data-tile-caption]')!;
+          const [, title, altitude] = [...caption.children] as HTMLElement[];
+          if (put) {
+            title.textContent = put.title;
+            altitude.textContent = put.altitude;
+          }
+          const tile = li.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(caption);
+          return {
+            text: `${title.textContent} | ${altitude.textContent}`,
+            outside: [...range.getClientRects()].filter(
+              (r) => r.left < tile.left - 0.5 || r.right > tile.right + 0.5
+            ).length,
+            belowTile: caption.getBoundingClientRect().bottom > tile.bottom + 0.5,
+            clipped: [caption, title, altitude].some(
+              (el) => getComputedStyle(el).overflow !== 'visible'
+            ),
+            altitudeLines: altitude.getClientRects().length,
+          };
+        }, text);
+    const fits = { outside: 0, belowTile: false, clipped: false, altitudeLines: 1 };
+    for (const i of views.keys()) {
+      expect(await captionOf(i)).toEqual({
+        text: `${views[i].title} | ${views[i].altitudeLabel}`,
+        ...fits,
+      });
+    }
+    // The other regions' texts too, put into the first tile, because a region that gets
+    // its sixth photo shows them at this width. The ground altitudes go in as the UI-SPEC
+    // has them, 'ground 880 m'. Saalfelden's live labels end in ' approx.' as well; they
+    // need 168 px, and a tile has 131 px here. No region with a sheet has such a label
+    // today. deferred-items.md of phase 22 holds the open question, and the live-regions
+    // row of region-layout.test.ts turns red before one can show.
+    const inSpec = (label: string) =>
+      /^ground\s/.test(label) ? label.replace(/ approx\.$/, '') : label;
+    for (const view of publishedViews) {
+      const altitude = inSpec(view.altitudeLabel);
+      expect(await captionOf(0, { title: view.title, altitude })).toEqual({
+        text: `${view.title} | ${altitude}`,
+        ...fits,
+      });
+    }
+
+    const overflow = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(overflow.scroll, 'no sideways overflow').toBeLessThanOrEqual(overflow.client);
+  });
+
+  test("for every Zermatt photo the tile's number is the map badge's, and title and altitude are the sequence's (D-12)", async ({
+    page,
+  }) => {
+    await page.goto('/photos/regions/zermatt');
+    await expect(page.locator(FIGURES)).toHaveCount(views.length);
+    const figures = await page.locator(FIGURES).evaluateAll((els) =>
+      els.map((li) => ({
+        slug: li.getAttribute('data-sequence-item'),
+        title: li.querySelector('figcaption p')!.textContent,
+        data: li.querySelector('[data-figure-data]')!.textContent!.split(' · '),
+      }))
+    );
+
+    await page.goto(SHEET_PATH);
+    await expect(page.locator(TILES)).toHaveCount(views.length);
+    const tiles = await page.locator(TILES).evaluateAll((els) =>
+      els.map((li) => {
+        const slug = li.getAttribute('data-sheet-tile');
+        const [n, title, altitude] = [...li.querySelector('[data-tile-caption]')!.children];
+        return {
+          slug,
+          number: n.textContent,
+          badge: document.querySelector(`[data-plate-badge="${slug}"]`)?.textContent,
+          title: title.textContent,
+          altitude: altitude.textContent,
+        };
+      })
+    );
+    expect(tiles.map((t) => t.slug)).toEqual(figures.map((f) => f.slug));
+    tiles.forEach((tile, i) => {
+      expect(tile.number, `${tile.slug}: the number on the map`).toBe(tile.badge);
+      expect(tile.number, `${tile.slug}: its place in the region`).toBe(String(i + 1));
+      expect(tile.title).toBe(figures[i].title);
+      expect(tile.title).toBe(views[i].title);
+      expect(figures[i].data, `${tile.slug}: the figure's altitude`).toContain(tile.altitude);
+      expect(tile.altitude).toBe(views[i].altitudeLabel);
+    });
+  });
+
+  for (const r of regions.filter((region) => region.id !== 'zermatt')) {
+    test(`/photos/regions/${r.id}?layout=grid shows the sequence: too few photos (D-10)`, async ({
+      page,
+    }) => {
+      const response = await page.goto(`/photos/regions/${r.id}?layout=grid`);
+      expect(response?.status()).toBe(200);
+      await expect(page.locator(FIGURES)).toHaveCount(regionPhotoViews(r.id).length);
+      await expect(page.locator('[data-sheet-tile]')).toHaveCount(0);
+      await expect(page.locator('[data-region-rail]')).toHaveCount(1);
+    });
+  }
+
+  /** Each query, and the text of it that must not turn up on the page (T-22-15, T-22-17). */
+  const ODD_QUERIES = [
+    ['a wrong case', '?layout=GRID', 'GRID'],
+    ['a repeated parameter', '?layout=grid&layout=grid', 'grid'],
+    ['an array parameter', '?layout[]=grid', 'grid'],
+    ['a padded value', '?layout=%20grid%20', 'grid'],
+    ['markup', '?layout=<script>alert(1)</script>', 'alert(1)'],
+    ['the retired view parameter', '?view=grid', 'grid'],
+  ] as const;
+
+  for (const [what, query, trace] of ODD_QUERIES) {
+    test(`Zermatt with ${what} (${query}) shows the plain sequence and prints nothing of it (D-15)`, async ({
+      page,
+    }) => {
+      const dialogs: string[] = [];
+      page.on('dialog', async (dialog) => {
+        dialogs.push(dialog.message());
+        await dialog.dismiss();
+      });
+      const response = await page.goto(`/photos/regions/zermatt${query}`);
+      expect(response?.status()).toBe(200);
+      expect(new URL(page.url()).pathname, 'no redirect').toBe('/photos/regions/zermatt');
+      await expect(page.locator(FIGURES)).toHaveCount(views.length);
+      await expect(page.locator('[data-sheet-tile]')).toHaveCount(0);
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', ZERMATT_URL);
+      expect(await page.getByRole('main').innerText()).not.toContain(trace);
+      expect(dialogs).toEqual([]);
+    });
+  }
+
+  // @needs-tab-to-links: WebKit off Linux skips links on Tab (Safari's default); each
+  // row ends at toBeFocused() after a Tab onto a tile's link (18-14 deferred item).
+  for (const [from, index, target] of [
+    ['a key row', 6, (slug: string) => `${KEY_LIST} [data-key-row="${slug}"]`],
+    ['a map badge', 2, (slug: string) => `[data-plate-badge="${slug}"]`],
+  ] as const) {
+    test(`at 1440 ${from} jumps to tile ${index + 1}: under the nav, no dialog, an ink neatline, Tab reaches its link (D-14) @needs-tab-to-links`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(SHEET_PATH);
+      const { slug } = pinnedViews('zermatt')[index];
+      await page.locator(target(slug)).click();
+      // Off the photo, so its hover ring does not stand in for the arrival cue.
+      await page.mouse.move(2, 2);
+      await expectLanded(page, slug, neatlineOf(page, slug), '?layout=grid');
+      await expectInkNeatline(page, slug);
+    });
+  }
+
+  test('a tile whose image fails keeps its frame, caption and link, and the other tiles load (UI E5, E6 error) @prod-only', async ({
+    page,
+  }) => {
+    // Not the region's cover, whose files the header picture asks for too.
+    const failed = views.findIndex((v) => v.slug !== regionCover('zermatt').slug);
+    const { slug, title, alt, altitudeLabel, tile } = views[failed];
+    const files = new Set(
+      `${tile.srcSetAvif}, ${tile.srcSetWebp}`.split(', ').map((c) => c.trim().split(' ')[0])
+    );
+    let aborted = 0;
+    await page.route(
+      (url) => files.has(url.pathname),
+      (route) => {
+        aborted += 1;
+        return route.abort();
+      }
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(SHEET_PATH);
+    const tiles = page.locator(TILES);
+    for (const i of views.keys()) if (i !== failed) await loadFigure(tiles.nth(i));
+    const item = tiles.nth(failed);
+    await item.scrollIntoViewIfNeeded();
+    await expect.poll(() => aborted).toBeGreaterThan(0);
+    const img = item.locator('img');
+    await expect
+      .poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth === 0))
+      .toBe(true);
+    await expect(img).toHaveAttribute('alt', alt);
+
+    const frame = await rectOf(neatlineOf(page, slug));
+    const neighbour = await rectOf(tiles.nth(failed + 1).locator('[data-neatline]'));
+    const { w, h } = views[failed].aspect;
+    expect(widthOf(frame)).toBeCloseTo(widthOf(neighbour), 0);
+    expect(widthOf(frame) / heightOf(frame) / (w / h)).toBeCloseTo(1, 2);
+    const caption = item.locator('[data-tile-caption]');
+    await expect(caption).toBeVisible();
+    await expect(caption).toContainText(title);
+    await expect(caption).toContainText(altitudeLabel);
+
+    const link = item.getByRole('link', { name: `${alt}, open in the photo viewer`, exact: true });
+    await waitForHydration(link);
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`/photos/${slug}$`));
+    await expect(page.getByRole('dialog')).toHaveCount(1);
   });
 });
 

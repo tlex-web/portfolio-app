@@ -113,7 +113,8 @@ describe('regionLayoutView (the one checked state)', () => {
  * The counts are written out on purpose. A region that crosses six photos gets a
  * contact sheet without another line of code, and that needs a look at its tiles,
  * a baseline picture and its line in 22-UI-SPEC's list. So a new photo turns this
- * row red, and whoever adds it decides.
+ * row red, and whoever adds it decides. For Saalfelden that includes its
+ * altitude labels, which are wider than a tile on a phone (22-06, deferred-items.md).
  */
 describe('the live regions (D-10)', () => {
   const LIVE = [
